@@ -2062,7 +2062,7 @@ html.has-mft body::before{transition:transform .28s cubic-bezier(.4,0,1,1)}
 </style>
 <style>
 /* Price "deal reveal" (2026-12-02, see PriceDrop). Order: the MRP alone (1s),
-   a red slash cuts it (cut), the price counts down in green while the struck
+   then (no slash, removed at request) the price counts down in green while the struck
    MRP slides in beside it (run), then the "% off" pill and "You save" chip
    fade in together (done). Trimmed 2026-12-02: no stamp, sparks or glint.
    Hidden pieces keep their space (opacity, not display) so nothing jumps. */
@@ -2073,12 +2073,6 @@ html body [data-pd-scope] .price-drop[data-st="run"]:not(#_), html body [data-pd
 html body [data-pd-scope] .price-drop[data-st="done"]:not(#_) { animation: pd-pop .35s ease-out; }
 @keyframes pd-pop { 0% { scale: 1; } 45% { scale: 1.04; } 100% { scale: 1; } }
 
-/* the slash across the MRP */
-html body [data-pd-scope] .price-drop:not(#_)::before { content: ''; position: absolute; left: -5%; right: -5%; top: 50%; height: .085em; min-height: 3px; margin-top: -.04em; background: #DC2626; border-radius: 99px; transform-origin: left center; rotate: -7deg; scale: 0 1; opacity: 0; pointer-events: none; }
-html body [data-pd-scope] .price-drop[data-st="cut"]:not(#_)::before { animation: pd-cut .32s cubic-bezier(.65,0,.35,1) forwards; }
-html body [data-pd-scope] .price-drop[data-st="run"]:not(#_)::before { animation: pd-cut-out .4s ease-in forwards; }
-@keyframes pd-cut { from { scale: 0 1; opacity: 1; } to { scale: 1 1; opacity: 1; } }
-@keyframes pd-cut-out { from { scale: 1 1; opacity: 1; } to { scale: 1 1; opacity: 0; translate: 0 6px; } }
 
 
 html body .pd-save:not(#_) { flex-basis: 100%; width: max-content; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0 !important; padding: 6px 12px 6px 10px; border-radius: 999px; background: #DCFCE7; border: 1.5px solid #16A34A; color: #14532D !important; -webkit-text-fill-color: #14532D !important; font: 600 13px/1.2 Poppins, Arial, sans-serif !important; letter-spacing: 0; flex: 0 0 auto; }
@@ -2092,7 +2086,6 @@ html body [data-pd-scope]:not(.pd-scope-wrap) .pd-save:not(#_) { margin-right: 1
 /* what is hidden at each step */
 html body [data-pd-scope]:has(.price-drop[data-st="wait"]) :is(.pd-later, .pd-save),
 html body [data-pd-scope]:has(.price-drop[data-st="strike"]) :is(.pd-later, .pd-save),
-html body [data-pd-scope]:has(.price-drop[data-st="cut"]) :is(.pd-later, .pd-save),
 html body [data-pd-scope]:has(.price-drop[data-st="run"]) :is(.pd-pct, .pd-save) { opacity: 0 !important; visibility: hidden; }
 /* the struck MRP shrinks into its spot as the countdown starts */
 html body [data-pd-scope]:has(.price-drop[data-st="run"]) .pd-old { animation: pd-old .55s cubic-bezier(.22,1,.36,1) both; }
@@ -2101,7 +2094,7 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) :is(.pd-pct, .pd-save
 @keyframes pd-old { from { opacity: 0; translate: -28px 0; scale: 1.5; } to { opacity: 1; translate: 0 0; scale: 1; } }
 @keyframes pd-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 
-@media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body [data-pd-scope] .price-drop::before, html body .pd-save, html body .pd-later{ animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body .pd-save, html body .pd-later{ animation: none !important; } }
 </style>
 </head>
 <body data-float-stack>
@@ -3124,11 +3117,11 @@ const PRICE_DROP_DONE = {};
 // Reworked 2026-12-02 ("the price animations are not making people feel they
 // are saving money"): it now plays as a deal reveal, in four beats, the
 // first time the price is 60% on screen (reworked 2026-12-02): (1) the MRP
-// shows alone for 1s, (2) a red slash cuts it ('cut'), (3) the price counts
+// shows alone for 1s, (2) no slash (removed 2026-12-02, "especially crossing out"), (3) the price counts
 // down in green (ease-out quint, slow finish) while the struck MRP shrinks
 // into its spot ('run'), (4) the "% off" pill and "You save" chip fade in
 // ('done'). Stamp/sparks/glint were tried and removed the same day ("too much").
-// `st`: wait, strike (the pause), cut, run, done ('static' = everything at once).
+// `st`: wait, strike (the pause), run, done ('static' = everything at once).
 // Callers mark the price row with data-pd-scope, the MRP with pd-later pd-old,
 // the % pill with pd-later pd-pct, and add a .pd-save chip; CSS hides those by `st` via :has().
 function PriceDrop({ to, from, id }) {
@@ -3146,7 +3139,7 @@ function PriceDrop({ to, from, id }) {
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce || window.__TAAI_PRERENDER || !('IntersectionObserver' in window) || !ref.current) { setVal(b); setSt('static'); return; }
     setVal(a); setSt('wait');
-    const PAUSE = 1000, CUT = 320, RUN = 1600;
+    const PAUSE = 1000, RUN = 1600;
     let raf = 0, tm = 0, tm2 = 0, sp = 0, safety = 0, finished = false;
     const scope = ref.current.closest('[data-pd-scope]');
     const saveEl = scope && scope.querySelector('.pd-save-n');
@@ -3163,10 +3156,9 @@ function PriceDrop({ to, from, id }) {
       io.disconnect();
       PRICE_DROP_DONE[key] = 1;
       setSt('strike');
-      safety = setTimeout(() => finish(false), PAUSE + CUT + RUN + 800);
+      safety = setTimeout(() => finish(false), PAUSE + RUN + 800);
       tm = setTimeout(() => {
-        setSt('cut');
-        tm2 = setTimeout(() => {
+        {
           setSt('run');
           const t0 = performance.now();
           // ease-out quint: fast at first, the last rupees settle slowly
@@ -3177,7 +3169,7 @@ function PriceDrop({ to, from, id }) {
             if (k < 1) raf = requestAnimationFrame(step); else finish(true);
           };
           raf = requestAnimationFrame(step);
-        }, CUT);
+        }
       }, PAUSE);
     }, { threshold: 0.6 });
     io.observe(ref.current);
