@@ -113,6 +113,8 @@
   }
 
   var SIGNIN_KEY = 'taai_signin_discord_v1';
+  // Local testing: ?signin-discord on localhost shows it again.
+  try { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]signin-discord/.test(location.search)) localStorage.removeItem(SIGNIN_KEY); } catch (e) {}
   var INVITE = '/discord'; // redirect defined in netlify.toml
   function footerInView() {
     var f = document.querySelector('footer');
