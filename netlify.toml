@@ -114,6 +114,13 @@
 # acceptable here since none of these change often, and HTML pages
 # themselves are deliberately NOT covered by this so they keep
 # revalidating on every load as normal.
+# /signin (first Sign In click, Discord card): a server-set cookie so
+# Safari remembers "already seen" for a year (see discord-notice.js).
+[[headers]]
+  for = "/signin"
+  [headers.values]
+    Set-Cookie = "taai_signin_seen=1; Max-Age=31536000; Path=/; SameSite=Lax; Secure"
+
 [[headers]]
   for = "/*.webp"
   [headers.values]

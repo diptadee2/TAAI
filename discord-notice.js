@@ -132,7 +132,25 @@
 
   var SIGNIN_KEY = 'taai_signin_discord_v1';
   // Local testing: ?signin-discord on localhost shows it again.
-  try { if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]signin-discord/.test(location.search)) localStorage.removeItem(SIGNIN_KEY); } catch (e) {}
+  // Seen = localStorage OR the taai_signin_seen cookie. The cookie is set by
+  // the server on /signin (netlify.toml), so Safari keeps it for a year
+  // (cookies written by JavaScript, and localStorage, can be cleared after
+  // 7 days without a visit); it's also written here as a fallback.
+  function signinSeen() {
+    try { if (localStorage.getItem(SIGNIN_KEY)) return true; } catch (e) {}
+    return /(^|;\s*)taai_signin_seen=1/.test(document.cookie);
+  }
+  function markSigninSeen() {
+    try { localStorage.setItem(SIGNIN_KEY, '1'); } catch (e) {}
+    document.cookie = 'taai_signin_seen=1; Max-Age=31536000; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+  }
+  window.TAAIMarkSigninSeen = markSigninSeen;
+  try {
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]signin-discord/.test(location.search)) {
+      localStorage.removeItem(SIGNIN_KEY);
+      document.cookie = 'taai_signin_seen=; Max-Age=0; Path=/';
+    }
+  } catch (e) {}
   var INVITE = '/discord'; // redirect defined in netlify.toml
   function footerInView() {
     var f = document.querySelector('footer');
@@ -189,7 +207,7 @@
     var a = e.target.closest && e.target.closest('a[href]');
     if (a && /learn\.taai\.live\/learn\/account\/signin/i.test(a.href)) {
       var seen = true;
-      try { seen = !!localStorage.getItem(SIGNIN_KEY); localStorage.setItem(SIGNIN_KEY, '1'); } catch (err) {}
+      seen = signinSeen(); markSigninSeen();
       // First time: the new tab opens /signin (the Discord card + Continue)
       // instead of the sign-in page itself.
       if (seen) return;

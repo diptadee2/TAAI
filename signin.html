@@ -28,9 +28,8 @@
     try {
       var q = new URLSearchParams(location.search).get('to');
       if (q && /^https:\/\/learn\.taai\.live\//.test(q)) to = q;
-      localStorage.setItem('taai_signin_discord_v1', '1');
     } catch (e) {}
-    function show() { window.TAAIDiscordSignin(to); }
+    function show() { window.TAAIMarkSigninSeen(); window.TAAIDiscordSignin(to); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
   })();
 </script>
