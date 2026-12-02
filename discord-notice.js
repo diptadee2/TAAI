@@ -42,6 +42,12 @@
     '.dn-go{background:#5865F2;color:#fff}' +
     '.dn-go:hover{background:#4752C4}' +
     '.dn-page{background:#FFF6DE}.dn-next{background:#14102B!important;color:#fff!important;border-color:#14102B!important}.dn-next:hover{background:#2A2350!important}' +
+    // The card never goes past the screen; on short screens its text scrolls
+    // and the buttons stay pinned at its bottom (2026-12-02).
+    '.dn-card{box-sizing:border-box;max-height:calc(100vh - 32px)!important;max-height:calc(100dvh - 32px)!important}' +
+    '.dn-actions{position:sticky;bottom:-18px;margin:0 -22px -18px;padding:12px 22px 18px;background:#fff;border-top:1px solid #EEE9FA}' +
+    '@media (max-height:700px){.dn-card{padding:16px 16px 14px}.dn-actions{bottom:-14px;margin:0 -16px -14px;padding:10px 16px 14px}.dn-body{font-size:13.5px;margin-bottom:12px}.dn-sample{font-size:13px;padding:9px 12px}.dn-only{margin-bottom:8px}}' +
+    '@media (max-height:420px) and (min-width:560px){.dn-actions{flex-direction:row}.dn-btn{width:auto}}' +
     '.dn-btn:focus-visible{outline:2px solid #5865F2;outline-offset:2px}' +
     '@media (max-width:420px){.dn-actions{flex-direction:column-reverse}.dn-btn{width:100%}}' +
     '.dn-fab{position:fixed;right:24px;bottom:88px;z-index:45;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#5865F2;color:#fff;text-decoration:none;box-shadow:0 6px 18px rgba(88,101,242,.35);opacity:0;transition:opacity .35s ease,background-color .18s ease}' +
