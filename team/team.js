@@ -360,6 +360,7 @@
     },
     // Site data > Challenge (2026-10-18): "100 pe 100% off" registrations
     // and the registration cutoff date.
+    lastInGroup: {},
     sched: { batch: 'C', info: null, loading: false, error: null, text: '', result: null, checkedText: null, busy: false, msg: null },
     challenge: { loaded: false, loading: false, saving: false, error: null, rows: [], cutoff: null, open: true, msg: null, q: '' },
     // Competitor YouTube monitor (2026-11-24).
@@ -1022,13 +1023,17 @@
     // Day card and Offer poster share one "Marketing" main tab (2026-10-18,
     // direct request). state.tab still holds the sub-tab ('day-card' or
     // 'offer-poster') so each poster's own loaders keep working unchanged.
-    var isMarketing = state.tab === 'day-card' || state.tab === 'offer-poster' || state.tab === 'club-winner';
-    var marketingTabs = isMarketing
-      ? '<div class="tabs subtabs">' +
-          '<button class="tab-btn' + (state.tab === 'day-card' ? ' active' : '') + '" data-mktab="day-card">Day card</button>' +
-          '<button class="tab-btn' + (state.tab === 'offer-poster' ? ' active' : '') + '" data-mktab="offer-poster">Offer poster</button>' +
-          '<button class="tab-btn' + (state.tab === 'club-winner' ? ' active' : '') + '" data-mktab="club-winner">2 AM winner</button>' +
-        '</div>'
+    // 2026-12-02 ("aren't there too many tabs"): 8 main tabs became 4 groups,
+    // each with its own sub-tabs. state.tab is still the actual section, so
+    // every loader/renderer below is unchanged; TAB_GROUPS only decides which
+    // main tab is lit and which sub-tabs show under it.
+    var curGroup = tabGroupOf(state.tab);
+    var groupTabs = TAB_GROUPS[curGroup].tabs.length > 1
+      ? '<nav class="tabs subtabs group-tabs" aria-label="' + escapeHtml(TAB_GROUPS[curGroup].label) + '">' +
+          TAB_GROUPS[curGroup].tabs.map(function (t) {
+            return '<button class="tab-btn' + (state.tab === t ? ' active' : '') + '" data-tab="' + t + '">' + escapeHtml(TAB_LABELS[t]) + '</button>';
+          }).join('') +
+        '</nav>'
       : '';
     // Counts right on the tab itself — knowing "there are 12 announcements,
     // 334 students" without having to click in first is a small thing, but
@@ -1041,18 +1046,11 @@
     // (they appeared after loading and pushed the labels onto 2-3 lines);
     // each section shows its own numbers.
     var mainTab = function (key, label, active) {
-      return '<button class="tab-btn' + (active ? ' active' : '') + '" data-tab="' + key + '">' + label + '</button>';
+      return '<button class="tab-btn' + (active ? ' active' : '') + '" data-group="' + key + '">' + label + '</button>';
     };
     var tabsHtml =
       '<nav class="tabs tabs-main" aria-label="Sections">' +
-        mainTab('announcements', 'Announcements', isAnnouncements) +
-        mainTab('students', 'Students', isStudents) +
-        mainTab('site-data', 'Site data', isSiteData) +
-        mainTab('marketing', 'Marketing', isMarketing) +
-        mainTab('schedule', 'Schedule', state.tab === 'schedule') +
-        mainTab('challenge', 'Challenge', state.tab === 'challenge') +
-        mainTab('piracy', 'Piracy', state.tab === 'piracy') +
-        mainTab('competitors', 'Competitors', state.tab === 'competitors') +
+        Object.keys(TAB_GROUPS).map(function (g) { return mainTab(g, TAB_GROUPS[g].label, g === curGroup); }).join('') +
       '</nav>';
 
     var actionsHtml = isAnnouncements
@@ -1099,8 +1097,7 @@
     // One bar under the main tabs for every section: its sub-tabs on the
     // left, its buttons on the right (they used to sit in the page header
     // and inside the cards, in a different place per section).
-    var subTabsHtml = isMarketing ? marketingTabs
-      : isSiteData ? '<div class="tabs subtabs">' + renderSiteDataTabs() + '</div>'
+    var subTabsHtml = isSiteData ? '<div class="tabs subtabs">' + renderSiteDataTabs() + '</div>'
       : state.tab === 'piracy' ? renderPiracyTabs()
       : state.tab === 'competitors' ? renderCompetitorsTabs()
       : '';
@@ -1116,6 +1113,7 @@
           (DEV_BYPASS ? '' : '<button class="btn" id="logout-btn">Log out</button>') +
         '</header>' +
         tabsHtml +
+        groupTabs +
         barHtml +
         bodyHtml +
       '</div>';
@@ -1136,6 +1134,38 @@
     if (state.tab === 'competitors') bindCompetitors();
     if (state.tab === 'club-winner') { bindClubWinner(); bindClubRunners(); }
     if (state.tab === 'schedule') bindSchedule();
+  }
+
+  // Main tabs are groups (2026-12-02); each section's own key stays in state.tab.
+  var TAB_GROUPS = {
+    students: { label: 'Students', tabs: ['students', 'schedule', 'challenge'] },
+    website: { label: 'Website', tabs: ['site-data'] },
+    marketing: { label: 'Marketing', tabs: ['announcements', 'day-card', 'offer-poster', 'club-winner'] },
+    watch: { label: 'Watch', tabs: ['competitors', 'piracy'] },
+  };
+  var TAB_LABELS = {
+    students: 'Students', schedule: 'Schedule', challenge: 'Challenge', 'site-data': 'Site data',
+    announcements: 'Announcements', 'day-card': 'Day card', 'offer-poster': 'Offer poster', 'club-winner': '2 AM winner',
+    competitors: 'Competitors', piracy: 'Piracy',
+  };
+  function tabGroupOf(tab) {
+    for (var g in TAB_GROUPS) if (TAB_GROUPS[g].tabs.indexOf(tab) !== -1) return g;
+    return 'marketing';
+  }
+  function switchTab(tab) {
+    if (tab === state.tab) return;
+    state.tab = tab;
+    state.lastInGroup[tabGroupOf(tab)] = tab;
+    if (tab === 'students' && state.students === null) { loadStudents(); return; }
+    if (tab === 'site-data' && ensureSiteDataLoaded(state.siteData.subTab)) return;
+    if (tab === 'day-card') { render(); loadDayCardMonth(); loadDayCardTemplate(); return; }
+    if (tab === 'offer-poster') { render(); loadOfferPoster(); return; }
+    if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); return; }
+    if (tab === 'schedule') { render(); if (!state.sched.info && !state.sched.loading) loadSchedule(); return; }
+    if (tab === 'challenge') { if (!state.challenge.loaded && !state.challenge.loading) { loadChallenge(); return; } render(); return; }
+    if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
+    if (tab === 'competitors') { if (!state.comp.loaded && !state.comp.loading) { loadCompetitors(); return; } render(); return; }
+    render();
   }
 
   // ── Schedule (2026-12-02) ────────────────────────────────────────────
@@ -6808,21 +6838,7 @@
       // same .tab-btn class for identical styling but carry data-sitetab
       // instead — skip those here, they get their own handler below.
       if (!tab) return;
-      btn.addEventListener('click', function () {
-        if (tab === 'marketing') tab = state.lastMarketing || 'day-card';
-        if (tab === state.tab) return;
-        state.tab = tab;
-        if (tab === 'students' && state.students === null) { loadStudents(); return; }
-        if (tab === 'site-data' && ensureSiteDataLoaded(state.siteData.subTab)) return;
-        if (tab === 'day-card') { render(); loadDayCardMonth(); loadDayCardTemplate(); return; }
-        if (tab === 'offer-poster') { render(); loadOfferPoster(); return; }
-        if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); return; }
-        if (tab === 'schedule') { render(); if (!state.sched.info && !state.sched.loading) loadSchedule(); return; }
-        if (tab === 'challenge') { if (!state.challenge.loaded && !state.challenge.loading) { loadChallenge(); return; } render(); return; }
-        if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
-        if (tab === 'competitors') { if (!state.comp.loaded && !state.comp.loading) { loadCompetitors(); return; } render(); return; }
-        render();
-      });
+      btn.addEventListener('click', function () { switchTab(tab); });
     });
 
     document.querySelectorAll('[data-sitetab]').forEach(function (btn) {
@@ -6857,16 +6873,14 @@
       });
     });
 
-    document.querySelectorAll('[data-mktab]').forEach(function (btn) {
+    document.querySelectorAll('[data-group]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var tab = btn.getAttribute('data-mktab');
-        if (tab === state.tab) return;
-        state.tab = tab; state.lastMarketing = tab;
-        if (tab === 'day-card') { render(); loadDayCardMonth(); loadDayCardTemplate(); return; }
-        if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); return; }
-        render(); loadOfferPoster();
+        var g = btn.getAttribute('data-group');
+        if (g === tabGroupOf(state.tab)) return;
+        switchTab(state.lastInGroup[g] || TAB_GROUPS[g].tabs[0]);
       });
     });
+
 
     var chalSearch = document.getElementById('chal-search');
     if (chalSearch) chalSearch.addEventListener('input', function () {
