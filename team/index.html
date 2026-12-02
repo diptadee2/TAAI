@@ -959,6 +959,34 @@
   .res-sq-typed { margin-top: 6px; font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
   .res-leads td, .res-leads th { white-space: nowrap; }
   .res-sent { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+
+  /* Schedule tab (2026-12-02) */
+  .sch-batches { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .sch-status { font-size: 14px; margin-bottom: 6px; }
+  .sch-step { display: flex; align-items: center; gap: 10px; margin: 22px 0 6px; font-size: 15px; }
+  .sch-step span { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--ink, #111); color: var(--bg, #fff); display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; }
+  .sch textarea { width: 100%; box-sizing: border-box; margin: 8px 0 10px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 12.5px; line-height: 1.5; resize: vertical; }
+  .sch-prompt { opacity: .85; }
+  .sch-warn { background: rgba(245, 158, 11, .12); border: 1px solid rgba(245, 158, 11, .45); }
+  .sch .msg ul { margin: 6px 0 0; padding-left: 18px; }
+  .sch-summary { font-size: 14px; font-weight: 600; margin: 12px 0 10px; }
+  .sch-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .sch-day { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .sch-day--same { opacity: .6; }
+  .sch-day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .sch-date { font-weight: 700; font-size: 13.5px; margin-right: 2px; }
+  .sch-pill { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .sch-new { background: rgba(34, 197, 94, .15); border-color: rgba(34, 197, 94, .5); }
+  .sch-rep { background: rgba(245, 158, 11, .15); border-color: rgba(245, 158, 11, .5); }
+  .sch-lost { background: rgba(239, 68, 68, .15); border-color: rgba(239, 68, 68, .5); }
+  .sch-tasks { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.45; }
+  .sch-tasks li + li { margin-top: 4px; }
+  .sch-tasks b { display: block; font-size: 11px; font-weight: 600; opacity: .65; }
+  .sch-before { margin-top: 8px; font-size: 12.5px; }
+  .sch-before summary { cursor: pointer; opacity: .75; }
+  .sch-before .sch-tasks { margin-top: 6px; text-decoration: line-through; opacity: .7; }
+  .sch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .sch-foot { margin-top: 18px; }
 </style>
 </head>
 <body>

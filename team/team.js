@@ -360,6 +360,7 @@
     },
     // Site data > Challenge (2026-10-18): "100 pe 100% off" registrations
     // and the registration cutoff date.
+    sched: { batch: 'C', info: null, loading: false, error: null, text: '', result: null, checkedText: null, busy: false, msg: null },
     challenge: { loaded: false, loading: false, saving: false, error: null, rows: [], cutoff: null, open: true, msg: null, q: '' },
     // Competitor YouTube monitor (2026-11-24).
     comp: { loaded: false, loading: false, error: null, data: null, period: 3, sort: 'subs', sortDir: -1, vsort: 'views', vchannel: 'all', vkind: 'all', vq: '', vlimit: 40, busy: false, msg: null, msgType: 'ok', view: 'youtube', ideas: {}, ideasBusy: false, ideasErr: null, bestKind: 'video' },
@@ -1048,6 +1049,7 @@
         mainTab('students', 'Students', isStudents) +
         mainTab('site-data', 'Site data', isSiteData) +
         mainTab('marketing', 'Marketing', isMarketing) +
+        mainTab('schedule', 'Schedule', state.tab === 'schedule') +
         mainTab('challenge', 'Challenge', state.tab === 'challenge') +
         mainTab('piracy', 'Piracy', state.tab === 'piracy') +
         mainTab('competitors', 'Competitors', state.tab === 'competitors') +
@@ -1084,6 +1086,8 @@
             ? renderOfferPoster()
           : state.tab === 'club-winner'
             ? renderClubWinner() + renderClubRunners()
+            : state.tab === 'schedule'
+              ? renderSchedulePanel()
             : state.tab === 'challenge'
               ? renderChallengePanel()
               : state.tab === 'piracy'
@@ -1131,6 +1135,175 @@
     if (state.tab === 'piracy') bindPiracy();
     if (state.tab === 'competitors') bindCompetitors();
     if (state.tab === 'club-winner') { bindClubWinner(); bindClubRunners(); }
+    if (state.tab === 'schedule') bindSchedule();
+  }
+
+  // ── Schedule (2026-12-02) ────────────────────────────────────────────
+  // Load a batch's schedule without a developer: copy the prompt below into
+  // any AI chat together with the schedule PDF, paste its reply here, check
+  // the preview, publish. team-schedule.js does the checking and loading
+  // (same rules as scripts/load-schedule.mjs).
+  var SCHED_WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var SCHED_MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function schedDate(iso, withDay) {
+    if (!iso) return '';
+    var p = iso.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return (withDay ? SCHED_WD[d.getUTCDay()] + ', ' : '') + (+p[2]) + ' ' + SCHED_MO[+p[1] - 1] + ' ' + p[0];
+  }
+  function loadSchedule() {
+    var sc = state.sched;
+    sc.loading = true; sc.error = null;
+    var batch = sc.batch;
+    return api('/team-schedule?batch=' + encodeURIComponent(batch)).then(function (d) {
+      if (sc.batch === batch) sc.info = d;
+    }).catch(function (e) { sc.error = e.message; })
+      .then(function () { sc.loading = false; if (state.tab === 'schedule') render(); });
+  }
+  function schedPrompt(info) {
+    var year = (info.today || '').slice(0, 4) || String(new Date().getFullYear());
+    var known = info.knownSubjects || [];
+    var order = known.slice();
+    (info.subjects || []).forEach(function (k) { if (order.indexOf(k) === -1) order.push(k); });
+    var recent = (info.recent || []).map(function (d) {
+      return schedDate(d.date) + ': ' + (d.tasks.length ? d.tasks.map(function (t) { return '[' + t.subject + '] ' + t.text; }).join(' | ') : '(no tasks)');
+    }).join('\n');
+    return [
+      'Turn the attached study schedule into a CSV table for our progress tracker.',
+      'Reply with ONLY the CSV, inside one ```csv code block. No other text.',
+      '',
+      'Batch: ' + info.label + '. The dates are in ' + year + ' (if the schedule runs past December, January onwards is ' + (+year + 1) + ').',
+      '',
+      'FORMAT',
+      '- First line is the header: "Date", then one column per subject. Use only these exact column names, only the ones this schedule needs, in this order:',
+      '  ' + order.map(function (x) { return '"' + x + '"'; }).join(', '),
+      '- Then one line per date in the schedule, oldest first. Dates as DD/MM/YYYY.',
+      '- Put every cell in double quotes. A double quote inside a task is written twice ("").',
+      '- One cell = that subject\'s work for that day. If a subject has two items on the same day, put both in one cell joined with "; ".',
+      '- Leave a cell empty ("") when there is nothing for that subject that day, and for placeholders such as "-", "Break", "Buffer / Catch up day", "Extra time for ...".',
+      '- Include a line for every date shown, even if all its cells are empty.',
+      '',
+      'WHICH COLUMN',
+      '- Quizzes, practice quizzes, tests and mocks go in "Quiz & Test Series".',
+      '- Reasoning under uncertainty (RUU), Bayes nets, variable elimination, search and other AI topics go in "AI". Propositional or first-order logic goes in "AI (Logic)".',
+      '- Revision of one subject goes in that subject\'s column (e.g. "LA Rev (Day 3/10)" goes in "Linear Algebra"). Revision of everything goes in "Revision".',
+      '- If the PDF combines subjects in one column (e.g. "Calculus & AI"), split each task into its own subject\'s column using its prefix.',
+      '',
+      'TASK TEXT',
+      '- Copy it as written. Only drop a subject prefix the column already says, such as "Calc:", "LA", "PY", "RUU:", "AI:", "Stats".',
+      '- Keep notes like "(Calc Done!)" or "(Mod 3 Done)".',
+      '- Do not invent, reorder, merge or reword tasks. Use a plain hyphen in ranges ("1-3", not "1–3").',
+      '',
+      info.lastDate
+        ? 'Already loaded for this batch: ' + schedDate(info.firstDate) + ' to ' + schedDate(info.lastDate) + '. Its latest days, to keep naming consistent:\n' + recent
+        : 'Nothing is loaded for this batch yet.'
+    ].join('\n');
+  }
+  function schedDayHtml(d) {
+    var pill = d.status === 'new' ? '<span class="sch-pill sch-new">New</span>'
+      : d.status === 'same' ? '<span class="sch-pill sch-same">Unchanged</span>'
+      : '<span class="sch-pill sch-rep">Replaces</span>';
+    var list = function (tasks) {
+      return tasks.length ? '<ul class="sch-tasks">' + tasks.map(function (t) {
+        return '<li><b>' + escapeHtml(t.subject) + '</b> ' + escapeHtml(t.text) + '</li>';
+      }).join('') + '</ul>' : '<div class="field-hint">No tasks (rest day)</div>';
+    };
+    return '<div class="sch-day sch-day--' + d.status + '">' +
+      '<div class="sch-day-head"><span class="sch-date">' + escapeHtml(schedDate(d.date, true)) + '</span>' + pill +
+        (d.lostTicks ? '<span class="sch-pill sch-lost">' + d.lostTicks + ' tick' + (d.lostTicks === 1 ? '' : 's') + ' lost (' + d.lostStudents + ' student' + (d.lostStudents === 1 ? '' : 's') + ')</span>' : '') +
+      '</div>' + list(d.tasks) +
+      (d.before ? '<details class="sch-before"><summary>What it replaces</summary>' + list(d.before) + '</details>' : '') +
+    '</div>';
+  }
+  function renderSchedulePanel() {
+    var sc = state.sched, info = sc.info;
+    var batches = (info && info.batches) || { C: '180 Days Batch C', D: '120 Days - 70 Marks' };
+    var picker = '<div class="sch-batches" role="group" aria-label="Batch">' + Object.keys(batches).map(function (b) {
+      return '<button type="button" class="btn' + (b === sc.batch ? ' btn-primary' : '') + '" data-sched-batch="' + b + '">' + escapeHtml(batches[b]) + '</button>';
+    }).join('') + '</div>';
+    if (sc.error && !info) return '<div class="card">' + picker + '<div class="msg msg-error">' + escapeHtml(sc.error) + '</div></div>';
+    if (!info || info.batch !== sc.batch) return '<div class="card">' + picker + '<div class="field-hint">Loading…</div></div>';
+    var r = sc.result, stale = r && sc.checkedText !== sc.text;
+    var counts = r && r.days ? r.days.reduce(function (a, d) { a[d.status] = (a[d.status] || 0) + 1; return a; }, {}) : {};
+    var canPublish = r && !stale && !r.errors.length && r.days.length && (counts.new || counts.replace);
+    var preview = '';
+    if (r && !stale) {
+      preview =
+        (r.errors.length ? '<div class="msg msg-error"><b>Fix these first:</b><ul>' + r.errors.map(function (e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('') + '</ul></div>' : '') +
+        (r.warnings.length ? '<div class="msg sch-warn"><b>Check:</b><ul>' + r.warnings.map(function (e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('') + '</ul></div>' : '') +
+        (r.days.length ? '<div class="sch-summary">' + r.days.length + ' day' + (r.days.length === 1 ? '' : 's') + ', ' + schedDate(r.days[0].date) + ' to ' + schedDate(r.days[r.days.length - 1].date) + ': ' +
+          [counts.new ? counts.new + ' new' : '', counts.replace ? counts.replace + ' replaced' : '', counts.same ? counts.same + ' unchanged' : ''].filter(Boolean).join(', ') + '</div>' +
+          '<div class="sch-days">' + r.days.map(schedDayHtml).join('') + '</div>' : '') +
+        '<div class="sch-actions"><button type="button" class="btn btn-primary" id="sched-publish"' + (canPublish && !sc.busy ? '' : ' disabled') + '>' + (sc.busy === 'publish' ? 'Publishing…' : 'Publish to the tracker') + '</button>' +
+          (r.days.length && !r.errors.length && !(counts.new || counts.replace) ? '<span class="field-hint">Nothing to publish: every day is already loaded exactly like this.</span>' : '') + '</div>';
+    }
+    return '<div class="card sch">' +
+      picker +
+      '<div class="sch-status">' + (info.lastDate
+        ? 'Loaded: <b>' + escapeHtml(schedDate(info.firstDate)) + '</b> to <b>' + escapeHtml(schedDate(info.lastDate)) + '</b> (' + info.dayCount + ' days, ' + info.taskCount + ' tasks).'
+        : 'Nothing loaded for this batch yet.') + '</div>' +
+      (sc.msg ? '<div class="msg msg-ok">' + escapeHtml(sc.msg) + '</div>' : '') +
+      (sc.error ? '<div class="msg msg-error">' + escapeHtml(sc.error) + '</div>' : '') +
+      '<h3 class="sch-step"><span>1</span>Copy this prompt into an AI chat</h3>' +
+      '<div class="field-hint">Open ChatGPT, Gemini or Claude, attach the schedule PDF (or a screenshot of it), paste this prompt and send.</div>' +
+      '<textarea id="sched-prompt" class="sch-prompt" readonly rows="8">' + escapeHtml(schedPrompt(info)) + '</textarea>' +
+      '<button type="button" class="btn" id="sched-copy">Copy prompt</button>' +
+      '<h3 class="sch-step"><span>2</span>Paste its reply here</h3>' +
+      '<textarea id="sched-text" class="sch-input" rows="9" placeholder="&quot;Date&quot;,&quot;Calculus&quot;,&quot;AI&quot;,&quot;Quiz &amp; Test Series&quot;&#10;&quot;04/12/2026&quot;,&quot;Optimisation Part 1&quot;,&quot;&quot;,&quot;&quot;">' + escapeHtml(sc.text) + '</textarea>' +
+      '<button type="button" class="btn btn-primary" id="sched-check"' + (sc.busy ? ' disabled' : '') + '>' + (sc.busy === 'check' ? 'Checking…' : 'Check') + '</button>' +
+      (stale ? '<span class="field-hint" style="margin-left:10px;">Changed since the last check. Press Check again.</span>' : '') +
+      (r ? '<h3 class="sch-step"><span>3</span>Check the preview, then publish</h3>' + preview : '') +
+      '<div class="field-hint sch-foot">Publishing replaces those dates for this batch only (other dates and the other batch are untouched). The tracker shows it within about 5 minutes. Ticks stay as long as a task\'s subject and text don\'t change.</div>' +
+    '</div>';
+  }
+  function bindSchedule() {
+    var sc = state.sched;
+    document.querySelectorAll('[data-sched-batch]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var v = b.getAttribute('data-sched-batch'); if (v === sc.batch) return;
+        sc.batch = v; sc.info = null; sc.result = null; sc.checkedText = null; sc.msg = null; sc.error = null;
+        render(); loadSchedule();
+      });
+    });
+    var cp = document.getElementById('sched-copy'), pr = document.getElementById('sched-prompt');
+    if (cp && pr) cp.addEventListener('click', function () {
+      var done = function () { cp.textContent = 'Copied'; setTimeout(function () { cp.textContent = 'Copy prompt'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pr.value).then(done, function () { pr.select(); document.execCommand('copy'); done(); });
+      else { pr.select(); document.execCommand('copy'); done(); }
+    });
+    var ta = document.getElementById('sched-text');
+    if (ta) ta.addEventListener('input', function () {
+      var wasFresh = sc.result && sc.checkedText === sc.text;
+      sc.text = ta.value;
+      if (wasFresh) { var pos = ta.selectionStart; render(); var t2 = document.getElementById('sched-text'); if (t2) { t2.focus(); t2.setSelectionRange(pos, pos); } }
+    });
+    var send = function (publish) {
+      sc.busy = publish ? 'publish' : 'check'; sc.msg = null; sc.error = null; render();
+      var text = sc.text;
+      return api('/team-schedule', { method: 'POST', body: JSON.stringify({ batch: sc.batch, text: text, publish: !!publish }) })
+        .then(function (d) {
+          sc.result = d; sc.checkedText = text;
+          if (publish && d.published) {
+            sc.msg = 'Published ' + d.published.days + ' day' + (d.published.days === 1 ? '' : 's') + ' (' + d.published.tasks + ' tasks) for ' + (sc.info ? sc.info.label : sc.batch) + '. Students see it within about 5 minutes.';
+            sc.text = ''; sc.result = null; sc.checkedText = null;
+            return loadSchedule();
+          }
+        })
+        .catch(function (e) { sc.error = e.message; })
+        .then(function () { sc.busy = false; if (state.tab === 'schedule') render(); });
+    };
+    var ck = document.getElementById('sched-check');
+    if (ck) ck.addEventListener('click', function () { if (!sc.text.trim()) { sc.error = 'Paste the AI\'s reply first.'; render(); return; } send(false); });
+    var pb = document.getElementById('sched-publish');
+    if (pb) pb.addEventListener('click', function () {
+      var r = sc.result; if (!r) return;
+      var rep = r.days.filter(function (d) { return d.status === 'replace'; }).length;
+      var lost = r.days.reduce(function (n, d) { return n + d.lostTicks; }, 0);
+      var label = sc.info ? sc.info.label : sc.batch;
+      var q = 'Publish ' + r.days.filter(function (d) { return d.status !== 'same'; }).length + ' days to ' + label + '?' +
+        (rep ? '\n\n' + rep + ' already-loaded day' + (rep === 1 ? ' is' : 's are') + ' replaced.' : '') +
+        (lost ? '\n' + lost + ' student tick' + (lost === 1 ? '' : 's') + ' will be lost.' : '');
+      if (confirm(q)) send(true);
+    });
   }
 
   // ── Competitors (2026-11-24) ─────────────────────────────────────────
@@ -6644,6 +6817,7 @@
         if (tab === 'day-card') { render(); loadDayCardMonth(); loadDayCardTemplate(); return; }
         if (tab === 'offer-poster') { render(); loadOfferPoster(); return; }
         if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); return; }
+        if (tab === 'schedule') { render(); if (!state.sched.info && !state.sched.loading) loadSchedule(); return; }
         if (tab === 'challenge') { if (!state.challenge.loaded && !state.challenge.loading) { loadChallenge(); return; } render(); return; }
         if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
         if (tab === 'competitors') { if (!state.comp.loaded && !state.comp.loading) { loadCompetitors(); return; } render(); return; }
