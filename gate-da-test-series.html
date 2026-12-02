@@ -2063,15 +2063,15 @@ html.has-mft body::before{transition:transform .28s cubic-bezier(.4,0,1,1)}
 <style>
 /* Price "deal reveal" (2026-12-02, see PriceDrop). Order: the MRP alone (1s),
    a red slash cuts it (cut), the price counts down in green while the struck
-   MRP slides in beside it (run), then the price pops and gets one glint, the
-   "% off" pill stamps in with sparks, and the "You save" chip arrives (done).
+   MRP slides in beside it (run), then the "% off" pill and "You save" chip
+   fade in together (done). Trimmed 2026-12-02: no stamp, sparks or glint.
    Hidden pieces keep their space (opacity, not display) so nothing jumps. */
 html body .pd-scope-wrap { display: contents; }
 html body [data-pd-scope]:not(#_) { flex-wrap: wrap; }
 html body [data-pd-scope] .price-drop:not(#_) { position: relative; display: inline-block; transition: color .5s ease, -webkit-text-fill-color .5s ease; }
 html body [data-pd-scope] .price-drop[data-st="run"]:not(#_), html body [data-pd-scope] .price-drop[data-st="run"]:not(#_) > span { color: #15803D !important; -webkit-text-fill-color: #15803D !important; }
-html body [data-pd-scope] .price-drop[data-st="done"]:not(#_) { animation: pd-pop .5s cubic-bezier(.34,1.56,.64,1); }
-@keyframes pd-pop { 0% { scale: 1; } 45% { scale: 1.1; } 100% { scale: 1; } }
+html body [data-pd-scope] .price-drop[data-st="done"]:not(#_) { animation: pd-pop .35s ease-out; }
+@keyframes pd-pop { 0% { scale: 1; } 45% { scale: 1.04; } 100% { scale: 1; } }
 
 /* the slash across the MRP */
 html body [data-pd-scope] .price-drop:not(#_)::before { content: ''; position: absolute; left: -5%; right: -5%; top: 50%; height: .085em; min-height: 3px; margin-top: -.04em; background: #DC2626; border-radius: 99px; transform-origin: left center; rotate: -7deg; scale: 0 1; opacity: 0; pointer-events: none; }
@@ -2080,10 +2080,6 @@ html body [data-pd-scope] .price-drop[data-st="run"]:not(#_)::before { animation
 @keyframes pd-cut { from { scale: 0 1; opacity: 1; } to { scale: 1 1; opacity: 1; } }
 @keyframes pd-cut-out { from { scale: 1 1; opacity: 1; } to { scale: 1 1; opacity: 0; translate: 0 6px; } }
 
-/* one glint across the final price */
-html body [data-pd-scope] .price-drop:not(#_)::after { content: ''; position: absolute; inset: -8% -6%; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.85) 50%, transparent 62%) no-repeat; background-size: 260% 100%; background-position: 160% 0; opacity: 0; pointer-events: none; }
-html body [data-pd-scope] .price-drop[data-st="done"]:not(#_)::after { animation: pd-shine .85s ease-in-out 1.05s both; }
-@keyframes pd-shine { 0% { opacity: 1; background-position: 160% 0; } 90% { opacity: 1; } 100% { opacity: 0; background-position: -60% 0; } }
 
 html body .pd-save:not(#_) { flex-basis: 100%; width: max-content; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0 !important; padding: 6px 12px 6px 10px; border-radius: 999px; background: #DCFCE7; border: 1.5px solid #16A34A; color: #14532D !important; -webkit-text-fill-color: #14532D !important; font: 600 13px/1.2 Poppins, Arial, sans-serif !important; letter-spacing: 0; flex: 0 0 auto; }
 html body .pd-save:not(#_)::before { content: ''; width: 16px; height: 16px; flex: none; border-radius: 50%; background: #16A34A url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.5L12 5.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
@@ -2101,17 +2097,11 @@ html body [data-pd-scope]:has(.price-drop[data-st="run"]) :is(.pd-pct, .pd-save)
 /* the struck MRP shrinks into its spot as the countdown starts */
 html body [data-pd-scope]:has(.price-drop[data-st="run"]) .pd-old { animation: pd-old .55s cubic-bezier(.22,1,.36,1) both; }
 /* % pill stamps in, then the savings chip */
-html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-pct { position: relative; animation: pd-stamp .5s cubic-bezier(.34,1.56,.64,1) .3s both; }
-html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-save { animation: pd-in .45s cubic-bezier(.34,1.56,.64,1) .75s both; }
+html body [data-pd-scope]:has(.price-drop[data-st="done"]) :is(.pd-pct, .pd-save) { animation: pd-in .35s ease-out .15s both; }
 @keyframes pd-old { from { opacity: 0; translate: -28px 0; scale: 1.5; } to { opacity: 1; translate: 0 0; scale: 1; } }
-@keyframes pd-stamp { 0% { opacity: 0; scale: 2.3; rotate: -16deg; } 55% { opacity: 1; scale: .9; rotate: 3deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
-@keyframes pd-in { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
+@keyframes pd-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
 
-/* sparks from the % pill (added by PriceDrop) */
-html body .pd-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
-html body .pd-sparks i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: var(--c, #F59E0B); opacity: 0; animation: pd-spark .6s cubic-bezier(.2,.8,.3,1) forwards; }
-@keyframes pd-spark { 0% { opacity: 1; translate: 0 0; scale: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: .4; } }
-@media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body [data-pd-scope] .price-drop::before, html body [data-pd-scope] .price-drop::after, html body .pd-save, html body .pd-later, html body .pd-sparks { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body [data-pd-scope] .price-drop::before, html body .pd-save, html body .pd-later{ animation: none !important; } }
 </style>
 </head>
 <body data-float-stack>
@@ -3136,8 +3126,8 @@ const PRICE_DROP_DONE = {};
 // first time the price is 60% on screen (reworked 2026-12-02): (1) the MRP
 // shows alone for 1s, (2) a red slash cuts it ('cut'), (3) the price counts
 // down in green (ease-out quint, slow finish) while the struck MRP shrinks
-// into its spot ('run'), (4) the price pops and glints, the "% off" pill
-// stamps in with sparks, then the "You save" chip arrives ('done').
+// into its spot ('run'), (4) the "% off" pill and "You save" chip fade in
+// ('done'). Stamp/sparks/glint were tried and removed the same day ("too much").
 // `st`: wait, strike (the pause), cut, run, done ('static' = everything at once).
 // Callers mark the price row with data-pd-scope, the MRP with pd-later pd-old,
 // the % pill with pd-later pd-pct, and add a .pd-save chip; CSS hides those by `st` via :has().
@@ -3161,28 +3151,12 @@ function PriceDrop({ to, from, id }) {
     const scope = ref.current.closest('[data-pd-scope]');
     const saveEl = scope && scope.querySelector('.pd-save-n');
     if (saveEl) saveEl.textContent = fmtPrice(a - b);
-    const sparks = (animated) => {
-      const pill = animated && scope && scope.querySelector('.pd-pct');
-      if (!pill) return;
-      sp = setTimeout(() => {
-        const box = document.createElement('span'); box.className = 'pd-sparks';
-        const cols = ['#F59E0B', '#16A34A', '#F59E0B', '#EC4899', '#16A34A', '#F59E0B', '#8B5CF6'];
-        cols.forEach((c, i) => {
-          const ang = (i / cols.length) * Math.PI * 2 - Math.PI / 2 + (i % 2 ? .25 : 0), r = 26 + (i % 3) * 7;
-          const el = document.createElement('i');
-          el.style.cssText = '--c:' + c + ';--x:' + Math.round(Math.cos(ang) * r) + 'px;--y:' + Math.round(Math.sin(ang) * r) + 'px;animation-delay:' + (i % 2) * 40 + 'ms';
-          box.appendChild(el);
-        });
-        pill.appendChild(box);
-        setTimeout(() => box.remove(), 900);
-      }, 560);
-    };
     // Always land on the real price: if frames stall (tab hidden, slow phone)
     // this finishes it anyway.
     const finish = (animated) => {
       if (finished) return; finished = true;
       cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(tm2); clearTimeout(safety);
-      setVal(b); setSt('done'); sparks(animated);
+      setVal(b); setSt('done');
     };
     const io = new IntersectionObserver((es) => {
       if (!es.some(e => e.isIntersecting)) return;
