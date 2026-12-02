@@ -3153,7 +3153,7 @@ function PriceDrop({ to, from, id }) {
           if (k < 1) raf = requestAnimationFrame(step); else setSt('done');
         };
         raf = requestAnimationFrame(step);
-      }, 350);
+      }, 1000);
     }, { threshold: 0.6 });
     io.observe(ref.current);
     return () => { io.disconnect(); cancelAnimationFrame(raf); clearTimeout(tm); };
