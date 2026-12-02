@@ -4480,6 +4480,8 @@ html body .pd-save:not(#_) { flex-basis: 100%; width: max-content; max-width: 10
 html body .pd-save:not(#_)::before { content: ''; width: 16px; height: 16px; flex: none; border-radius: 50%; background: #16A34A url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.5L12 5.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat; }
 html body .pd-save:not(#_) b { font-weight: 800; font-variant-numeric: tabular-nums; color: #15803D !important; -webkit-text-fill-color: #15803D !important; }
 html body [data-pd-scope] .pd-save:not(#_) { flex-basis: auto; order: 9; }
+html body .pd-save:not(#_) { white-space: nowrap; }
+@media (max-width: 360px) { html body .pd-save:not(#_) { font-size: 11.5px !important; padding: 5px 9px 5px 7px; gap: 5px; } }
 html body [data-pd-scope]:not(.pd-scope-wrap) .pd-save:not(#_) { margin-right: 100% !important; }
 
 /* before / while striking: only the MRP shows */
