@@ -1486,6 +1486,7 @@ section.page-hero { padding: 48px 0 44px; }
   /* Detailed projects map (2026-10-11), where "Built differently" used to
      sit; the short version moved to the home page. */
   #full-course-2028 { scroll-margin-top: 150px; }
+  #challenge { scroll-margin-top: 120px; }
   .pmap-section { padding: 80px 0 72px; background: var(--bg-soft); scroll-margin-top: 80px; }
   .pmap-h2 { font-family: var(--font-display); font-size: clamp(28px, 3.4vw, 46px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; color: var(--ink); margin: 0 0 14px; }
   .pmap-h2 em { font-style: normal; color: var(--purple); }
@@ -7109,7 +7110,7 @@ function scrollToEl(hash) {
   if (!hash) return;
   if (scrollToEl(hash)) return;
   if (n > 0) setTimeout(function() { tryOnLoad(n - 1); }, 150);
-})(8);
+})(40);
 // Same-page: intercept hash link clicks directly
 document.addEventListener('click', function(e) {
   if (e.defaultPrevented) return; // a link that scrolled itself (e.g. the projects map button)
