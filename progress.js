@@ -362,7 +362,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-11-27-4';
+  var CLIENT_VERSION = '2026-12-02-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -1029,7 +1029,7 @@
     // Two laptops look the same as two browsers on ONE laptop (each browser
     // has its own storage, so the site can't tell them apart), so don't claim
     // "your other laptop" (2026-11-23, from a screenshot of exactly that).
-    if (d === 'laptop' && pomoDeviceKind() === 'laptop') return 'another browser or laptop';
+    if (d === 'laptop' && pomoDeviceKind() === 'laptop') return 'another laptop or web page';
     return 'your ' + (d === pomoDeviceKind() ? 'other ' : '') + n;
   }
   function renderPomoElsewhereGateHtml() {
