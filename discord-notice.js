@@ -79,10 +79,10 @@
     if (e.key === 'Escape') { e.preventDefault(); close(true); }
   }
 
-  // signin: the Sign In link's own href. Then the card is the once-per-browser
-  // invite shown on the first Sign In click (2026-12-02): "Join Discord"
-  // opens the invite and turns into "Continue to sign in"; "Skip" signs in.
-  function open(href, signin) {
+  // info: the once-per-browser reminder shown on the first Sign In click
+  // (2026-12-02). Sign-in still opens as normal; this card only tells people
+  // about the Discord in case they missed it. "Join Discord" or "Maybe later".
+  function open(href, info) {
     addStyle();
     close(false);
     lastFocus = document.activeElement;
@@ -90,7 +90,7 @@
     wrap.className = 'dn-backdrop';
     wrap.innerHTML =
       '<div class="dn-card" role="dialog" aria-modal="true" aria-labelledby="dn-title">' +
-        '<div class="dn-head"><span class="dn-icon">' + ICON + '</span><h2 class="dn-title" id="dn-title">' + (signin ? 'Join our Discord too' : 'Before you join') + '</h2></div>' +
+        '<div class="dn-head"><span class="dn-icon">' + ICON + '</span><h2 class="dn-title" id="dn-title">' + (info ? 'Have you joined our Discord?' : 'Before you join') + '</h2></div>' +
         '<p class="dn-only"><span aria-hidden="true">🔒</span> Private channels: enrolled students only</p>' +
         '<p class="dn-body">Our Discord is open to everyone. The private discussion channels are for students enrolled in a TAAI course or test series. If you\'re enrolled, right after joining post your <mark>registered email</mark> (the one you enrolled with on learn.taai.live) and your <mark>enrollment type</mark> in <code>#introduce-yourself</code>, like this:</p>' +
         '<div class="dn-sample" aria-label="Sample message"><div class="dn-sample-tag">Sample message</div>' +
@@ -98,24 +98,13 @@
           '<div class="dn-sample-line"><b>Enrollment type:</b> GATE 2028 Full Course</div></div>' +
         '<p class="dn-body dn-eg">Enrollment type is what you bought, for example: Full Course, Test Series, Weekly Quizzes, Maths Bundle, Maths &amp; ML Bundle, or a single subject like Linear Algebra.</p>' +
         '<p class="dn-body dn-why">That\'s the only way our team can verify you and add you to the private discussion channels.</p>' +
-        '<div class="dn-actions"><button type="button" class="dn-btn dn-cancel">' + (signin ? 'Skip, sign in' : 'Cancel') + '</button><button type="button" class="dn-btn dn-go">' + (signin ? 'Join Discord' : 'Continue to Discord') + '</button></div>' +
+        '<div class="dn-actions"><button type="button" class="dn-btn dn-cancel">' + (info ? 'Maybe later' : 'Cancel') + '</button><button type="button" class="dn-btn dn-go">' + (info ? 'Join Discord' : 'Continue to Discord') + '</button></div>' +
       '</div>';
     document.body.appendChild(wrap);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) close(true); });
-    var go = wrap.querySelector('.dn-go'), joined = false;
-    wrap.querySelector('.dn-cancel').addEventListener('click', function () {
-      if (signin) window.open(signin, '_blank', 'noopener');
-      close(!signin);
-    });
-    go.addEventListener('click', function () {
-      if (signin && !joined) {
-        joined = true;
-        window.open(href, '_blank', 'noopener');
-        go.textContent = 'Continue to sign in';
-        wrap.querySelector('.dn-cancel').style.display = 'none';
-        return;
-      }
-      window.open(signin || href, '_blank', 'noopener');
+    wrap.querySelector('.dn-cancel').addEventListener('click', function () { close(true); });
+    wrap.querySelector('.dn-go').addEventListener('click', function () {
+      window.open(href, '_blank', 'noopener');
       close(false);
     });
     document.addEventListener('keydown', onKey, true);
@@ -181,9 +170,8 @@
     if (a && /learn\.taai\.live\/learn\/account\/signin/i.test(a.href)) {
       var seen = true;
       try { seen = !!localStorage.getItem(SIGNIN_KEY); localStorage.setItem(SIGNIN_KEY, '1'); } catch (err) {}
-      if (seen) return;
-      e.preventDefault();
-      open(INVITE, a.href);
+      // Sign-in opens as normal (its own new tab); the card shows here after.
+      if (!seen) setTimeout(function () { open(INVITE, true); }, 300);
       return;
     }
     if (!a || !MATCH.test(a.getAttribute('href').replace(/^https?:\/\//i, ''))) return;
