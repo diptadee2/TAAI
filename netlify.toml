@@ -163,6 +163,12 @@
   status = 200
   force = true
 
+# First Sign In click (2026-12-02): Discord reminder, then on to the LMS sign-in.
+[[redirects]]
+  from = "/signin"
+  to = "/signin.html"
+  status = 200
+
 # "100 pe 100% off" registration form (2026-10-18): serves challenge.html,
 # which carries the link-preview tags and forwards people to the courses
 # page with the form open (ChallengeRegister's #register-challenge check).

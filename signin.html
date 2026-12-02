@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- The page the first Sign In click in a browser opens (2026-12-02): a
+     reminder to join the Discord, then "Continue to sign in" goes on to the
+     LMS. Later Sign In clicks skip it (localStorage taai_signin_discord_v1,
+     set by discord-notice.js). Served at /signin (netlify.toml). -->
+<title>Sign in | TAAI</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico?v=6" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #FFF6DE; font-family: Poppins, Arial, sans-serif; }
+  noscript a { display: block; margin: 40vh auto 0; text-align: center; color: #14102B; font-weight: 600; }
+</style>
+</head>
+<body data-float-stack>
+<noscript><a href="https://learn.taai.live/learn/account/signin">Continue to sign in</a></noscript>
+<script src="/discord-notice.js"></script>
+<script>
+  (function () {
+    var DEF = 'https://learn.taai.live/learn/account/signin';
+    var to = DEF;
+    try {
+      var q = new URLSearchParams(location.search).get('to');
+      if (q && /^https:\/\/learn\.taai\.live\//.test(q)) to = q;
+      localStorage.setItem('taai_signin_discord_v1', '1');
+    } catch (e) {}
+    function show() { window.TAAIDiscordSignin(to); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  })();
+</script>
+</body>
+</html>
