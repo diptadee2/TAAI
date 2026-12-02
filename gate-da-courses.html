@@ -4461,19 +4461,15 @@ html body main #combos #full-course-2028 .c28-gcd + .combo-live-cta > :first-chi
 .price-drop-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 <style>
-/* Price "deal reveal" (2026-12-02, see PriceDrop): MRP alone, red strike,
+/* Price "deal reveal" (2026-12-02, see PriceDrop): MRP alone (no strike line since 2026-12-02),
    count down with a green "You save" chip counting up, then the struck-out
    MRP and % pill arrive. Hidden pieces keep their space (opacity, not
    display) so nothing jumps when they appear. */
 html body .pd-scope-wrap { display: contents; }
 html body [data-pd-scope]:not(#_) { flex-wrap: wrap; }
 html body [data-pd-scope] .price-drop:not(#_) { position: relative; display: inline-block; transition: color .5s ease, -webkit-text-fill-color .5s ease; }
-html body [data-pd-scope] .price-drop::after { content: ''; position: absolute; left: -4%; right: -4%; top: 50%; height: 4px; margin-top: -2px; border-radius: 3px; background: #E11D48; transform-origin: left center; scale: 0 1; opacity: 0; transition: opacity .3s ease; pointer-events: none; }
-html body [data-pd-scope] .price-drop[data-st="strike"]::after { opacity: 1; animation: pd-strike .42s cubic-bezier(.65,0,.35,1) forwards; }
-html body [data-pd-scope] .price-drop[data-st="run"]::after { scale: 1 1; opacity: 0; }
 html body [data-pd-scope] .price-drop[data-st="run"]:not(#_), html body [data-pd-scope] .price-drop[data-st="run"]:not(#_) > span { color: #15803D !important; -webkit-text-fill-color: #15803D !important; }
 html body [data-pd-scope] .price-drop[data-st="done"]:not(#_) { animation: pd-pop .5s cubic-bezier(.34,1.56,.64,1); }
-@keyframes pd-strike { from { scale: 0 1; } to { scale: 1 1; } }
 @keyframes pd-pop { 0% { scale: 1; } 45% { scale: 1.1; } 100% { scale: 1; } }
 
 html body .pd-save:not(#_) { flex-basis: 100%; width: max-content; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0 !important; padding: 6px 12px 6px 10px; border-radius: 999px; background: #DCFCE7; border: 1.5px solid #16A34A; color: #14532D !important; -webkit-text-fill-color: #14532D !important; font: 600 13px/1.2 Poppins, Arial, sans-serif !important; letter-spacing: 0; flex: 0 0 auto; }
@@ -5688,7 +5684,8 @@ const PRICE_DROP_DONE = {};
 // Reworked 2026-12-02 ("the price animations are not making people feel they
 // are saving money"): it now plays as a deal reveal, in four beats, the
 // first time the price is 60% on screen: (1) the MRP shows alone in the
-// price spot, (2) a red line strikes through it, (3) the price counts down
+// price spot, (2) a short pause (the red strike line was removed
+// 2026-12-02 at request), (3) the price counts down
 // while a green "You save ₹X" chip counts up beside it, (4) the price pops,
 // and the struck-out MRP and "% off" pill come in. `st` drives it: wait,
 // strike, run, done ('static' = no animation, everything shown at once).
@@ -5724,7 +5721,7 @@ function PriceDrop({ to, from, id }) {
           if (k < 1) raf = requestAnimationFrame(step); else setSt('done');
         };
         raf = requestAnimationFrame(step);
-      }, 620);
+      }, 350);
     }, { threshold: 0.6 });
     io.observe(ref.current);
     return () => { io.disconnect(); cancelAnimationFrame(raf); clearTimeout(tm); };
