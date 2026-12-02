@@ -27,7 +27,7 @@
     '.dn-body mark{background:#FDE68A;color:#14102B;font-weight:700;padding:1px 5px;border-radius:5px}' +
     '.dn-body+.dn-body{margin-top:-8px}' +
     '.dn-why{font-size:13.5px;color:#14102B;font-weight:600}' +
-    '.dn-only{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:5px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12.5px;font-weight:700}' +
+    '.dn-only{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:5px 10px;border-radius:999px;background:#EEF0FF;color:#3730A3;font-size:12.5px;font-weight:700}' +
     '.dn-sample{margin:-6px 0 14px;padding:12px 14px;border-radius:10px;background:#F4F5FF;border:1px solid rgba(88,101,242,.25);border-left:4px solid #5865F2;font-size:14px;line-height:1.6;color:#14102B}' +
     '.dn-sample-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5865F2;margin-bottom:4px}' +
     '.dn-sample-line{overflow-wrap:anywhere}' +
@@ -88,8 +88,8 @@
     wrap.innerHTML =
       '<div class="dn-card" role="dialog" aria-modal="true" aria-labelledby="dn-title">' +
         '<div class="dn-head"><span class="dn-icon">' + ICON + '</span><h2 class="dn-title" id="dn-title">Before you join</h2></div>' +
-        '<p class="dn-only"><span aria-hidden="true">🔒</span> For enrolled students only</p>' +
-        '<p class="dn-body">Our Discord is for students enrolled in a TAAI course or test series. Right after joining, post your <mark>registered email</mark> (the one you enrolled with on learn.taai.live) and your <mark>enrollment type</mark> in <code>#introduce-yourself</code>, like this:</p>' +
+        '<p class="dn-only"><span aria-hidden="true">🔒</span> Private channels: enrolled students only</p>' +
+        '<p class="dn-body">Our Discord is open to everyone. The private discussion channels are for students enrolled in a TAAI course or test series. If you\'re enrolled, right after joining post your <mark>registered email</mark> (the one you enrolled with on learn.taai.live) and your <mark>enrollment type</mark> in <code>#introduce-yourself</code>, like this:</p>' +
         '<div class="dn-sample" aria-label="Sample message"><div class="dn-sample-tag">Sample message</div>' +
           '<div class="dn-sample-line"><b>Email:</b> yourname@gmail.com</div>' +
           '<div class="dn-sample-line"><b>Enrollment type:</b> GATE 2028 Full Course</div></div>' +

@@ -4453,6 +4453,8 @@ html body main #combos #full-course-2028 .c28-gcd-sec b { color: #DC2626 !import
 /* even spacing: price, countdown, offer/button and validity 12px apart */
 html body main #combos #full-course-2028 .c28-gcd + .combo-live-cta { margin-top: 0 !important; }
 html body main #combos #full-course-2028 .c28-gcd + .combo-live-cta > :first-child { margin-top: 12px !important; }
+html body main #combos #full-course-2028 .c28-main .c28-gcd { margin-top: 22px; max-width: 360px; }
+@media (max-width: 600px) { html body main #combos #full-course-2028 .c28-main .c28-gcd { margin-top: 16px; max-width: none; } }
 </style>
 <style>
 /* Price drop animation (2026-11-27): fixed-width digits so the price doesn't
@@ -5999,6 +6001,9 @@ const ComboCard = React.memo(function ComboCard({ c, pricing }) {
               </div>
             )}
             {!comingSoon && !isSoldOut && countdownDetailEl}
+            {/* Countdown sits under the tagline since 2026-12-02 (was inside the
+                price box, which left this side mostly empty). */}
+            {c.id === 'full-course-2028' && !comingSoon && !isSoldOut && <Gate2028Countdown />}
           </div>
           <div className="c28-buy">
             {c.priceTag && !comingSoon && !isSoldOut && !discountReason && <span className="c28-price-tag">{c.priceTag}</span>}
@@ -6008,7 +6013,6 @@ const ComboCard = React.memo(function ComboCard({ c, pricing }) {
               <span className="c28-mrp-rise-row" aria-hidden="true"><span className="c28-mrp-rise-num">{fmtPrice(c.mrpRiseTo)}</span><span className="c28-mrp-rise-arrow">↑</span></span>
               <span className="c28-mrp-rise-when" aria-hidden="true">{c.mrpRiseWhen}</span>
             </div>}
-            {c.id === 'full-course-2028' && !comingSoon && !isSoldOut && <Gate2028Countdown />}
             {c.priceNote && <div className={'combo-price-note' + (comingSoon ? ' combo-includes-blurred' : '')} aria-hidden={comingSoon || undefined}>{c.priceNote}</div>}
             {comingSoon ? (
               <span className="btn btn-full combo-soon-btn" aria-disabled="true">{launchUpcoming ? (daysUntilLaunch === 0 ? 'Launching today' : `Launching ${launchShort}`) : 'Coming soon'}</span>
