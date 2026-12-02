@@ -27,6 +27,13 @@
     '.dn-body mark{background:#FDE68A;color:#14102B;font-weight:700;padding:1px 5px;border-radius:5px}' +
     '.dn-body+.dn-body{margin-top:-8px}' +
     '.dn-why{font-size:13.5px;color:#14102B;font-weight:600}' +
+    '.dn-only{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:5px 10px;border-radius:999px;background:#FEE2E2;color:#991B1B;font-size:12.5px;font-weight:700}' +
+    '.dn-sample{margin:-6px 0 14px;padding:12px 14px;border-radius:10px;background:#F4F5FF;border:1px solid rgba(88,101,242,.25);border-left:4px solid #5865F2;font-size:14px;line-height:1.6;color:#14102B}' +
+    '.dn-sample-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5865F2;margin-bottom:4px}' +
+    '.dn-sample-line{overflow-wrap:anywhere}' +
+    '.dn-sample-line b{font-weight:700}' +
+    '.dn-eg{font-size:13px!important;margin-top:-4px!important}' +
+    '.dn-card{max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto}' +
     '.dn-body code{font-family:inherit;font-weight:700;color:#5865F2;background:rgba(88,101,242,.1);padding:1px 6px;border-radius:6px;white-space:nowrap}' +
     '.dn-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}' +
     '.dn-btn{font:inherit;font-size:14px;font-weight:600;border-radius:10px;padding:10px 16px;cursor:pointer;border:1px solid transparent}' +
@@ -81,7 +88,12 @@
     wrap.innerHTML =
       '<div class="dn-card" role="dialog" aria-modal="true" aria-labelledby="dn-title">' +
         '<div class="dn-head"><span class="dn-icon">' + ICON + '</span><h2 class="dn-title" id="dn-title">Before you join</h2></div>' +
-        '<p class="dn-body">Directly after joining, post your <mark>registered email address</mark> (the one you enrolled with on learn.taai.live) and your enrollment type in the <code>#introduce-yourself</code> channel.</p>' +
+        '<p class="dn-only"><span aria-hidden="true">🔒</span> For enrolled students only</p>' +
+        '<p class="dn-body">Our Discord is for students enrolled in a TAAI course or test series. Right after joining, post your <mark>registered email</mark> (the one you enrolled with on learn.taai.live) and your <mark>enrollment type</mark> in <code>#introduce-yourself</code>, like this:</p>' +
+        '<div class="dn-sample" aria-label="Sample message"><div class="dn-sample-tag">Sample message</div>' +
+          '<div class="dn-sample-line"><b>Email:</b> yourname@gmail.com</div>' +
+          '<div class="dn-sample-line"><b>Enrollment type:</b> GATE 2028 Full Course</div></div>' +
+        '<p class="dn-body dn-eg">Enrollment type is what you bought, for example: Full Course, Test Series, Weekly Quizzes, Maths Bundle, Maths &amp; ML Bundle, or a single subject like Linear Algebra.</p>' +
         '<p class="dn-body dn-why">That\'s the only way our team can verify you and add you to the private discussion channels.</p>' +
         '<div class="dn-actions"><button type="button" class="dn-btn dn-cancel">Cancel</button><button type="button" class="dn-btn dn-go">Continue to Discord</button></div>' +
       '</div>';

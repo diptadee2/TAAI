@@ -2446,9 +2446,28 @@ html body #root a.hero-sell-card:focus-visible { outline: 3px solid #111; outlin
 }
 </style>
 <style>
-/* Home testimonial exam tag (2026-12-02, Umesh Chandra's AIR 77 is GATE CSE, not DA). */
-html body #root .testi-rank:not(#_) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-html body #root .testi-exam-tag:not(#_) { display: inline-block; padding: 4px 9px; background: #FDE047; border: 2px solid #111; color: #111 !important; -webkit-text-fill-color: #111 !important; font: 600 12px/1 'DM Mono', ui-monospace, monospace; letter-spacing: .04em; }
+/* Home testimonial cards (2026-12-02): the GATE <exam> tag sits beside the
+   black AIR block instead of inside it, and "Watch interview" is a real,
+   always-visible button at the end of the name row (it was a faint pill that
+   only appeared on mouse hover, floating over the card's corner). */
+html body #root .testi-rank-row:not(#_) { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; margin-bottom: 22px; }
+html body #root .testi-rank-row .testi-rank:not(#_) { flex: none; width: auto !important; }
+@media (max-width: 340px) { html body #root .testi-rank-row:not(#_) { flex-wrap: wrap; gap: 8px; } }
+html body #root .testi-rank-row .testi-rank:not(#_) { margin: 0 !important; }
+html body #root .testi-exam-tag:not(#_) { display: inline-flex; align-items: center; padding: 7px 11px; background: #FDE047; border: 2px solid #111; color: #111 !important; -webkit-text-fill-color: #111 !important; font: 700 13px/1 'DM Mono', ui-monospace, monospace; letter-spacing: .06em; }
+html body #root .testi .testi-author:not(#_) { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+html body #root .testi .testi-who:not(#_) { flex: 1 1 0; min-width: 0; }
+html body #root .testi-watch-btn:not(#_) { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 8px 14px 8px 8px; background: #111; border: 2px solid #111; box-shadow: 3px 3px 0 #FDE047; color: #fff !important; -webkit-text-fill-color: #fff !important; font: 600 13px/1 Poppins, Arial, sans-serif; text-decoration: none; white-space: nowrap; transition: box-shadow .15s ease, translate .15s ease; }
+html body #root .testi-watch-play:not(#_) { width: 22px; height: 22px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: #FF0033; border-radius: 50%; }
+html body #root .testi-watch-play svg { margin-left: 2px; }
+@media (hover: hover) and (pointer: fine) { html body #root .testi-watch-btn:hover:not(#_) { translate: 1px 1px; box-shadow: 2px 2px 0 #FDE047; } }
+html body #root .testi-watch-btn:active:not(#_) { translate: 3px 3px; box-shadow: 0 0 0 #FDE047; }
+html body #root .testi-watch-btn:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+html body #root .testi-exam-tag:not(#_) { white-space: nowrap; }
+@media (max-width: 1024px) {
+  html body #root .testi .testi-author:not(#_) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  html body #root .testi-watch-btn:not(#_) { grid-column: 1 / -1; justify-self: start; margin: 4px 0 0; }
+}
 </style>
 </head>
 <body data-float-stack>
@@ -3454,8 +3473,11 @@ function Testimonials() {
             </div>
           ) : (
             <div key={i} className="testi card fade-in" style={{ '--delay': `${i * 60}ms` }}>
-              <div className="testi-rank">
-                <span className="testi-rank-num">AIR {t.air}</span>{t.exam && <span className="testi-exam-tag">GATE {t.exam}</span>}
+              <div className="testi-rank-row">
+                <div className="testi-rank">
+                  <span className="testi-rank-num">AIR {t.air}</span>
+                </div>
+                {t.exam && <span className="testi-exam-tag">GATE {t.exam}</span>}
               </div>
               <TestiQuote text={t.quote} />
               <div className="testi-author">
@@ -3464,19 +3486,19 @@ function Testimonials() {
                     ? <img src={t.photo} alt={t.name} loading="lazy" style={t.photoPos ? { objectPosition: t.photoPos } : undefined} />
                     : t.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
                 </div>
-                <div>
+                <div className="testi-who">
                   <div className="testi-name">{t.name}</div>
                   <div className="testi-role">{t.role}</div>
                 </div>
+                {t.ytLink && (
+                  <a href={t.ytLink} target="_blank" rel="noopener noreferrer" className="testi-watch-btn" aria-label={`Watch ${t.name}'s interview on YouTube`}>
+                    <span className="testi-watch-play" aria-hidden="true">
+                      <svg width="10" height="10" viewBox="0 0 24 24"><polygon points="7,4 20,12 7,20" fill="#fff"/></svg>
+                    </span>
+                    Watch interview
+                  </a>
+                )}
               </div>
-              {t.ytLink && (
-                <a href={t.ytLink} target="_blank" rel="noopener noreferrer" className="testi-watch">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                    <polygon points="9,5 20,12 9,19" fill="var(--purple)"/>
-                  </svg>
-                  Watch interview
-                </a>
-              )}
             </div>
           ))}
         </div>
