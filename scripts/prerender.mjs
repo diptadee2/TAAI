@@ -77,6 +77,9 @@ async function main() {
           await route.fulfill({ status: r.status, headers: { 'content-type': r.headers.get('content-type') || 'application/json' }, body: Buffer.from(await r.arrayBuffer()) });
         } catch { await route.abort(); }
       });
+      // Lets pages skip effects that would freeze mid-way in the saved copy
+      // (e.g. the price reveal, which must save the real price, not the MRP).
+      await ctx.addInitScript(() => { window.__TAAI_PRERENDER = true; });
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(e.message));

@@ -3128,35 +3128,52 @@ function PriceDrop({ to, from, id }) {
   const a = Number(from), b = Number(to);
   const key = (id || '') + '|' + a + '|' + b;
   const can = b > 0 && a > b && !PRICE_DROP_DONE[key];
-  const [val, setVal] = React.useState(can ? a : b);
-  const [st, setSt] = React.useState(can ? 'wait' : 'static');
-  React.useEffect(() => {
+  // Starts on the FINAL price (so the saved copy crawlers read, and any
+  // browser where this never runs, show the real price, never the MRP alone),
+  // then switches to the MRP before the first paint and counts down when seen.
+  const [val, setVal] = React.useState(b);
+  const [st, setSt] = React.useState('static');
+  React.useLayoutEffect(() => {
     if (!can) { setVal(b); setSt('static'); return; }
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || !('IntersectionObserver' in window) || !ref.current) { PRICE_DROP_DONE[key] = 1; setVal(b); setSt('static'); return; }
-    let raf = 0, tm = 0;
+    if (reduce || window.__TAAI_PRERENDER || !('IntersectionObserver' in window) || !ref.current) { setVal(b); setSt('static'); return; }
+    setVal(a); setSt('wait');
+    let raf = 0, tm = 0, safety = 0, finished = false;
     const scope = ref.current.closest('[data-pd-scope]');
     const saveEl = scope && scope.querySelector('.pd-save-n');
+    // Always land on the real price: if frames stall (tab hidden, slow phone)
+    // this finishes it anyway.
+    const finish = () => {
+      if (finished) return; finished = true;
+      cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety);
+      setVal(b); if (saveEl) saveEl.textContent = fmtPrice(a - b); setSt('done');
+    };
     const io = new IntersectionObserver((es) => {
       if (!es.some(e => e.isIntersecting)) return;
       io.disconnect();
       PRICE_DROP_DONE[key] = 1;
       setSt('strike');
+      safety = setTimeout(finish, 1000 + 1400 + 800);
       tm = setTimeout(() => {
         setSt('run');
         const t0 = performance.now(), D = 1400;
         const step = (now) => {
+          if (finished) return;
           const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
           const v = Math.round(a + (b - a) * e);
           setVal(v);
           if (saveEl) saveEl.textContent = fmtPrice(a - v);
-          if (k < 1) raf = requestAnimationFrame(step); else setSt('done');
+          if (k < 1) raf = requestAnimationFrame(step); else finish();
         };
         raf = requestAnimationFrame(step);
       }, 1000);
     }, { threshold: 0.6 });
     io.observe(ref.current);
-    return () => { io.disconnect(); cancelAnimationFrame(raf); clearTimeout(tm); };
+    return () => {
+      io.disconnect(); cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety);
+      // Unmounted mid-way (data reload, re-render): next mount shows the final price.
+      if (PRICE_DROP_DONE[key] && !finished) { finished = true; }
+    };
   }, [key]);
   return (
     <span ref={ref} className="price-drop" data-st={st}>
