@@ -25,8 +25,10 @@
   var CSS =
     // (the html.has-mft layout rules that move the nav down live in each
     // page's <head>, so the space is there from the first paint)
-    '.mft{position:fixed;top:0;left:0;right:0;z-index:60;height:' + H + 'px;display:flex;align-items:stretch;background:#FFE14D;color:#111;border-bottom:2px solid #111;text-decoration:none;font-family:Poppins,Arial,sans-serif;overflow:hidden;transition:transform .28s cubic-bezier(.4,0,1,1)}' +
-    'body.nav-autohidden .mft{transform:translateY(-100%)}' +
+    '.mft{position:fixed;top:0;left:0;right:0;z-index:60;height:' + H + 'px;display:flex;align-items:stretch;background:#FFE14D;color:#111;border-bottom:2px solid #111;text-decoration:none;font-family:Poppins,Arial,sans-serif;overflow:hidden;transition:transform .5s cubic-bezier(.22,1,.36,1)}' +
+    // Same timing as the nav (nav-autohide.js), so the strip and the nav move as one
+    // piece: quick ease-in going away, slower ease-out coming back (2026-12-02).
+    'body.nav-autohidden .mft{transform:translateY(-100%);transition-duration:.28s;transition-timing-function:cubic-bezier(.4,0,1,1)}' +
     '.mft-live{flex:none;display:flex;align-items:center;gap:7px;background:#111;color:#FFE14D;padding:0 12px 0 max(12px,env(safe-area-inset-left,0px));font:500 11px "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;z-index:1}' +
     '.mft-live i{width:7px;height:7px;border-radius:50%;background:#E5372C;animation:mft-blink 1.4s infinite}' +
     '@keyframes mft-blink{50%{opacity:.25}}' +

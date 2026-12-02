@@ -25,7 +25,11 @@
     // Only transform while hidden: a transform on .nav would re-anchor its
     // position:fixed children (the mobile menu), so visible means transform:none.
     'body.nav-autohidden .nav{transform:translateY(-100%);pointer-events:none}' +
-    '@media (prefers-reduced-motion: reduce){.nav,body.nav-autohidden .nav{transition:none}}';
+    // The yellow placeholder under the Mini FLT strip (each page's <head>) used to
+    // jump while the strip slid, flashing on the way back; give it the same timing.
+    'html.has-mft body::before{transition:transform .5s cubic-bezier(.22,1,.36,1)}' +
+    'html.has-mft body.nav-autohidden::before{transition-duration:.28s;transition-timing-function:cubic-bezier(.4,0,1,1)}' +
+    '@media (prefers-reduced-motion: reduce){.nav,body.nav-autohidden .nav,.mft,html.has-mft body::before{transition:none!important}}';
   document.head.appendChild(css);
 
   var lastY = window.scrollY, idleTimer = null, ticking = false;
