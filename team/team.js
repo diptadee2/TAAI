@@ -6540,7 +6540,9 @@
     return '<div class="ev-card">' +
       (f.url
         ? (isImg ? '<a class="ev-thumb" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener"><img loading="lazy" src="' + escapeHtml(f.url) + '" alt="' + escapeHtml((f.target || evName(f.path)) + ', ' + (f.what || 'screenshot')) + '"></a>'
-                 : '<a class="ev-thumb ev-doc" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">' + (f.type === 'application/pdf' ? 'PDF' : 'FILE') + '</a>')
+                 : /^video\//.test(f.type || '')
+                   ? '<video class="ev-thumb ev-video" controls preload="metadata" playsinline src="' + escapeHtml(f.url) + '"></video>'
+                   : '<a class="ev-thumb ev-doc" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">' + (f.type === 'application/pdf' ? 'PDF' : 'FILE') + '</a>')
         : '<div class="ev-thumb ev-doc">?</div>') +
       '<div class="ev-meta">' +
         '<div class="ev-title">' + escapeHtml(f.target ? f.target.replace(/_/g, ' ') : evName(f.path)) + '</div>' +
