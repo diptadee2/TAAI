@@ -241,6 +241,7 @@ function renderHead({ title, description, canonicalPath, ogImage }) {
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">`;
   return `<meta charset="UTF-8">
+<script src="/remember.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#6d28d9">
 <link rel="manifest" href="/manifest.json">
@@ -892,6 +893,7 @@ function generatePrivacyPolicy() {
         <h2>What we collect</h2>
         <p>If you use the free progress tracker, we store the name and email you sign up with, the tasks you tick, your focus timer sessions and timer settings, and the About line you choose to show. This is what powers your streak, your progress and the leaderboards. We do not ask for passwords: the tracker remembers you with a cookie on your device.</p>
         <p>The first time you click Sign In, we show a short note about our Discord and set a small cookie (taai_signin_seen) so we do not show it again. It holds no personal information.</p>
+        <p>When you close a popup, answer the Resources survey or open a notice, we also keep a small cookie (named tr_...) for up to a year so you are not shown it again on your next visit. These hold only a "seen" mark, no personal information. If you use the progress tracker, your sign-in cookie (taai_user) is also kept for up to a year so you stay signed in.</p>
         <p>To keep the leaderboards friendly, the display name and About line you set are checked automatically by an AI service (Anthropic's Claude) for offensive content. Only that text is sent, not your email.</p>
         <p>If you register for the 100 pe 100% off challenge, we store the name, email, mobile number, date of birth, GATE enrollment ID and UPI ID you enter, and the Google Drive link to your GATE application PDF. We use them only to check eligibility, verify a refund claim against your GATE scorecard, and send the refund.</p>
         <h2>How the site is used</h2>

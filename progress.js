@@ -362,7 +362,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-02-1';
+  var CLIENT_VERSION = '2026-12-03-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -2466,14 +2466,30 @@
     }
   }
 
+  // Safari caps cookies written by the page at 7 days without a visit, so the
+  // server also sets this one (/api/remember, 2026-12-03): kept a year. The
+  // page only rewrites it when the value changed, and asks the server again
+  // at most every 3 days (a page rewrite would bring back Safari's cap).
   function writeCookie(student) {
     var value = encodeURIComponent(b64Encode(JSON.stringify(student)));
-    var expires = new Date(Date.now() + COOKIE_DAYS * 864e5).toUTCString();
-    document.cookie = COOKIE_NAME + '=' + value + '; expires=' + expires + '; path=/; SameSite=Lax';
+    var cur = document.cookie.match(new RegExp('(?:^|; )' + COOKIE_NAME + '=([^;]*)'));
+    var synced = 0;
+    try { synced = Number(localStorage.getItem('taai_user_srv_at') || 0); } catch (e) {}
+    if (cur && cur[1] === value && Date.now() - synced < 3 * 864e5) return;
+    if (!cur || cur[1] !== value) {
+      var expires = new Date(Date.now() + COOKIE_DAYS * 864e5).toUTCString();
+      document.cookie = COOKIE_NAME + '=' + value + '; expires=' + expires + '; path=/; SameSite=Lax';
+    }
+    try {
+      fetch('/api/remember', { method: 'POST', body: JSON.stringify({ user: value }), keepalive: true, credentials: 'same-origin' })
+        .then(function (r) { if (r.ok) try { localStorage.setItem('taai_user_srv_at', String(Date.now())); } catch (e) {} })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function clearCookie() {
     document.cookie = COOKIE_NAME + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
+    try { localStorage.removeItem('taai_user_srv_at'); } catch (e) {}
   }
 
   // ── Date helpers ────────────────────────────────────────────────────
