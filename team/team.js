@@ -4760,7 +4760,7 @@
   var RES_SURVEY = [
     ['sv_year', 'Year', [['y2', '2nd year or earlier'], ['y3', '3rd year'], ['final', 'Final year'], ['grad', 'Graduated, working'], ['full', 'Preparing full-time']]],
     ['sv_gate', 'Preparing for', [['da27', 'GATE DA 2027'], ['da28', 'GATE DA 2028'], ['cse', 'GATE CSE'], ['both', 'GATE CSE and DA'], ['jobs', 'Job interviews (DS/AI)'], ['undecided', 'Not decided']]],
-    ['sv_src', 'Found us via', [['youtube', 'YouTube'], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp group'], ['friend', 'A friend'], ['google', 'Google'], ['discord', 'Discord'], ['other', 'Other']]]
+    ['sv_src', 'Found us via', [['youtube', 'YouTube'], ['telegram', 'Telegram'], ['whatsapp', 'WhatsApp group'], ['friend', 'A friend'], ['google', 'Google'], ['reddit', 'Reddit'], ['discord', 'Discord (no longer asked)', 1], ['other', 'Other']]]
   ];
   function resSurveyHtml(sv) {
     var done = sv.sv_done || {};
@@ -4777,7 +4777,7 @@
       });
       typed.sort(function (a, b) { return b.n - a.n; });
       var tot = q[2].reduce(function (a, o) { return a + ((data[o[0]] || {}).total || 0); }, 0);
-      var rows = q[2].map(function (o) { return { label: o[1], n: (data[o[0]] || {}).total || 0 }; }).sort(function (a, b) { return b.n - a.n; });
+      var rows = q[2].map(function (o) { return { label: o[1], n: (data[o[0]] || {}).total || 0, old: o[2] }; }).filter(function (r) { return !r.old || r.n; }).sort(function (a, b) { return b.n - a.n; });
       return '<div class="res-sq"><div class="res-sq-title">' + escapeHtml(q[1]) + ' <span class="field-hint">(' + tot + ')</span></div>' + rows.map(function (r) {
         var pc = tot ? Math.round(r.n / tot * 100) : 0;
         return '<div class="res-sq-row"><span class="res-sq-label">' + escapeHtml(r.label) + '</span><span class="res-sq-bar"><i style="width:' + pc + '%"></i></span><span class="res-sq-n">' + r.n + (tot ? ' · ' + pc + '%' : '') + '</span></div>';
