@@ -164,3 +164,122 @@ export async function archiveClubRow(s, id, data) {
     return { archived: [], error: e.message };
   }
 }
+
+// ── Saving a LinkedIn post from its link (2026-12-03, "i want all the
+// entries to be saved") ──────────────────────────────────────────────
+// A public LinkedIn post page carries a schema.org SocialMediaPosting block
+// with the full text, author name + picture, every image, the date and the
+// like/comment counts. We keep that page as it was (post-<id>.html), the
+// parsed details (post-<id>.json) and our own copies of every picture, so
+// the entry survives even if the post is later edited or deleted. Their
+// headline (bio) isn't on the post page and LinkedIn blocks profile pages,
+// so that field stays manual.
+const LI_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+export function isLinkedInPostUrl(u) {
+  return /^https:\/\/([a-z]{2,3}\.|www\.)?linkedin\.com\/(posts|feed\/update|pulse)\//i.test(String(u || '').trim());
+}
+function unesc(s) {
+  return String(s || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+}
+function assetId(u) { const m = /\/dms\/image\/v2\/([^/]+)\//.exec(u || ''); return m ? m[1] : null; }
+
+export async function fetchLinkedInPost(url) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+  let res, html;
+  try {
+    res = await fetch(url.trim(), { headers: { 'User-Agent': LI_UA, 'Accept-Language': 'en-US,en;q=0.9', Accept: 'text/html' }, redirect: 'follow', signal: ctl.signal });
+    html = await res.text();
+  } catch (e) { throw new Error('LinkedIn did not answer (' + (e.name === 'AbortError' ? 'timed out' : e.message) + ')'); }
+  finally { clearTimeout(t); }
+  if (res.status !== 200) throw new Error('LinkedIn refused the page (status ' + res.status + '). The post may be deleted or private, or LinkedIn blocked the request.');
+  let post = null;
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try { const j = JSON.parse(m[1]); if (j && /SocialMediaPosting|Article/.test(j['@type'])) { post = j; break; } } catch { /* skip */ }
+  }
+  if (!post || !post.author) throw new Error('could not read the post on that page (it may need a login, or not be a post link)');
+  const all = [...html.matchAll(/https:\/\/media\.licdn\.com\/dms\/image\/v2\/[^"'\s)]+/g)].map(m => unesc(m[0]));
+  const best = (u, prefer) => { // same picture, biggest version on the page
+    const id = assetId(u); if (!id) return u;
+    for (const p of prefer) { const hit = all.find(x => assetId(x) === id && x.includes(p)); if (hit) return hit; }
+    return u;
+  };
+  const imgs = [].concat(post.image || [], (post.video && post.video.thumbnailUrl) ? [{ url: post.video.thumbnailUrl }] : [])
+    .map(i => (typeof i === 'string' ? i : i && i.url)).filter(Boolean)
+    .map(u => best(unesc(u), ['feedshare-image-high-res', 'feedshare-shrink_2048', 'feedshare-shrink_1280', 'feedshare-shrink_800']));
+  const seen = new Set();
+  const images = imgs.filter(u => { const id = assetId(u) || u; if (seen.has(id)) return false; seen.add(id); return true; });
+  const av = post.author.image && (post.author.image.url || post.author.image);
+  const stat = (arr, re) => { const x = [].concat(arr || []).find(i => re.test(String(i.interactionType))); return x ? Number(x.userInteractionCount) || 0 : null; };
+  const activity = (/activity[-:](\d{10,})/.exec(url) || /(\d{15,})/.exec(post['@id'] || '') || [])[1] || crypto.createHash('sha1').update(url).digest('hex').slice(0, 12);
+  return {
+    url: (post['@id'] && isLinkedInPostUrl(post['@id'])) ? post['@id'] : url.trim(),
+    activity,
+    name: String(post.author.name || '').trim(),
+    profile_url: post.author.url || '',
+    text: String(post.articleBody || post.headline || '').trim(),
+    published: post.datePublished || null,
+    likes: stat(post.interactionStatistic, /Like/), comments: stat(post.interactionStatistic, /Comment/) ?? (Number(post.commentCount) || null),
+    avatar: av ? best(unesc(av), ['profile-displayphoto-scale_400_400', 'profile-displayphoto-shrink_400_400']) : null,
+    images,
+    html, ld: post,
+  };
+}
+
+async function addRemoteImage(s, p, kind, url, from) {
+  // LinkedIn serves the same picture in several sizes; keep one per image ID.
+  const asset = assetId(url);
+  const have = asset && p.files.find(f => f.asset === asset);
+  if (have) return have.path;
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': LI_UA }, signal: ctl.signal });
+    if (!r.ok) return null;
+    const type = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
+    const ext = /png/.test(type) ? 'png' : /webp/.test(type) ? 'webp' : /gif/.test(type) ? 'gif' : 'jpg';
+    const buf = Buffer.from(await r.arrayBuffer());
+    const hash = sha(buf);
+    const path = p.key + '/' + kind + '-' + hash.slice(0, 12) + '.' + ext;
+    if (!p.files.some(f => f.path === path)) {
+      const { error } = await s.storage.from(ARCHIVE_BUCKET).upload(path, buf, { contentType: type, upsert: false });
+      if (error && !/exists|duplicate/i.test(error.message)) return null;
+      p.files.push({ path, kind, bytes: buf.length, sha256: hash, asset, from, added_at: new Date().toISOString() });
+    } else { const f = p.files.find(x => x.path === path); if (f && !f.asset) f.asset = asset; }
+    return path;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+// Saves one LinkedIn post into the archive (merging with an entry that
+// already has this link, else by author name + the post's month).
+// opts: { month, year } to file it under a campaign month instead.
+export async function importLinkedInPost(s, idx, url, opts = {}) {
+  if (!isLinkedInPostUrl(url)) throw new Error('not a LinkedIn post link');
+  const post = await fetchLinkedInPost(url);
+  if (!post.name) throw new Error('the post has no author name');
+  const d = post.published ? new Date(new Date(post.published).getTime() + 5.5 * 3600e3) : new Date(Date.now() + 5.5 * 3600e3);
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const norm = u => String(u || '').split('?')[0].replace(/\/$/, '').toLowerCase();
+  const existing = idx.people.find(p => (p.posts || []).some(x => norm(x.url) === norm(post.url) || norm(x.url) === norm(url))
+    || norm(p.linkedin_url) === norm(post.url) || norm(p.linkedin_url) === norm(url));
+  const p = await savePerson(s, idx, {
+    key: existing ? existing.key : undefined,
+    name: existing ? existing.name : post.name,
+    month: existing ? existing.month : (opts.month || MONTHS[d.getUTCMonth()]),
+    year: existing ? existing.year : (opts.year || d.getUTCFullYear()),
+    linkedin_url: post.url, linkedin_text: post.text,
+  }, 'entry');
+  p.profile_url = post.profile_url || p.profile_url || '';
+  const b = s.storage.from(ARCHIVE_BUCKET);
+  const stamp = new Date().toISOString();
+  // The page as it was, kept for proof (never overwritten: one file per save).
+  await b.upload(p.key + '/linkedin/post-' + post.activity + '-' + stamp.replace(/[-:.]/g, '') + '.html', post.html, { contentType: 'text/html; charset=utf-8', upsert: false }).catch(() => {});
+  await b.upload(p.key + '/linkedin/post-' + post.activity + '-' + stamp.replace(/[-:.]/g, '') + '.json', JSON.stringify(post.ld, null, 1), { contentType: 'application/json', upsert: false }).catch(() => {});
+  let pics = 0;
+  if (post.avatar && await addRemoteImage(s, p, 'profile', post.avatar, 'from LinkedIn')) pics++;
+  for (const u of post.images) if (await addRemoteImage(s, p, 'photo', u, 'from LinkedIn')) pics++;
+  const prev = (p.posts || []).find(x => norm(x.url) === norm(post.url));
+  p.posts = (p.posts || []).filter(x => norm(x.url) !== norm(post.url));
+  p.posts.push({ url: post.url, published: post.published, likes: post.likes, comments: post.comments, images: Math.max(post.images.length, prev ? prev.images || 0 : 0), first_saved_at: prev ? (prev.first_saved_at || prev.saved_at) : stamp, saved_at: stamp });
+  p.updated_at = stamp;
+  await writePersonFiles(s, p);
+  return { key: p.key, name: p.name, pictures: pics, images_on_post: post.images.length, text_chars: post.text.length, merged: !!existing };
+}

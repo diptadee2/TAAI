@@ -316,7 +316,7 @@
     offerPoster: { which: 'today', mode: 'auto', pricing: null, cutoff: null, loading: false, error: null }, // Offer poster tab (2026-10-18; challenge mode 2026-10-19)
     clubWinner: { loaded: false, loading: false, form: null, saving: false, msg: null, msgType: null, updatedAt: null }, // 2 AM Club winner popup (2026-11-18)
     clubRunners: { loaded: false, loading: false, form: null, saving: false, msg: null, msgType: null }, // 2nd and 3rd place popup (2026-11-19)
-    clubArchive: { loaded: false, loading: false, people: [], msg: null, msgType: null, form: null, busy: false }, // private entries archive (2026-12-03)
+    clubArchive: { loaded: false, loading: false, people: [], msg: null, msgType: null, form: null, busy: false, importing: false, importLog: [] }, // private entries archive (2026-12-03)
     students: null, // null = not loaded yet; array once fetched
     studentsLoading: false,
     studentsError: null,
@@ -3305,6 +3305,11 @@
         '<div class="ca-actions"><button type="button" class="btn btn-sm" data-ca-edit="' + escapeHtml(p.key) + '">Edit details</button>' +
           '<label class="btn btn-sm' + (busy ? ' is-disabled' : '') + '">' + (busy ? 'Uploading…' : 'Add files') + '<input type="file" multiple accept="image/*,application/pdf,video/mp4,video/quicktime" data-ca-add="' + escapeHtml(p.key) + '" hidden' + (busy ? ' disabled' : '') + '></label></div>' +
       '</div>' +
+      ((p.posts || []).length ? '<div class="ca-li">' + p.posts.map(function (x) {
+          return '<span>Saved from LinkedIn ' + escapeHtml(caWhen(x.saved_at)) + (x.published ? ' · posted ' + escapeHtml(caWhen(x.published)) : '') +
+            (x.likes != null ? ' · ' + x.likes + ' likes' : '') + (x.comments != null ? ' · ' + x.comments + ' comments' : '') + '</span>' +
+            '<button type="button" class="btn btn-sm" data-ca-resave="' + escapeHtml(x.url) + '">' + (ca.importing === x.url ? 'Saving…' : 'Save again') + '</button>';
+        }).join('') + '</div>' : '') +
       (p.linkedin_text ? '<details class="ca-post"><summary>Post text (' + p.linkedin_text.length + ' characters)</summary><pre>' + escapeHtml(p.linkedin_text) + '</pre><button type="button" class="btn btn-sm" data-ca-copy="' + escapeHtml(p.key) + '">Copy text</button></details>' : '') +
       (p.text_history && p.text_history.length ? '<details class="ca-post"><summary>Earlier post text (' + p.text_history.length + ')</summary>' + p.text_history.slice().reverse().map(function (h) { return '<pre>' + escapeHtml(h.text) + '</pre>'; }).join('') + '</details>' : '') +
       (p.notes ? '<div class="ca-notes">' + escapeHtml(p.notes) + '</div>' : '') +
@@ -3344,7 +3349,14 @@
       '<h3 class="cr-head">Entries archive (private)</h3>' +
       '<p class="hint">A safe copy of each entry for marketing later: profile picture, LinkedIn headline, post text and photos. Winners above are copied in every time they\'re saved; add any other entry here with its full-size pictures. These are our own copies, so they stay even if the person deletes or edits their post on LinkedIn (add a screenshot of the full post too). Files sit in private storage that only the team can open (download links last an hour), and nothing here is ever overwritten or deleted. Before using someone\'s post or photos in an ad, ask them and tick the permission box.</p>' +
       (ca.msg ? '<div class="msg msg-' + (ca.msgType === 'error' ? 'error' : 'ok') + '">' + escapeHtml(ca.msg) + '</div>' : '') +
-      (ca.form ? caFormHtml(ca.form) : '<div><button type="button" class="btn btn-primary" id="ca-new">+ Add an entry</button></div>') +
+      '<div class="ca-import">' +
+        '<h4>Save entries from LinkedIn</h4>' +
+        '<p class="hint">Paste the link of every entry\'s LinkedIn post, one per line (or all at once, any separator). Each one is saved with its full text, every picture, the author\'s profile picture, and a copy of the page as it was. Links already in the archive are saved again (new pictures are added, earlier text is kept). LinkedIn doesn\'t let us search the hashtag, so the links have to come from you: the tags on TAAI\'s page and the #The2AMClub hashtag.</p>' +
+        '<textarea id="ca-links" rows="4" placeholder="https://www.linkedin.com/posts/...\nhttps://www.linkedin.com/posts/..."' + (ca.importing ? ' disabled' : '') + '></textarea>' +
+        '<div class="cw-actions-row"><button type="button" class="btn btn-primary" id="ca-import"' + (ca.importing ? ' disabled' : '') + '>' + (ca.importing ? 'Saving…' : 'Save these posts') + '</button></div>' +
+        (ca.importLog.length ? '<ul class="ca-log">' + ca.importLog.map(function (l) { return '<li class="' + (l.ok ? 'ok' : l.ok === false ? 'bad' : '') + '">' + escapeHtml(l.text) + '</li>'; }).join('') + '</ul>' : '') +
+      '</div>' +
+      (ca.form ? caFormHtml(ca.form) : '<div><button type="button" class="btn" id="ca-new">+ Add an entry by hand</button></div>') +
       (!ca.loaded ? '<p class="hint">Loading…</p>' : !ca.people.length ? '<p class="hint">Nobody in the archive yet.</p>' :
         order.map(function (g) { return '<div class="ca-group"><div class="ca-group-head">' + escapeHtml(g) + ' · ' + groups[g].length + '</div>' + groups[g].map(caPersonHtml).join('') + '</div>'; }).join('')) +
     '</div>';
@@ -3373,6 +3385,26 @@
         }).then(function (r) { return r.added; });
       });
   }
+  function caWhen(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+  }
+  // One request per link (each fetch + picture copy takes a few seconds).
+  function caImportLinks(urls) {
+    var ca = state.clubArchive;
+    ca.importLog = urls.map(function (u) { return { url: u, text: 'Waiting: ' + u }; });
+    var i = 0, saved = 0;
+    function next() {
+      if (i >= urls.length) { ca.importing = false; caReload(saved + ' of ' + urls.length + ' post' + (urls.length === 1 ? '' : 's') + ' saved.', saved === urls.length ? 'ok' : 'error'); return; }
+      var u = urls[i], row = ca.importLog[i]; ca.importing = u; row.text = 'Saving: ' + u; cwReadBoth(); render();
+      api('/team-club-archive', { method: 'POST', body: JSON.stringify({ action: 'import', url: u }) }).then(function (r) {
+        saved++; row.ok = true;
+        row.text = r.name + ': saved ' + r.text_chars + ' characters and ' + r.pictures + ' picture' + (r.pictures === 1 ? '' : 's') + (r.merged ? ' (already in the archive, updated)' : '');
+      }).catch(function (e) { row.ok = false; row.text = u + ': ' + e.message; })
+        .then(function () { i++; next(); });
+    }
+    next();
+  }
   function caFileKind(file, fallback) { return /^image\//.test(file.type) ? fallback : 'other'; }
   function caReload(msg, type) {
     var ca = state.clubArchive;
@@ -3381,6 +3413,20 @@
   }
   function bindClubArchive() {
     var ca = state.clubArchive;
+    var ib = document.getElementById('ca-import');
+    if (ib) ib.addEventListener('click', function () {
+      var raw = (document.getElementById('ca-links') || {}).value || '';
+      var urls = [], seen = {};
+      (raw.match(/https:\/\/[^\s<>"']+/g) || []).forEach(function (u) {
+        u = u.replace(/[),.;]+$/, '');
+        if (/linkedin\.com\/(posts|feed\/update|pulse)\//i.test(u) && !seen[u]) { seen[u] = 1; urls.push(u); }
+      });
+      if (!urls.length) { ca.msg = 'No LinkedIn post links found. They look like https://www.linkedin.com/posts/...'; ca.msgType = 'error'; cwReadBoth(); render(); return; }
+      ca.msg = null; caImportLinks(urls);
+    });
+    document.querySelectorAll('[data-ca-resave]').forEach(function (b) {
+      b.addEventListener('click', function () { if (!ca.importing) caImportLinks([b.getAttribute('data-ca-resave')]); });
+    });
     var nb = document.getElementById('ca-new');
     if (nb) nb.addEventListener('click', function () { cwReadBoth(); ca.form = caBlankForm(); ca.msg = null; render(); });
     var cancel = document.getElementById('ca-cancel');

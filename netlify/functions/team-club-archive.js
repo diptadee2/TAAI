@@ -9,10 +9,13 @@
 //                                       -> signed upload links for full-size files
 //                                          (the browser uploads straight to storage,
 //                                          so Netlify's 6 MB request limit doesn't apply)
+// POST { action:'import', url, month?, year? }
+//                                       -> saves a LinkedIn post from its link: full text,
+//                                          author picture, every image, and the page itself
 // POST { action:'attach', key, files:[{path,kind,name}] }
 //                                       -> records uploaded files on the entry
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
-import { ARCHIVE_BUCKET, ensureBucket, readIndex, writeIndex, savePerson, writePersonFiles, archiveClubRow, slug } from './lib/club-archive.js';
+import { ARCHIVE_BUCKET, ensureBucket, readIndex, writeIndex, savePerson, writePersonFiles, archiveClubRow, slug, importLinkedInPost } from './lib/club-archive.js';
 
 const KINDS = ['profile', 'photo', 'screenshot', 'other'];
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -54,6 +57,15 @@ export async function handler(event, context) {
       const p = await savePerson(s, idx, body.person || {}, 'entry');
       await writeIndex(s, idx);
       return json(200, { key: p.key });
+    } catch (e) { return json(400, { error: e.message }); }
+  }
+
+  if (body.action === 'import') {
+    try {
+      const idx = await readIndex(s);
+      const r = await importLinkedInPost(s, idx, String(body.url || ''), { month: body.month || undefined, year: Number(body.year) || undefined });
+      await writeIndex(s, idx);
+      return json(200, r);
     } catch (e) { return json(400, { error: e.message }); }
   }
 
