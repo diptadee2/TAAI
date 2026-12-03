@@ -131,21 +131,33 @@ function gfgOffers(html, filter) {
 // header (found 2026-11-28), so ask it for India directly. Same course
 // objects as the page's own data, so gfgOffers reads them unchanged. Returns
 // null on any problem, and the page's own data is used instead.
+// Why the last gfgIndiaCourses call failed (2026-12-03: every Netlify run fell
+// back to the page, which shows dollars to US servers, while the feed worked
+// from India; this records the reason so the watcher can report it).
+export let gfgFeedProblem = null;
+
 export async function gfgIndiaCourses(pageUrl) {
   const m = String(pageUrl).match(/\/courses\/category\/([a-z0-9-]+)/i);
   if (!m) return null;
+  gfgFeedProblem = null;
   const all = [];
   for (let page = 1; page <= 10; page++) {
-    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
-    try {
-      const r = await fetch('https://practiceapi.geeksforgeeks.org/api/vr/courses/?category=' + m[1] + '&course_fee_type=1&page=' + page,
-        { headers: { 'user-agent': UA, accept: 'application/json', 'cdn-country-code': 'IN' }, signal: ac.signal });
-      if (!r.ok) return all.length ? all : null;
-      const d = await r.json();
-      const res = d.results || [];
-      all.push(...res);
-      if (!res.length || all.length >= (d.count || 0)) break;
-    } catch { return all.length ? all : null; } finally { clearTimeout(t); }
+    let d = null;
+    for (let attempt = 0; attempt < 2 && !d; attempt++) {
+      const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+      try {
+        const r = await fetch('https://practiceapi.geeksforgeeks.org/api/vr/courses/?category=' + m[1] + '&course_fee_type=1&page=' + page,
+          { headers: { 'user-agent': UA, accept: 'application/json', 'cdn-country-code': 'IN' }, signal: ac.signal });
+        if (!r.ok) { gfgFeedProblem = 'page ' + page + ' answered ' + r.status; continue; }
+        d = await r.json();
+      } catch (e) { gfgFeedProblem = 'page ' + page + ': ' + (e.name === 'AbortError' ? 'timed out' : e.message); }
+      finally { clearTimeout(t); }
+    }
+    if (!d) return all.length ? all : null;
+    gfgFeedProblem = null;
+    const res = d.results || [];
+    all.push(...res);
+    if (!res.length || all.length >= (d.count || 0)) break;
   }
   // GATE's own landing list holds a few courses the list above doesn't
   // (e.g. Mission 100), priced per batch; add those, first batch's price.
@@ -332,6 +344,10 @@ export function isNoiseChange(c) {
   const d = c.detail || {};
   if ((c.kind === 'offer_new' || c.kind === 'offer_gone') && d.offer && d.offer.source === 'text') return true;
   if (c.kind === 'price' && d.from && d.to && offerCurrency(d.from) !== offerCurrency(d.to)) return true;
+  // GfG prices read in another currency (US servers got dollars until
+  // 2026-12-03): not what Indian students pay, so not worth showing.
+  if (c.kind === 'price' && d.to && offerCurrency(d.to) !== '₹') return true;
+  if ((c.kind === 'offer_new' || c.kind === 'offer_gone') && d.offer && offerCurrency(d.offer) !== '₹') return true;
   if (c.kind === 'text') {
     const added = (d.added || []).filter(l => !isTrivialLine(l)), removed = (d.removed || []).filter(l => !isTrivialLine(l));
     if (!added.length && !removed.length) return true;
@@ -422,6 +438,15 @@ export async function runWebMonitor(s, { ids = null, budgetMs = 22000 } = {}) {
       if (r.status >= 400) throw new Error('HTTP ' + r.status);
       const gfgCourses = page.extractor === 'gfg' ? await gfgIndiaCourses(page.url) : null;
       const cur = extractPage(page, r.text, r.finalUrl, { gfgCourses });
+      // Never store GfG prices in another currency: they'd read as price
+      // changes against the rupee history. Keep the last reading, report why.
+      if (page.extractor === 'gfg') {
+        const foreign = cur.offers.filter(o => o.currency && o.currency !== '₹');
+        if (foreign.length) {
+          throw new Error('GfG showed ' + foreign.length + ' price(s) in ' + foreign[0].currency + ' to our server, so the last rupee reading was kept (' +
+            (gfgCourses ? 'its India course feed answered but in that currency' : 'its India course feed failed: ' + (gfgFeedProblem || 'no courses returned')) + ')');
+        }
+      }
       if (!cur.lines.length && !cur.offers.length) throw new Error('page came back empty');
       const { data: last } = await s.from('web_snapshots').select('id, title, lines, offers').eq('page_id', page.id).order('taken_at', { ascending: false }).limit(1).maybeSingle();
       // A page that had prices in its own data and now shows none is far more
