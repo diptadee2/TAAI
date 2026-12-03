@@ -22,10 +22,21 @@
 // size, capture date, network, target, links and description; new uploads are
 // merged into it. The fingerprint lets anyone show later that a file hasn't
 // been changed since it was stored.
+//
+// Videos (.mp4/.mov/.m4v/.webm) go to the owner's Google Drive instead
+// (2026-12-03: Supabase's free plan has 1 GB and 50 MB per file), into
+// "TAAI Piracy Evidence/<network folder>/" with the same file names. Drive's
+// own SHA-256 is checked against ours after upload, the file is marked
+// read-only in Drive, and the manifest gets drive_id + drive_link, so /team
+// lists them with everything else. One-time setup: scripts/gdrive-login.mjs.
+// --no-drive keeps the old behaviour (video into Supabase, 50 MB max).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { getSupabase } from '../netlify/functions/lib/supabase.js';
+import { driveConfigured, ensureFolderPath, findChild, uploadFile, lockFile } from './lib/gdrive.mjs';
+
+const DRIVE_ROOT = 'TAAI Piracy Evidence';
 
 const BUCKET = 'piracy-evidence';
 const ri = process.argv.indexOf('--reports');
@@ -44,9 +55,10 @@ if (ri !== -1) {
 }
 const dir = process.argv[2];
 const DRY = process.argv.includes('--dry');
-if (!dir || !fs.existsSync(dir)) { console.error('usage: upload-piracy-evidence.mjs <folder> [--dry]'); process.exit(1); }
+const NO_DRIVE = process.argv.includes('--no-drive');
+if (!dir || !fs.existsSync(dir)) { console.error('usage: upload-piracy-evidence.mjs <folder> [--dry] [--no-drive]'); process.exit(1); }
 
-const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.csv': 'text/csv' };
+const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.pdf': 'application/pdf', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.m4v': 'video/x-m4v', '.webm': 'video/webm', '.csv': 'text/csv' };
 
 function parseCsvLine(l) {
   const out = []; let cur = '', q = false;
@@ -94,6 +106,14 @@ let manifest = { files: [] };
   if (data) manifest = JSON.parse(await data.text());
 }
 const have = new Map(manifest.files.map(f => [f.path, f]));
+const toDrive = rel => !NO_DRIVE && /^video\//.test(TYPES[path.extname(rel).toLowerCase()] || '');
+const pending = walk(dir).filter(rel => !have.has(rel));
+if (!DRY && pending.some(toDrive) && !driveConfigured()) {
+  console.error('There are videos to upload, but Google Drive is not set up yet.\n' +
+    'Add GDRIVE_CLIENT_ID and GDRIVE_CLIENT_SECRET to .env, then run: node --env-file=.env scripts/gdrive-login.mjs\n' +
+    '(or add --no-drive to put them in Supabase, 50 MB per file max)');
+  process.exit(1);
+}
 
 let added = 0, skipped = 0;
 for (const rel of walk(dir)) {
@@ -117,18 +137,39 @@ for (const rel of walk(dir)) {
     what: meta.what || null,
     uploaded_at: new Date().toISOString(),
   };
-  if (DRY) { console.log('would upload', rel, sha256.slice(0, 12)); added++; continue; }
-  const { error } = await s.storage.from(BUCKET).upload(rel, buf, { contentType: entry.type, upsert: false });
-  if (error && !/exists|Duplicate/i.test(error.message)) throw new Error(rel + ': ' + error.message);
+  if (DRY) { console.log('would upload', rel, sha256.slice(0, 12), toDrive(rel) ? '-> Google Drive' : '-> Supabase'); added++; continue; }
+  if (toDrive(rel)) {
+    const parts = rel.split('/');
+    const name = parts.pop();
+    const parentId = await ensureFolderPath([DRIVE_ROOT, ...parts]);
+    let f = await findChild(parentId, name);
+    if (f && f.sha256Checksum && f.sha256Checksum !== sha256) {
+      console.warn('A DIFFERENT file with this name is already in Drive, not replaced:', rel); skipped++; continue;
+    }
+    if (!f) {
+      console.log('uploading to Drive:', rel, '(' + (buf.length / 1048576).toFixed(1) + ' MB)');
+      f = await uploadFile(buf, { name, parentId, type: entry.type, description: [entry.target, entry.what, entry.links, 'SHA-256 ' + sha256].filter(Boolean).join(' · ') });
+    }
+    if (f.sha256Checksum && f.sha256Checksum !== sha256) throw new Error(rel + ': Drive stored something different from the file on disk (fingerprint mismatch)');
+    entry.stored = 'drive';
+    entry.drive_id = f.id;
+    entry.drive_link = f.webViewLink || ('https://drive.google.com/file/d/' + f.id + '/view');
+    entry.drive_locked = await lockFile(f.id);
+  } else {
+    const { error } = await s.storage.from(BUCKET).upload(rel, buf, { contentType: entry.type, upsert: false });
+    if (error && !/exists|Duplicate/i.test(error.message)) throw new Error(rel + ': ' + error.message);
+  }
   manifest.files.push(entry);
   added++;
+  if (entry.stored === 'drive') await saveManifest();
   if (added % 20 === 0) console.log(added, 'uploaded');
 }
 
-if (!DRY) {
+async function saveManifest() {
   manifest.updated_at = new Date().toISOString();
   manifest.files.sort((a, b) => a.path.localeCompare(b.path));
   const { error } = await s.storage.from(BUCKET).upload('manifest.json', JSON.stringify(manifest, null, 1), { contentType: 'application/json', upsert: true });
   if (error) throw error;
 }
+if (!DRY) await saveManifest();
 console.log(DRY ? 'dry run:' : 'done:', added, 'new,', skipped, 'already stored; manifest has', manifest.files.length + (DRY ? added : 0), 'files');

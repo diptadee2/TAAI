@@ -6537,8 +6537,11 @@
   function evDownloadUrl(f) { return f.url + (f.url.indexOf('?') === -1 ? '?' : '&') + 'download=' + encodeURIComponent(evName(f.path)); }
   function evCardHtml(f) {
     var isImg = /^image\//.test(f.type || '');
+    var inDrive = f.stored === 'drive' && f.drive_link;
     return '<div class="ev-card">' +
-      (f.url
+      (inDrive
+        ? '<a class="ev-thumb ev-doc ev-drive" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener"><span class="ev-drive-play" aria-hidden="true">▶</span><span>Video in Google Drive</span></a>'
+        : f.url
         ? (isImg ? '<a class="ev-thumb" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener"><img loading="lazy" src="' + escapeHtml(f.url) + '" alt="' + escapeHtml((f.target || evName(f.path)) + ', ' + (f.what || 'screenshot')) + '"></a>'
                  : /^video\//.test(f.type || '')
                    ? '<video class="ev-thumb ev-video" controls preload="metadata" playsinline src="' + escapeHtml(f.url) + '"></video>'
@@ -6550,7 +6553,8 @@
         (f.what ? '<div class="ev-what">' + escapeHtml(f.what) + '</div>' : '') +
         (f.links ? '<div class="ev-links">' + escapeHtml(f.links) + '</div>' : '') +
         '<div class="ev-hash" title="SHA-256 fingerprint of the original file">SHA-256 ' + escapeHtml(f.sha256 || '') + '</div>' +
-        (f.url ? '<div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">Open</a><a class="btn btn-small" href="' + escapeHtml(evDownloadUrl(f)) + '">Download</a></div>' : '') +
+        (inDrive ? '<div class="field-hint">Stored in Google Drive' + (f.drive_locked ? ', marked read-only' : '') + '. Checked against this fingerprint when uploaded.</div><div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener">Open in Google Drive</a></div>'
+          : f.url ? '<div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">Open</a><a class="btn btn-small" href="' + escapeHtml(evDownloadUrl(f)) + '">Download</a></div>' : '') +
       '</div>' +
     '</div>';
   }

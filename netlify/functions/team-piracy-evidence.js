@@ -23,10 +23,13 @@ export async function handler(event, context) {
   let manifest;
   try { manifest = JSON.parse(await data.text()); } catch (e) { return json(500, { error: 'manifest unreadable' }); }
   const files = manifest.files || [];
+  // Videos kept in Google Drive (stored: 'drive') have no file in the bucket;
+  // /team links to them in Drive instead.
+  const inBucket = files.filter(f => f.stored !== 'drive');
   const urls = {};
-  for (let i = 0; i < files.length; i += 100) {
+  for (let i = 0; i < inBucket.length; i += 100) {
     const { data: signed, error: sErr } = await s.storage.from(BUCKET)
-      .createSignedUrls(files.slice(i, i + 100).map(f => f.path), LINK_SECONDS);
+      .createSignedUrls(inBucket.slice(i, i + 100).map(f => f.path), LINK_SECONDS);
     if (sErr) return json(500, { error: sErr.message });
     for (const x of signed || []) if (x.signedUrl) urls[x.path] = x.signedUrl;
   }
