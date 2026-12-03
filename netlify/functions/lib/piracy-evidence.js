@@ -3,9 +3,39 @@
 // SHA-256 fingerprints) plus the takedown log CSV (reports.csv, one row per
 // notice section). Used by team-piracy-evidence.js to file each screenshot
 // under the report(s) it backs up.
+import crypto from 'node:crypto';
 import { normalizeTgLink, tgKey } from './piracy.js';
 
 export const EVIDENCE_BUCKET = 'piracy-evidence';
+
+// Since 2026-12-03 the evidence files themselves live in the owner's Google
+// Drive under this folder (same sub-folders and names as the evidence folder
+// on the laptop); manifest.json and reports.csv stay in the bucket as the
+// index /team reads. A manifest entry with stored:'drive' has drive_id and
+// drive_link; supabase_copy:true means the old bucket copy still exists too.
+export const EVIDENCE_DRIVE_ROOT = 'TAAI Piracy Evidence';
+export const EVIDENCE_PREVIEW_MAX = 5 * 1024 * 1024; // Netlify answers are capped at ~6 MB
+
+// Short-lived signed links for /team previews of Drive files (an <img> can't
+// send the admin's login, so the link itself carries the permission).
+function previewKey() {
+  return crypto.createHmac('sha256', 'piracy-evidence-file:' + (process.env.SUPABASE_SERVICE_KEY || '')).update('v1').digest();
+}
+export function evidenceFileSig(id, exp, dl) {
+  return crypto.createHmac('sha256', previewKey()).update(id + '|' + exp + '|' + (dl ? 1 : 0)).digest('hex').slice(0, 40);
+}
+export function evidenceFileUrl(id, seconds, dl, name) {
+  const exp = Math.floor(Date.now() / 1000) + seconds;
+  return '/api/piracy-evidence-file?' + new URLSearchParams(Object.assign({ id, exp: String(exp), sig: evidenceFileSig(id, exp, dl) }, dl ? { dl: '1', name: name || '' } : {}));
+}
+
+// The fingerprint list kept next to the files in Drive (fingerprints.csv),
+// so the folder makes sense on its own when handed to a lawyer.
+export function fingerprintsCsv(files) {
+  const esc = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const head = ['File', 'SHA-256', 'Bytes', 'Captured on', 'Network', 'Target', 'Link(s)', 'What it shows', 'Uploaded at', 'Google Drive link'];
+  return [head.join(',')].concat(files.map(f => [f.path, f.sha256, f.bytes, f.captured_on, f.network, f.target, f.links, f.what, f.uploaded_at, f.drive_link].map(esc).join(','))).join('\n') + '\n';
+}
 
 export function parseCsv(text) {
   const rows = []; let row = [], cur = '', q = false;

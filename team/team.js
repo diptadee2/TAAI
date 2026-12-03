@@ -6537,10 +6537,11 @@
   function evDownloadUrl(f) { return f.url + (f.url.indexOf('?') === -1 ? '?' : '&') + 'download=' + encodeURIComponent(evName(f.path)); }
   function evCardHtml(f) {
     var isImg = /^image\//.test(f.type || '');
-    var inDrive = f.stored === 'drive' && f.drive_link;
+    var inDrive = f.stored === 'drive' && f.drive_link && !f.url;
+    var driveBtn = f.stored === 'drive' && f.drive_link ? '<a class="btn btn-small" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener">In Drive</a>' : '';
     return '<div class="ev-card">' +
       (inDrive
-        ? '<a class="ev-thumb ev-doc ev-drive" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener"><span class="ev-drive-play" aria-hidden="true">▶</span><span>Video in Google Drive</span></a>'
+        ? '<a class="ev-thumb ev-doc ev-drive" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener"><span class="ev-drive-play" aria-hidden="true">▶</span><span>' + (/^video\//.test(f.type || '') ? 'Video' : f.type === 'application/pdf' ? 'PDF' : 'File') + ' in Google Drive</span></a>'
         : f.url
         ? (isImg ? '<a class="ev-thumb" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener"><img loading="lazy" src="' + escapeHtml(f.url) + '" alt="' + escapeHtml((f.target || evName(f.path)) + ', ' + (f.what || 'screenshot')) + '"></a>'
                  : /^video\//.test(f.type || '')
@@ -6554,7 +6555,7 @@
         (f.links ? '<div class="ev-links">' + escapeHtml(f.links) + '</div>' : '') +
         '<div class="ev-hash" title="SHA-256 fingerprint of the original file">SHA-256 ' + escapeHtml(f.sha256 || '') + '</div>' +
         (inDrive ? '<div class="field-hint">Stored in Google Drive' + (f.drive_locked ? ', marked read-only' : '') + '. Checked against this fingerprint when uploaded.</div><div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.drive_link) + '" target="_blank" rel="noopener">Open in Google Drive</a></div>'
-          : f.url ? '<div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">Open</a><a class="btn btn-small" href="' + escapeHtml(evDownloadUrl(f)) + '">Download</a></div>' : '') +
+          : f.url ? '<div class="ev-actions"><a class="btn btn-small" href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener">Open</a><a class="btn btn-small" href="' + escapeHtml(f.download || evDownloadUrl(f)) + '">Download</a>' + driveBtn + '</div>' : '') +
       '</div>' +
     '</div>';
   }

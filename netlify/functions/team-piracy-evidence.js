@@ -8,7 +8,7 @@
 // date, network, target, links, description per file). The bucket is never
 // public; this hands out signed links that stop working after an hour.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
-import { fileReports } from './lib/piracy-evidence.js';
+import { fileReports, evidenceFileUrl, EVIDENCE_PREVIEW_MAX } from './lib/piracy-evidence.js';
 
 const BUCKET = 'piracy-evidence';
 const LINK_SECONDS = 60 * 60;
@@ -23,9 +23,11 @@ export async function handler(event, context) {
   let manifest;
   try { manifest = JSON.parse(await data.text()); } catch (e) { return json(500, { error: 'manifest unreadable' }); }
   const files = manifest.files || [];
-  // Videos kept in Google Drive (stored: 'drive') have no file in the bucket;
-  // /team links to them in Drive instead.
-  const inBucket = files.filter(f => f.stored !== 'drive');
+  // Files in Google Drive (stored: 'drive', since 2026-12-03): while the old
+  // bucket copy still exists it's used for previews (faster); after it's
+  // deleted, small files come through piracy-evidence-file (signed, 1 hour)
+  // and big ones (videos, the combined PDF) open in Drive.
+  const inBucket = files.filter(f => f.stored !== 'drive' || f.supabase_copy);
   const urls = {};
   for (let i = 0; i < inBucket.length; i += 100) {
     const { data: signed, error: sErr } = await s.storage.from(BUCKET)
@@ -44,6 +46,13 @@ export async function handler(event, context) {
     reportsReady, reports, unfiled,
     updated_at: manifest.updated_at || null,
     expires_in: LINK_SECONDS,
-    files: files.map(f => Object.assign({}, f, { url: urls[f.path] || null })),
+    files: files.map(f => {
+      if (urls[f.path]) return Object.assign({}, f, { url: urls[f.path] });
+      if (f.stored === 'drive' && f.drive_id && (f.bytes || 0) <= EVIDENCE_PREVIEW_MAX) {
+        const name = f.path.split('/').pop();
+        return Object.assign({}, f, { url: evidenceFileUrl(f.drive_id, LINK_SECONDS, false), download: evidenceFileUrl(f.drive_id, LINK_SECONDS, true, name) });
+      }
+      return Object.assign({}, f, { url: null });
+    }),
   });
 }
