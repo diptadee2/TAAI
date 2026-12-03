@@ -65,6 +65,11 @@
 [functions."piracy-check"]
   schedule = "30 3 * * *"
 
+# Copies the private 2 AM Club archive into Google Drive once a day
+# (22:30 UTC = 04:00 IST). See netlify/functions/club-archive-drive.js.
+[functions."club-archive-drive"]
+  schedule = "30 22 * * *"
+
 [functions."weekly-rank-snapshot"]
   schedule = "30 19 * * *"
 

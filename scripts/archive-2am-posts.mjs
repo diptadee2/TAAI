@@ -7,6 +7,8 @@
 // links.txt: one LinkedIn post link per line (other lines are ignored).
 import fs from 'node:fs';
 import { getSupabase } from '../netlify/functions/lib/supabase.js';
+import { driveConfigured } from '../netlify/functions/lib/gdrive.js';
+import { backupClubArchiveToDrive } from '../netlify/functions/lib/club-archive-drive.js';
 import { ensureBucket, readIndex, writeIndex, importLinkedInPost, isLinkedInPostUrl } from '../netlify/functions/lib/club-archive.js';
 
 const file = process.argv.find(a => !a.startsWith('--') && a.endsWith('.txt'));
@@ -25,3 +27,7 @@ for (const url of links) {
   } catch (e) { console.log('FAILED', url, '·', e.message); }
 }
 console.log(ok + ' of ' + links.length + ' saved');
+if (ok && driveConfigured()) {
+  const r = await backupClubArchiveToDrive(s);
+  console.log('Google Drive: ' + r.copied + ' copied, ' + r.updated + ' updated (folder "TAAI 2 AM Club Archive")');
+}
