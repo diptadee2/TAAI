@@ -5,6 +5,7 @@
 // club-winner-public.js.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
 import { cleanWinner, cleanRunners } from './lib/club-winner.js';
+import { archiveClubRow } from './lib/club-archive.js';
 
 export async function handler(event, context) {
   const auth = requireAdmin(context);
@@ -28,7 +29,9 @@ export async function handler(event, context) {
     const row = { id, data: c.data, updated_at: new Date().toISOString() };
     const { data, error } = await supabase.from('club_winner').upsert(row, { onConflict: 'id' }).select('data, updated_at').maybeSingle();
     if (error) return json(500, { error: error.message });
-    return json(200, { [field]: data.data, updated_at: data.updated_at });
+    // Copy everyone into the private 2 AM Club archive (never fails the save).
+    const archive = await archiveClubRow(supabase, id, data.data);
+    return json(200, { [field]: data.data, updated_at: data.updated_at, archive });
   }
 
   return json(405, { error: 'method not allowed' });

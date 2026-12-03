@@ -316,6 +316,7 @@
     offerPoster: { which: 'today', mode: 'auto', pricing: null, cutoff: null, loading: false, error: null }, // Offer poster tab (2026-10-18; challenge mode 2026-10-19)
     clubWinner: { loaded: false, loading: false, form: null, saving: false, msg: null, msgType: null, updatedAt: null }, // 2 AM Club winner popup (2026-11-18)
     clubRunners: { loaded: false, loading: false, form: null, saving: false, msg: null, msgType: null }, // 2nd and 3rd place popup (2026-11-19)
+    clubArchive: { loaded: false, loading: false, people: [], msg: null, msgType: null, form: null, busy: false }, // private entries archive (2026-12-03)
     students: null, // null = not loaded yet; array once fetched
     studentsLoading: false,
     studentsError: null,
@@ -1083,7 +1084,7 @@
           : state.tab === 'offer-poster'
             ? renderOfferPoster()
           : state.tab === 'club-winner'
-            ? renderClubWinner() + renderClubRunners()
+            ? renderClubWinner() + renderClubRunners() + renderClubArchive()
             : state.tab === 'schedule'
               ? renderSchedulePanel()
             : state.tab === 'challenge'
@@ -1132,7 +1133,7 @@
     if (state.tab === 'offer-poster') bindOfferPoster();
     if (state.tab === 'piracy') bindPiracy();
     if (state.tab === 'competitors') bindCompetitors();
-    if (state.tab === 'club-winner') { bindClubWinner(); bindClubRunners(); }
+    if (state.tab === 'club-winner') { bindClubWinner(); bindClubRunners(); bindClubArchive(); }
     if (state.tab === 'schedule') bindSchedule();
   }
 
@@ -1160,7 +1161,7 @@
     if (tab === 'site-data' && ensureSiteDataLoaded(state.siteData.subTab)) return;
     if (tab === 'day-card') { render(); loadDayCardMonth(); loadDayCardTemplate(); return; }
     if (tab === 'offer-poster') { render(); loadOfferPoster(); return; }
-    if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); return; }
+    if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); loadClubArchive(); return; }
     if (tab === 'schedule') { render(); if (!state.sched.info && !state.sched.loading) loadSchedule(); return; }
     if (tab === 'challenge') { if (!state.challenge.loaded && !state.challenge.loading) { loadChallenge(); return; } render(); return; }
     if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
@@ -2779,7 +2780,7 @@
       cw.saving = true; cw.msg = null; render();
       api('/team-club-winner', { method: 'PUT', body: JSON.stringify({ winner: f }) }).then(function (d) {
         cw.savedEnabled = f.enabled;
-        cw.updatedAt = d.updated_at; cw.msg = 'Saved. ' + cwStatus(cw.form).text + '.'; cw.msgType = 'ok';
+        cw.updatedAt = d.updated_at; cw.msg = 'Saved. ' + cwStatus(cw.form).text + '.' + cwArchiveNote(d); cw.msgType = 'ok'; state.clubArchive.loaded = false; loadClubArchive();
       }).catch(function (e) { cw.msg = 'Could not save: ' + e.message; cw.msgType = 'error'; })
         .then(function () { cw.saving = false; render(); });
     });
@@ -3241,10 +3242,187 @@
     if (save) save.addEventListener('click', function () {
       cwReadBoth(); var f = crPayload(state.clubRunners.form);
       cr.saving = true; cr.msg = null; render();
-      api('/team-club-winner?slot=runners', { method: 'PUT', body: JSON.stringify({ runners: f }) }).then(function () {
-        cr.msg = 'Saved. Shown with 1st place: ' + (state.clubWinner.form ? cwStatus(state.clubWinner.form).text : 'see above') + '.'; cr.msgType = 'ok';
+      api('/team-club-winner?slot=runners', { method: 'PUT', body: JSON.stringify({ runners: f }) }).then(function (d) {
+        cr.msg = 'Saved. Shown with 1st place: ' + (state.clubWinner.form ? cwStatus(state.clubWinner.form).text : 'see above') + '.' + cwArchiveNote(d); cr.msgType = 'ok'; state.clubArchive.loaded = false; loadClubArchive();
       }).catch(function (e) { cr.msg = 'Could not save: ' + e.message; cr.msgType = 'error'; })
         .then(function () { cr.saving = false; render(); });
+    });
+  }
+
+  // ── 2 AM Club entries archive (2026-12-03) ─────────────────────────
+  // "we want to use the LinkedIn posts as marketing later on": a private
+  // copy of everyone's profile picture, headline, post text and photos.
+  // Winners are copied in on every save above; other entries are added
+  // here, with full-size files uploaded straight to private storage
+  // (team-club-archive.js, lib/club-archive.js). Nothing here deletes or
+  // overwrites a file.
+  var CA_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function cwArchiveNote(d) {
+    var a = d && d.archive;
+    if (!a) return '';
+    if (a.error) return ' (Could not copy into the archive: ' + a.error + '.)';
+    return a.archived && a.archived.length ? ' Copied into the archive.' : '';
+  }
+  function loadClubArchive() {
+    var ca = state.clubArchive;
+    if (ca.loaded || ca.loading) return;
+    ca.loading = true;
+    api('/team-club-archive').then(function (d) { ca.people = d.people || []; ca.loaded = true; })
+      .catch(function (e) { ca.loaded = true; ca.msg = 'Could not load the archive: ' + e.message; ca.msgType = 'error'; })
+      .then(function () { ca.loading = false; if (state.tab === 'club-winner') { cwReadBoth(); render(); } });
+  }
+  function caBlankForm(p) {
+    var now = new Date(Date.now() + 5.5 * 3600 * 1000);
+    p = p || {};
+    return { key: p.key || '', name: p.name || '', month: p.month || CA_MONTHS[now.getUTCMonth()], year: p.year || now.getUTCFullYear(),
+      headline: p.headline || '', linkedin_url: p.linkedin_url || '', linkedin_text: p.linkedin_text || '', notes: p.notes || '', consent: !!p.consent };
+  }
+  function caIsImage(path) { return /\.(jpe?g|png|webp|gif)$/i.test(path); }
+  function caFileHtml(f) {
+    var nm = f.path.split('/').pop();
+    var label = f.kind === 'profile' ? 'Profile picture' : f.kind === 'photo' ? 'Photo' : f.kind === 'screenshot' ? 'Screenshot' : 'File';
+    var sz = f.bytes ? (f.bytes > 1048576 ? (f.bytes / 1048576).toFixed(1) + ' MB' : Math.round(f.bytes / 1024) + ' KB') : '';
+    return '<div class="ca-file">' +
+      (caIsImage(f.path) && f.url ? '<a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener"><img src="' + escapeHtml(f.url) + '" alt="" loading="lazy"></a>' : '<div class="ca-file-icon">' + escapeHtml((nm.split('.').pop() || '').toUpperCase()) + '</div>') +
+      '<div class="ca-file-meta"><b>' + label + '</b><span>' + escapeHtml((f.from || '') + (sz ? ' · ' + sz : '')) + '</span>' +
+      (f.download ? '<a class="btn btn-sm" href="' + escapeHtml(f.download) + '">Download</a>' : '') + '</div></div>';
+  }
+  function caPersonHtml(p) {
+    var ca = state.clubArchive;
+    var cur = (p.files || []).filter(function (f) { return f.current !== false; });
+    var old = (p.files || []).filter(function (f) { return f.current === false; });
+    var av = cur.filter(function (f) { return f.kind === 'profile' && f.url; }).pop();
+    var place = p.place ? ['', '1st place', '2nd place', '3rd place'][p.place] : 'Entry';
+    var busy = ca.busy === p.key;
+    return '<div class="ca-person">' +
+      '<div class="ca-head">' +
+        (av ? '<img class="cw-avatar" src="' + escapeHtml(av.url) + '" alt="">' : '<div class="cw-avatar cw-avatar-empty">' + escapeHtml(cwInitials(p.name)) + '</div>') +
+        '<div class="ca-head-text"><div class="ca-name">' + escapeHtml(p.name) + ' <span class="ca-place' + (p.place ? ' ca-place-win' : '') + '">' + place + '</span></div>' +
+          (p.headline ? '<div class="ca-headline">' + escapeHtml(p.headline) + '</div>' : '') +
+          '<div class="ca-tags"><span class="ca-consent ' + (p.consent ? 'ok' : 'no') + '">' + (p.consent ? 'Permission to use: yes' : 'Permission to use: not recorded') + '</span>' +
+          (p.linkedin_url ? '<a href="' + escapeHtml(p.linkedin_url) + '" target="_blank" rel="noopener">LinkedIn post ↗</a>' : '') + '</div>' +
+        '</div>' +
+        '<div class="ca-actions"><button type="button" class="btn btn-sm" data-ca-edit="' + escapeHtml(p.key) + '">Edit details</button>' +
+          '<label class="btn btn-sm' + (busy ? ' is-disabled' : '') + '">' + (busy ? 'Uploading…' : 'Add files') + '<input type="file" multiple accept="image/*,application/pdf,video/mp4,video/quicktime" data-ca-add="' + escapeHtml(p.key) + '" hidden' + (busy ? ' disabled' : '') + '></label></div>' +
+      '</div>' +
+      (p.linkedin_text ? '<details class="ca-post"><summary>Post text (' + p.linkedin_text.length + ' characters)</summary><pre>' + escapeHtml(p.linkedin_text) + '</pre><button type="button" class="btn btn-sm" data-ca-copy="' + escapeHtml(p.key) + '">Copy text</button></details>' : '') +
+      (p.text_history && p.text_history.length ? '<details class="ca-post"><summary>Earlier post text (' + p.text_history.length + ')</summary>' + p.text_history.slice().reverse().map(function (h) { return '<pre>' + escapeHtml(h.text) + '</pre>'; }).join('') + '</details>' : '') +
+      (p.notes ? '<div class="ca-notes">' + escapeHtml(p.notes) + '</div>' : '') +
+      (cur.length ? '<div class="ca-files">' + cur.map(caFileHtml).join('') + '</div>' : '<p class="hint">No pictures yet.</p>') +
+      (old.length ? '<details class="ca-old"><summary>Earlier versions (' + old.length + ')</summary><div class="ca-files">' + old.map(caFileHtml).join('') + '</div></details>' : '') +
+    '</div>';
+  }
+  function caFormHtml(f) {
+    var ca = state.clubArchive;
+    var opt = CA_MONTHS.map(function (m) { return '<option' + (m === f.month ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+    return '<div class="ca-form">' +
+      '<h4>' + (f.key ? 'Edit ' + escapeHtml(f.name) : 'Add an entry') + '</h4>' +
+      '<div class="cw-grid">' +
+        '<label class="field cw-field"><span>Name</span><input type="text" id="ca-name" maxlength="80" value="' + escapeHtml(f.name) + '"' + (f.key ? ' readonly' : '') + '></label>' +
+        '<label class="field cw-field"><span>Month</span><select id="ca-month"' + (f.key ? ' disabled' : '') + '>' + opt + '</select></label>' +
+        '<label class="field cw-field"><span>Year</span><input type="number" id="ca-year" min="2026" max="2100" value="' + escapeHtml(f.year) + '"' + (f.key ? ' readonly' : '') + '></label>' +
+      '</div>' +
+      '<label class="field cw-field cw-wide"><span>LinkedIn post link</span><input type="url" id="ca-url" maxlength="500" value="' + escapeHtml(f.linkedin_url) + '" placeholder="https://www.linkedin.com/posts/..."></label>' +
+      '<label class="field cw-field cw-wide"><span>Their LinkedIn headline (bio)</span><input type="text" id="ca-headline" maxlength="200" value="' + escapeHtml(f.headline) + '"></label>' +
+      '<label class="field cw-field cw-wide"><span>Post text</span><textarea id="ca-text" rows="6" maxlength="6000">' + escapeHtml(f.linkedin_text) + '</textarea></label>' +
+      '<label class="field cw-field cw-wide"><span>Notes (only the team sees these)</span><input type="text" id="ca-notes" maxlength="1000" value="' + escapeHtml(f.notes) + '" placeholder="e.g. great desk photo, asked on Dec 3"></label>' +
+      (f.key ? '' :
+        '<div class="cw-grid">' +
+          '<label class="field cw-field"><span>Profile picture (full size)</span><input type="file" id="ca-avatar" accept="image/*"></label>' +
+          '<label class="field cw-field"><span>Photos + a screenshot of the full post (full size, several allowed)</span><input type="file" id="ca-photos" multiple accept="image/*,application/pdf,video/mp4,video/quicktime"></label>' +
+        '</div>') +
+      '<label class="cw-switch"><input type="checkbox" id="ca-consent"' + (f.consent ? ' checked' : '') + '> <span>They said we can use their post and photos in our marketing</span></label>' +
+      '<div class="cw-actions-row"><button type="button" class="btn" id="ca-cancel">Cancel</button><button type="button" class="btn btn-primary" id="ca-save"' + (ca.busy ? ' disabled' : '') + '>' + (ca.busy ? 'Saving…' : 'Save to the archive') + '</button></div>' +
+    '</div>';
+  }
+  function renderClubArchive() {
+    var ca = state.clubArchive;
+    var groups = {}, order = [];
+    ca.people.forEach(function (p) { var g = p.month + ' ' + p.year; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
+    order.forEach(function (g) { groups[g].sort(function (a, b) { return (a.place || 9) - (b.place || 9) || a.name.localeCompare(b.name); }); });
+    return '<div class="cw-panel cr-panel ca-panel">' +
+      '<h3 class="cr-head">Entries archive (private)</h3>' +
+      '<p class="hint">A safe copy of each entry for marketing later: profile picture, LinkedIn headline, post text and photos. Winners above are copied in every time they\'re saved; add any other entry here with its full-size pictures. These are our own copies, so they stay even if the person deletes or edits their post on LinkedIn (add a screenshot of the full post too). Files sit in private storage that only the team can open (download links last an hour), and nothing here is ever overwritten or deleted. Before using someone\'s post or photos in an ad, ask them and tick the permission box.</p>' +
+      (ca.msg ? '<div class="msg msg-' + (ca.msgType === 'error' ? 'error' : 'ok') + '">' + escapeHtml(ca.msg) + '</div>' : '') +
+      (ca.form ? caFormHtml(ca.form) : '<div><button type="button" class="btn btn-primary" id="ca-new">+ Add an entry</button></div>') +
+      (!ca.loaded ? '<p class="hint">Loading…</p>' : !ca.people.length ? '<p class="hint">Nobody in the archive yet.</p>' :
+        order.map(function (g) { return '<div class="ca-group"><div class="ca-group-head">' + escapeHtml(g) + ' · ' + groups[g].length + '</div>' + groups[g].map(caPersonHtml).join('') + '</div>'; }).join('')) +
+    '</div>';
+  }
+  function caReadForm() {
+    var f = state.clubArchive.form;
+    if (!f || !document.getElementById('ca-name')) return f;
+    var v = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
+    f.name = v('ca-name').trim(); f.month = v('ca-month') || f.month; f.year = Number(v('ca-year')) || f.year;
+    f.linkedin_url = v('ca-url').trim(); f.headline = v('ca-headline'); f.linkedin_text = v('ca-text'); f.notes = v('ca-notes');
+    f.consent = !!(document.getElementById('ca-consent') || {}).checked;
+    return f;
+  }
+  // Uploads files straight to private storage (signed links), then records them.
+  function caUpload(key, items) {
+    if (!items.length) return Promise.resolve(0);
+    return api('/team-club-archive', { method: 'POST', body: JSON.stringify({ action: 'upload-urls', key: key,
+      files: items.map(function (it) { return { name: it.file.name, type: it.file.type, size: it.file.size, kind: it.kind }; }) }) })
+      .then(function (d) {
+        return Promise.all(d.uploads.map(function (u, i) {
+          return fetch(u.url, { method: 'PUT', headers: { 'Content-Type': items[i].file.type || 'application/octet-stream' }, body: items[i].file })
+            .then(function (r) { if (!r.ok) throw new Error(items[i].file.name + ' did not upload (' + r.status + ')'); });
+        })).then(function () {
+          return api('/team-club-archive', { method: 'POST', body: JSON.stringify({ action: 'attach', key: key,
+            files: d.uploads.map(function (u, i) { return { path: u.path, kind: items[i].kind, name: items[i].file.name }; }) }) });
+        }).then(function (r) { return r.added; });
+      });
+  }
+  function caFileKind(file, fallback) { return /^image\//.test(file.type) ? fallback : 'other'; }
+  function caReload(msg, type) {
+    var ca = state.clubArchive;
+    ca.msg = msg; ca.msgType = type; ca.loaded = false; ca.busy = false;
+    cwReadBoth(); render(); loadClubArchive();
+  }
+  function bindClubArchive() {
+    var ca = state.clubArchive;
+    var nb = document.getElementById('ca-new');
+    if (nb) nb.addEventListener('click', function () { cwReadBoth(); ca.form = caBlankForm(); ca.msg = null; render(); });
+    var cancel = document.getElementById('ca-cancel');
+    if (cancel) cancel.addEventListener('click', function () { cwReadBoth(); ca.form = null; render(); });
+    document.querySelectorAll('[data-ca-edit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = ca.people.filter(function (x) { return x.key === b.getAttribute('data-ca-edit'); })[0];
+        if (!p) return; cwReadBoth(); ca.form = caBlankForm(p); ca.msg = null; render();
+        var el = document.querySelector('.ca-form'); if (el) el.scrollIntoView({ block: 'center' });
+      });
+    });
+    document.querySelectorAll('[data-ca-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = ca.people.filter(function (x) { return x.key === b.getAttribute('data-ca-copy'); })[0];
+        if (p && navigator.clipboard) navigator.clipboard.writeText(p.linkedin_text).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy text'; }, 1500); });
+      });
+    });
+    document.querySelectorAll('[data-ca-add]').forEach(function (inp) {
+      inp.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(inp.files || []);
+        if (!files.length) return;
+        var key = inp.getAttribute('data-ca-add');
+        cwReadBoth(); caReadForm(); ca.busy = key; ca.msg = null; render();
+        caUpload(key, files.map(function (f) { return { file: f, kind: caFileKind(f, 'photo') }; }))
+          .then(function (n) { caReload(n + ' file' + (n === 1 ? '' : 's') + ' added.', 'ok'); })
+          .catch(function (e) { caReload('Could not add the files: ' + e.message, 'error'); });
+      });
+    });
+    var save = document.getElementById('ca-save');
+    if (save) save.addEventListener('click', function () {
+      cwReadBoth(); var f = caReadForm();
+      if (!f.name) { ca.msg = 'Add their name.'; ca.msgType = 'error'; render(); return; }
+      var items = [];
+      var av = document.getElementById('ca-avatar'), ph = document.getElementById('ca-photos');
+      if (av && av.files && av.files[0]) items.push({ file: av.files[0], kind: 'profile' });
+      if (ph && ph.files) Array.prototype.forEach.call(ph.files, function (file) { items.push({ file: file, kind: caFileKind(file, 'photo') }); });
+      ca.busy = true; ca.msg = null; render();
+      api('/team-club-archive', { method: 'POST', body: JSON.stringify({ action: 'save', person: { key: f.key || undefined, name: f.name, month: f.month, year: f.year,
+        headline: f.headline, linkedin_url: f.linkedin_url, linkedin_text: f.linkedin_text, notes: f.notes, consent: f.consent, clear: !!f.key } }) })
+        .then(function (d) { return caUpload(d.key, items); })
+        .then(function (n) { ca.form = null; caReload('Saved to the archive' + (n ? ' with ' + n + ' file' + (n === 1 ? '' : 's') : '') + '.', 'ok'); })
+        .catch(function (e) { ca.busy = false; ca.msg = 'Could not save: ' + e.message; ca.msgType = 'error'; render(); });
     });
   }
 
