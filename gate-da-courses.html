@@ -4496,6 +4496,16 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later
 @keyframes pd-later { from { opacity: 0; translate: -8px 0; } to { opacity: 1; translate: 0 0; } }
 @keyframes pd-glow { 0% { scale: 1; background-color: #DCFCE7; } 35% { scale: 1.08; background-color: #BBF7D0; } 100% { scale: 1; background-color: #DCFCE7; } }
 @media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body .pd-save, html body .pd-later { animation: none !important; } }
+/* Phones play the price reveal like laptops (2026-12-03): the price first,
+   then the struck-out MRP and "% off" together on the line under it (an older
+   phone rule put them above the price, leaving an empty strip there during the
+   countdown, and the subject cards' pill dropped onto a line of its own). */
+@media (max-width: 768px) {
+  html body main .combo-price-row > .combo-price:not(#_) { order: 0; width: 100%; }
+  html body main .combo-price-row > .combo-price-old:not(#_) { order: 1; }
+  html body main .combo-price-row > .combo-discount:not(#_) { order: 2; }
+  html body main .course-price-row > .course-price:not(#_) { flex-basis: 100%; }
+}
 </style>
 </head>
 <body data-float-stack>
