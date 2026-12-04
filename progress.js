@@ -438,7 +438,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-05-1';
+  var CLIENT_VERSION = '2026-12-05-2';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -4844,7 +4844,7 @@
       '<div class="roadmap-sub-left" data-clarity-mask="true">' + renderIdentityLine() + '</div>' +
       '<div class="roadmap-sub-right">' +
       // Same invite as the footer/contact links on every other page.
-      '<a class="discord-join" href="' + DISCORD_INVITE_URL + '" target="_blank" rel="noopener">' + DISCORD_ICON_SVG + '<span>Join Discord</span></a>' +
+      '<a class="discord-join" href="' + DISCORD_INVITE_URL + '" target="_blank" rel="noopener">' + DISCORD_ICON_SVG + '<span><span class="dj-join">Join </span>Discord</span></a>' +
       (state.focus ?
         // Left-arrow, not the old X — "go back to the checklist" reads
         // calmer than "cancel/close", which is what an X implies. See

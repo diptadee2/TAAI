@@ -3550,6 +3550,19 @@ html.vice-night .pomo-zen.zen-phone .vice-scene .vice-tower .vt-body { height: m
   .program-row .focus-tile .focus-toggle-icon svg { width: 22px; height: 22px; }
 }
 </style>
+<style>
+  /* Phones, on the checklist (not Focus mode): the Discord button sits on
+     the same line as the guest/name line, small and right-aligned, instead
+     of on a row of its own (2026-12-05, "the join discord button position
+     can be better"). Focus mode keeps Discord left + Exit focus right. */
+  @media (max-width: 600px) {
+    .roadmap-sub:not(:has(.focus-toggle)) { flex-wrap: nowrap; align-items: center; gap: 12px; }
+    .roadmap-sub:not(:has(.focus-toggle)) .roadmap-sub-left { flex: 1; min-width: 0; line-height: 1.45; }
+    .roadmap-sub:not(:has(.focus-toggle)) .roadmap-sub-right { width: auto; flex: none; margin-left: auto; }
+    .roadmap-sub:not(:has(.focus-toggle)) .discord-join { padding: 6px 10px; gap: 6px; font-size: 12.5px; }
+    .roadmap-sub:not(:has(.focus-toggle)) .discord-join .dj-join { display: none; }
+  }
+</style>
 </head>
 <body data-float-stack data-nav-no-autohide>
 
