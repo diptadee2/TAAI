@@ -438,7 +438,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-04-3';
+  var CLIENT_VERSION = '2026-12-05-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -2162,6 +2162,22 @@
     setTimeout(checkClubWinner, 1500); // after the page has drawn
     setInterval(function () { if (!document.hidden) checkClubWinner(true); }, 10 * 60 * 1000);
     if (needAuthRefresh) refreshSignIn();
+    else renewSessionIfDue();
+  }
+
+  // The Google sign-in lasts a year from when it was last renewed. Renewing
+  // it every few days while a student keeps visiting means a regular student
+  // is never asked to sign in again (direct request 2026-12-05). The server
+  // re-checks the session and re-issues the cookie for another year; an
+  // invalid one comes back 401 and the page signs out (api()).
+  var SESSION_RENEW_MS = 3 * 86400 * 1000;
+  function renewSessionIfDue() {
+    if (!authOn() || !state.student || !authHint()) return;
+    var key = 'taai_sess_renewed_at', last = 0;
+    try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
+    if (Date.now() - last < SESSION_RENEW_MS) return;
+    try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+    refreshSignIn();
   }
 
   // ── The 2 AM Club winner popup (2026-11-18) ────────────────────────
