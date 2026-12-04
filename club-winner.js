@@ -255,12 +255,22 @@
     var first = Object.assign({}, w, { place: 1 });
     var others = (runners && runners.people || []).filter(function (p) { return p && p.name; }).slice(0, 3)
       .map(function (p, i) { return Object.assign({}, p, { place: p.place || (i < 2 ? 2 : 3) }); });
-    // runners.only: just these places, without 1st place (places announced
-    // later, 2026-12-04).
-    var only = !!(runners && runners.only && others.length);
-    if (only && runners.month) month = runners.month;
-    var people = only ? others : [first].concat(others);
-    var combined = only || others.length > 0;
+    // Who is shown and in what order (/team, 2026-12-04): 'w' = 1st place,
+    // 'r0'-'r2' = the other slots. Older saves: everyone, 1st place first
+    // (runners.only = without 1st place).
+    var pool = { w: first }, twos = 0;
+    others.forEach(function (p) {
+      var k = typeof p.slot === 'number' ? 'r' + p.slot : (p.place === 3 ? 'r2' : (twos++ ? 'r1' : 'r0'));
+      if (!pool[k]) pool[k] = p;
+    });
+    var order = ((runners && runners.order) || []).concat(['w', 'r0', 'r1', 'r2']);
+    var hidden = (runners && (runners.hidden || (runners.only ? ['w'] : []))) || [];
+    var people = [];
+    order.forEach(function (k) { if (pool[k] && hidden.indexOf(k) === -1 && people.indexOf(pool[k]) === -1) people.push(pool[k]); });
+    if (!people.length) return false;
+    var only = people.indexOf(first) === -1;
+    if (only && runners && runners.month) month = runners.month;
+    var combined = people.length > 1 || only;
     var note = combined && runners.note ? runners.note : '';
     var head = combined
       ? '<div class="cw-tag">🏆 The 2 AM Club · ' + esc(month) + ' winners</div>' +

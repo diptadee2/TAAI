@@ -54,7 +54,7 @@ export async function handler(event) {
     // the other row is read with the small fields only.
     const wantRun = q.kind === 'runners';
     const LIGHT_MAIN = 'id, updated_at, enabled:data->enabled, name:data->>name, show_until:data->>show_until';
-    const LIGHT_RUN = 'id, updated_at, only:data->only, n0:data->people->0->>name, n1:data->people->1->>name, n2:data->people->2->>name, n3:data->people->3->>name';
+    const LIGHT_RUN = 'id, updated_at, only:data->only, hidden:data->hidden, n0:data->people->0->>name, n1:data->people->1->>name, n2:data->people->2->>name, n3:data->people->3->>name';
     const [mr, rr] = await Promise.all([
       supabase.from('club_winner').select(wantRun ? LIGHT_MAIN : 'id, data, updated_at').eq('id', 'main').maybeSingle(),
       supabase.from('club_winner').select(wantRun ? 'id, data, updated_at' : LIGHT_RUN).eq('id', 'runners').maybeSingle(),
@@ -69,11 +69,12 @@ export async function handler(event) {
     const hasOthers = wantRun ? others.length > 0 : !!(run && (run.n0 || run.n1 || run.n2 || run.n3));
     const key = String(Math.max(new Date(main.updated_at).getTime(), hasOthers ? new Date(run.updated_at).getTime() : 0));
     const long = !!q.k && q.k === key;
-    if (wantRun) return reply({ active: true, key, runners: { month: run.data.month, note: run.data.note || '', only: run.data.only === true && others.length > 0, people: others } }, long);
+    if (wantRun) return reply({ active: true, key, runners: { month: run.data.month, note: run.data.note || '', order: run.data.order || null, hidden: Array.isArray(run.data.hidden) ? run.data.hidden : (run.data.only === true ? ['w'] : []), people: others } }, long);
     const d = main.data;
     // "Show only the other places": 1st place isn't shown, so its photos
     // aren't sent either.
-    if (hasOthers && run.only === true) return reply({ active: true, key, winner: { name: d.name, month: d.month, photos: [], linkedin_text: '', linkedin_url: '', headline: '', avatar: null } }, long);
+    const firstHidden = Array.isArray(run && run.hidden) ? run.hidden.includes('w') : run && run.only === true;
+    if (hasOthers && firstHidden) return reply({ active: true, key, winner: { name: d.name, month: d.month, photos: [], linkedin_text: '', linkedin_url: '', headline: '', avatar: null } }, long);
     return reply({
       active: true, key,
       winner: { name: d.name, month: d.month, prize: d.prize, photos: d.photos, linkedin_text: d.linkedin_text, linkedin_url: d.linkedin_url, headline: d.headline || '', avatar: d.avatar || null },

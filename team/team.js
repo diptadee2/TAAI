@@ -3089,12 +3089,20 @@
   // place is a full LinkedIn-style post: profile picture, headline, post
   // text, up to two photos. Leave a place empty if there's nobody yet;
   // saving later shows the announcement again to everyone.
+  // Popup order (2026-12-04): 'w' = 1st place (the panel above), 'r0'-'r2' =
+  // the three places below. Any order, each can be left out.
+  var CR_ORDER_DEFAULT = ['w', 'r0', 'r1', 'r2'];
+  function crFixOrder(o) {
+    var out = (Array.isArray(o) ? o : []).filter(function (k) { return CR_ORDER_DEFAULT.indexOf(k) !== -1; });
+    CR_ORDER_DEFAULT.forEach(function (k) { if (out.indexOf(k) === -1) out.push(k); });
+    return out.filter(function (k, i) { return out.indexOf(k) === i; });
+  }
   var CR_SLOTS = [{ place: 2, label: '🥈 2nd place', prize: 3000 }, { place: 2, label: '🥈 2nd place (another)', prize: 3000 }, { place: 3, label: '🥉 3rd place', prize: 2000 }];
   function crEmptyPerson(i) {
     return { place: CR_SLOTS[i].place, name: '', prize: CR_SLOTS[i].prize, linkedin_url: '', headline: '', linkedin_text: '', avatar: null, photos: [{ src: '' }, { src: '' }] };
   }
   function crDefaultForm() {
-    return { month: 'November', note: '', people: CR_SLOTS.map(function (_, i) { return crEmptyPerson(i); }) };
+    return { month: 'November', note: '', order: CR_ORDER_DEFAULT.slice(), hidden: [], people: CR_SLOTS.map(function (_, i) { return crEmptyPerson(i); }) };
   }
   function loadClubRunners() {
     var cr = state.clubRunners;
@@ -3105,7 +3113,8 @@
       if (r) {
         if (r.month) f.month = r.month;
         f.note = r.note || '';
-        f.only = r.only === true;
+        f.order = crFixOrder(r.order);
+        f.hidden = Array.isArray(r.hidden) ? r.hidden.slice() : (r.only === true ? ['w'] : []);
         var two = 0;
         (r.people || []).forEach(function (p) {
           var i = p.place === 3 ? 2 : two++;
@@ -3120,6 +3129,25 @@
       cr.form = crDefaultForm(); cr.loaded = true;
       cr.msg = 'Could not load: ' + e.message; cr.msgType = 'error';
     }).then(function () { cr.loading = false; if (state.tab === 'club-winner') render(); });
+  }
+  // "What the popup shows": everyone entered (1st place included), each
+  // can be shown or left out, in any order.
+  function crOrderHtml(f) {
+    var w = state.clubWinner.form || {};
+    var rows = crFixOrder(f.order).map(function (k, idx, arr) {
+      var name, label;
+      if (k === 'w') { name = (w.name || '').trim(); label = '🥇 1st place'; }
+      else { var i = +k.slice(1); name = (f.people[i].name || '').trim(); label = CR_SLOTS[i].label; }
+      var shown = (f.hidden || []).indexOf(k) === -1;
+      return '<div class="cr-ord-row' + (name ? '' : ' is-empty') + (shown ? '' : ' is-off') + '">' +
+        '<label class="cr-ord-show"><input type="checkbox" data-cr-show="' + k + '"' + (shown ? ' checked' : '') + (name ? '' : ' disabled') + '> ' +
+        '<span class="cr-ord-label">' + label + '</span> <b>' + (name ? escapeHtml(name) : 'empty') + '</b></label>' +
+        '<span class="cr-ord-btns"><button type="button" class="btn btn-sm" data-cr-up="' + k + '"' + (idx ? '' : ' disabled') + ' aria-label="Move up">▲</button>' +
+        '<button type="button" class="btn btn-sm" data-cr-down="' + k + '"' + (idx < arr.length - 1 ? '' : ' disabled') + ' aria-label="Move down">▼</button></span>' +
+      '</div>';
+    }).join('');
+    return '<div class="cr-order"><div class="cw-photo-label">What the popup shows, in this order</div>' +
+      '<div class="hint" style="margin:2px 0 8px;">Tick who appears and move them up or down. E.g. for places announced later, untick the ones already announced. The switch on 1st place still turns the whole announcement on and off.</div>' + rows + '</div>';
   }
   function renderClubRunners() {
     var cr = state.clubRunners;
@@ -3163,7 +3191,7 @@
         '<label class="field cw-field"><span>Month</span><input type="text" id="cr-month" maxlength="30" value="' + escapeHtml(f.month) + '"></label>' +
         '<label class="field cw-field"><span>"Still to come" note (optional)</span><input type="text" id="cr-note" maxlength="120" value="' + escapeHtml(f.note) + '" placeholder="e.g. One more 2nd place, announced on Nov 30"></label>' +
       '</div>' +
-      '<label class="cr-only"><input type="checkbox" id="cr-only"' + (f.only ? ' checked' : '') + '> Show only these places (hide 1st place). For places announced later: clear the places already announced, add the new ones, tick this and Save.</label>' +
+      crOrderHtml(f) +
       '<div class="cr-slots">' + people + '</div>' +
       '<div class="cw-actions-row">' +
         '<button type="button" class="btn" id="cr-preview">Preview everyone on the tracker ↗</button>' +
@@ -3176,7 +3204,7 @@
     var f = state.clubRunners.form;
     var v = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
     f.month = v('cr-month'); f.note = v('cr-note');
-    var onlyEl = document.getElementById('cr-only'); if (onlyEl) f.only = onlyEl.checked;
+
     var each = function (attr, fn) { document.querySelectorAll('[' + attr + ']').forEach(function (el) { fn(f.people[+el.getAttribute(attr)], el); }); };
     each('data-cr-name', function (p, el) { p.name = el.value; });
     each('data-cr-prize', function (p, el) { p.prize = Number(el.value) || 0; });
@@ -3186,9 +3214,9 @@
     return f;
   }
   function crPayload(f) {
-    return { month: f.month.trim(), note: (f.note || '').trim(), only: !!f.only,
+    return { month: f.month.trim(), note: (f.note || '').trim(), order: crFixOrder(f.order), hidden: (f.hidden || []).slice(),
       people: f.people.map(function (p) {
-        return { name: p.name.trim(), prize: p.prize, linkedin_url: p.linkedin_url, headline: (p.headline || '').trim(), linkedin_text: p.linkedin_text || '',
+        return { slot: f.people.indexOf(p), name: p.name.trim(), prize: p.prize, linkedin_url: p.linkedin_url, headline: (p.headline || '').trim(), linkedin_text: p.linkedin_text || '',
           avatar: p.avatar && p.avatar.src ? { src: p.avatar.src } : null,
           photos: p.photos.filter(function (x) { return x.src; }).map(function (x) { return { src: x.src }; }) };
       }) };
@@ -3207,6 +3235,28 @@
     window.open('/gate-da-progress-tracker?winner-preview', '_blank', 'noopener');
   }
   function bindClubRunners() {
+    var crf = state.clubRunners.form;
+    document.querySelectorAll('[data-cr-show]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        cwReadBoth();
+        var k = el.getAttribute('data-cr-show'), h = crf.hidden || (crf.hidden = []);
+        var at = h.indexOf(k);
+        if (el.checked && at !== -1) h.splice(at, 1);
+        if (!el.checked && at === -1) h.push(k);
+        render();
+      });
+    });
+    ['up', 'down'].forEach(function (dir) {
+      document.querySelectorAll('[data-cr-' + dir + ']').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          cwReadBoth();
+          var o = crFixOrder(crf.order), k = btn.getAttribute('data-cr-' + dir), i = o.indexOf(k), j = dir === 'up' ? i - 1 : i + 1;
+          if (j < 0 || j >= o.length) return;
+          o[i] = o[j]; o[j] = k; crf.order = o;
+          render();
+        });
+      });
+    });
     var cr = state.clubRunners;
     if (!cr.loaded) return;
     var fail = function (e) { cr.msg = e.message; cr.msgType = 'error'; render(); };

@@ -78,7 +78,13 @@ export function cleanRunners(b) {
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
   // only: the popup shows just these places, without 1st place (e.g. places
   // announced later, 2026-12-04).
-  const out = { month: str(b.month, 30) || 'November', note: str(b.note, 120), only: b.only === true, people: [] };
+  const KEYS = ['w', 'r0', 'r1', 'r2'];
+  const order = (Array.isArray(b.order) ? b.order : []).filter((k, i, a) => KEYS.includes(k) && a.indexOf(k) === i);
+  for (const k of KEYS) if (!order.includes(k)) order.push(k);
+  const hidden = (Array.isArray(b.hidden) ? b.hidden : (b.only === true ? ['w'] : [])).filter((k, i, a) => KEYS.includes(k) && a.indexOf(k) === i);
+  // order / hidden: who the popup shows and in what order ('w' = 1st place,
+  // 'r0'-'r2' = the three other slots), 2026-12-04.
+  const out = { month: str(b.month, 30) || 'November', note: str(b.note, 120), order, hidden, people: [] };
   const people = Array.isArray(b.people) ? b.people.slice(0, PLACES.length) : [];
   let total = 0;
   for (let i = 0; i < people.length; i++) {
@@ -86,6 +92,7 @@ export function cleanRunners(b) {
     const place = PLACES[i];
     const label = i === 0 ? '2nd place' : i === 1 ? 'the other 2nd place' : '3rd place';
     const person = {
+      slot: i,
       place,
       name: str(p.name, 80),
       prize: Math.max(0, Math.min(1_000_000, Math.round(Number(p.prize) || 0))),
