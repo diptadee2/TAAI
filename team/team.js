@@ -205,7 +205,7 @@
         { name: 'title', label: 'Title', type: 'text' },
         { name: 'youtube_url', label: 'YouTube URL', type: 'url' },
         { name: 'slides_url', label: 'Slides URL (optional)', type: 'url' },
-        { name: 'posted_on', label: 'Posted on', type: 'date', hint: 'Leave blank to use the day the video went public on YouTube. If YouTube can\'t be reached it stays blank: type it in or save again later.' },
+        { name: 'posted_on', label: 'Posted on', type: 'date', hint: 'Filled in from YouTube: the day the video went public. Changing the video link updates it too. A date you type yourself is kept. If YouTube can\'t be reached it stays blank: type it in or save again later.' },
         { name: 'show_date', label: 'Show the date on the site', type: 'select', defaultValue: 'yes', options: [{ id: 'yes', label: 'Yes, show it' }, { id: 'no', label: 'No, hide it' }], hint: 'Hide it on older videos or notes so the page doesn\'t look dated. The date is still kept for sorting.' },
       ],
     },

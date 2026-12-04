@@ -83,7 +83,15 @@ export async function handler(event, context) {
     const err = validateBody(body);
     if (err) return json(400, { error: err });
 
-    const row = { ...(await fillPostedOn(rowFromBody(body))), updated_at: new Date().toISOString() };
+    // A new video link loads that video's date, unless the date was also
+    // changed by hand in the same edit (then the typed date wins).
+    const base = rowFromBody(body);
+    const { data: before } = await supabase.from('site_lectures').select('youtube_url, posted_on').eq('id', body.id).maybeSingle();
+    if (before && base.youtube_url && base.youtube_url !== before.youtube_url && base.posted_on === before.posted_on) {
+      const d = await youtubePublishDate(base.youtube_url);
+      if (d) base.posted_on = d;
+    }
+    const row = { ...(await fillPostedOn(base)), updated_at: new Date().toISOString() };
     let { data, error } = await supabase.from('site_lectures').update(row).eq('id', body.id).select().maybeSingle();
     if (noSection(error)) {
       if (row.show_date === false && /show_date/.test(error.message)) return json(400, { error: NEEDS_SQL });
