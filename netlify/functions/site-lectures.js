@@ -39,11 +39,14 @@ function rowFromBody(body) {
     slides_url: body.slides_url || null,
     posted_on: sanitizeDate(body.posted_on),
     section: body.section === 'practice' ? 'practice' : 'lecture',
+    show_date: body.show_date !== 'no' && body.show_date !== false,
   };
 }
-// Before the section column exists (manual SQL), save without it.
-const noSection = (e) => e && /section/.test(e.message || '') && /column|schema/i.test(e.message || '');
-function withoutSection(row) { const r = { ...row }; delete r.section; return r; }
+// Before the section / show_date columns exist (manual SQL), save without them.
+// Hiding a date needs the show_date column, so that one is refused instead.
+const noSection = (e) => e && /section|show_date/.test(e.message || '') && /column|schema/i.test(e.message || '');
+const NEEDS_SQL = 'Hiding the date needs a one-time database update first (show_date column, see the end of supabase/schema.sql).';
+function withoutSection(row) { const r = { ...row }; delete r.section; delete r.show_date; return r; }
 
 export async function handler(event, context) {
   const auth = requireAdmin(context);
@@ -65,7 +68,10 @@ export async function handler(event, context) {
 
     const newRow = await fillPostedOn(rowFromBody(body));
     let { data, error } = await supabase.from('site_lectures').insert(newRow).select().maybeSingle();
-    if (noSection(error)) ({ data, error } = await supabase.from('site_lectures').insert(withoutSection(newRow)).select().maybeSingle());
+    if (noSection(error)) {
+      if (newRow.show_date === false && /show_date/.test(error.message)) return json(400, { error: NEEDS_SQL });
+      ({ data, error } = await supabase.from('site_lectures').insert(withoutSection(newRow)).select().maybeSingle());
+    }
     if (error) return json(500, { error: error.message });
     return json(200, { row: data });
   }
@@ -79,7 +85,10 @@ export async function handler(event, context) {
 
     const row = { ...(await fillPostedOn(rowFromBody(body))), updated_at: new Date().toISOString() };
     let { data, error } = await supabase.from('site_lectures').update(row).eq('id', body.id).select().maybeSingle();
-    if (noSection(error)) ({ data, error } = await supabase.from('site_lectures').update(withoutSection(row)).eq('id', body.id).select().maybeSingle());
+    if (noSection(error)) {
+      if (row.show_date === false && /show_date/.test(error.message)) return json(400, { error: NEEDS_SQL });
+      ({ data, error } = await supabase.from('site_lectures').update(withoutSection(row)).eq('id', body.id).select().maybeSingle());
+    }
     if (error) return json(500, { error: error.message });
     if (!data) return json(404, { error: 'not found' });
     return json(200, { row: data });

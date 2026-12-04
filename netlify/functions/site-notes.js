@@ -26,8 +26,14 @@ function rowFromBody(body) {
     description: body.description || null,
     file_url: body.file_url || null,
     posted_on: sanitizeDate(body.posted_on),
+    show_date: body.show_date !== 'no' && body.show_date !== false,
   };
 }
+// Before the show_date column exists (manual SQL), save without it, unless
+// the date is being hidden (that needs the column).
+const noShowDate = (e) => e && /show_date/.test(e.message || '') && /column|schema/i.test(e.message || '');
+const NEEDS_SQL = 'Hiding the date needs a one-time database update first (show_date column, see the end of supabase/schema.sql).';
+function withoutShowDate(row) { const r = { ...row }; delete r.show_date; return r; }
 
 export async function handler(event, context) {
   const auth = requireAdmin(context);
@@ -47,7 +53,12 @@ export async function handler(event, context) {
     const err = validateBody(body);
     if (err) return json(400, { error: err });
 
-    const { data, error } = await supabase.from('site_notes').insert(rowFromBody(body)).select().maybeSingle();
+    const newRow = rowFromBody(body);
+    let { data, error } = await supabase.from('site_notes').insert(newRow).select().maybeSingle();
+    if (noShowDate(error)) {
+      if (newRow.show_date === false) return json(400, { error: NEEDS_SQL });
+      ({ data, error } = await supabase.from('site_notes').insert(withoutShowDate(newRow)).select().maybeSingle());
+    }
     if (error) return json(500, { error: error.message });
     return json(200, { row: data });
   }
@@ -60,7 +71,11 @@ export async function handler(event, context) {
     if (err) return json(400, { error: err });
 
     const row = { ...rowFromBody(body), updated_at: new Date().toISOString() };
-    const { data, error } = await supabase.from('site_notes').update(row).eq('id', body.id).select().maybeSingle();
+    let { data, error } = await supabase.from('site_notes').update(row).eq('id', body.id).select().maybeSingle();
+    if (noShowDate(error)) {
+      if (row.show_date === false) return json(400, { error: NEEDS_SQL });
+      ({ data, error } = await supabase.from('site_notes').update(withoutShowDate(row)).eq('id', body.id).select().maybeSingle());
+    }
     if (error) return json(500, { error: error.message });
     if (!data) return json(404, { error: 'not found' });
     return json(200, { row: data });

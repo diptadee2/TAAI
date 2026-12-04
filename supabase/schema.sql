@@ -1630,3 +1630,8 @@ GRANT USAGE, SELECT ON SEQUENCE resource_leads_id_seq TO service_role;
 -- Expected Linear Algebra Questions"); practice ones show under their own
 -- "Practice" heading after the lectures. Set in /team > Site data > Lectures.
 ALTER TABLE site_lectures ADD COLUMN IF NOT EXISTS section TEXT NOT NULL DEFAULT 'lecture';
+
+-- 2026-12-04: /team can choose per note / lecture whether its date shows on
+-- the Resources page (gate-da-free-notes.html). Run once in the SQL editor.
+ALTER TABLE site_notes ADD COLUMN IF NOT EXISTS show_date BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE site_lectures ADD COLUMN IF NOT EXISTS show_date BOOLEAN NOT NULL DEFAULT true;

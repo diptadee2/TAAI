@@ -184,6 +184,7 @@
         { name: 'description', label: 'Description (optional)', type: 'text' },
         { name: 'file_url', label: 'PDF file URL', type: 'url', hint: 'A direct link to the downloadable PDF.' },
         { name: 'posted_on', label: 'Posted on', type: 'date' },
+        { name: 'show_date', label: 'Show the date on the site', type: 'select', defaultValue: 'yes', options: [{ id: 'yes', label: 'Yes, show it' }, { id: 'no', label: 'No, hide it' }], hint: 'Hide it on older videos or notes so the page doesn\'t look dated. The date is still kept for sorting.' },
       ],
     },
     lectures: {
@@ -204,7 +205,8 @@
         { name: 'title', label: 'Title', type: 'text' },
         { name: 'youtube_url', label: 'YouTube URL', type: 'url' },
         { name: 'slides_url', label: 'Slides URL (optional)', type: 'url' },
-        { name: 'posted_on', label: 'Posted on', type: 'date', hint: 'Leave blank to use the day the video went public on YouTube.' },
+        { name: 'posted_on', label: 'Posted on', type: 'date', hint: 'Leave blank to use the day the video went public on YouTube. If YouTube can\'t be reached it stays blank: type it in or save again later.' },
+        { name: 'show_date', label: 'Show the date on the site', type: 'select', defaultValue: 'yes', options: [{ id: 'yes', label: 'Yes, show it' }, { id: 'no', label: 'No, hide it' }], hint: 'Hide it on older videos or notes so the page doesn\'t look dated. The date is still kept for sorting.' },
       ],
     },
   };
@@ -5174,7 +5176,7 @@
   }
   function resourceCardHtml(type, r) {
     var actions = '<div class="pricing-card-actions">' + siteDataRowActionsHtml(type, r.id) + '</div>';
-    var date = r.posted_on ? '<div class="res-card-date">' + escapeHtml(fmtPostedOn(r.posted_on)) + '</div>' : '';
+    var date = r.posted_on ? '<div class="res-card-date">' + escapeHtml(fmtPostedOn(r.posted_on)) + (r.show_date === false ? ' <span class="res-date-hidden">hidden on site</span>' : '') + '</div>' : '';
     if (type === 'lectures') {
       var vid = ytId(r.youtube_url);
       var thumb = vid
@@ -5382,6 +5384,8 @@
 
   function siteDataFieldHtml(field, row, isEdit) {
     var value = row[field.name] == null ? '' : row[field.name];
+    if (value === true) value = 'yes'; else if (value === false) value = 'no';
+    if (value === '' && field.defaultValue != null) value = field.defaultValue;
     var disabled = (isEdit && field.lockedOnEdit) ? ' disabled' : '';
     var required = field.required ? ' required' : '';
     var inputHtml;
