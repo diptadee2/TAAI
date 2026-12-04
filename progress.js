@@ -256,7 +256,7 @@
   // Off until the user says to launch the December round (2026-12-04:
   // "don't make anything live on the site till I tell you"). While off, no
   // banner shows (November's ended on Nov 30).
-  var CLUB_ROUND_ON = true; // switched on at the user's request, 2026-12-04
+  var CLUB_ROUND_ON = false; // switched off at the user's request, 2026-12-05 (was on since 2026-12-04)
   var CLUB_DEADLINE = '2026-12-31';
   var CLUB_DEADLINE_SHORT = 'Dec 31';
   var CLUB_DEADLINE_LONG = '31st December 2026';
@@ -438,7 +438,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-05-3';
+  var CLIENT_VERSION = '2026-12-05-4';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
