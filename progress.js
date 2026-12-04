@@ -256,7 +256,7 @@
   // Off until the user says to launch the December round (2026-12-04:
   // "don't make anything live on the site till I tell you"). While off, no
   // banner shows (November's ended on Nov 30).
-  var CLUB_ROUND_ON = false;
+  var CLUB_ROUND_ON = true; // switched on at the user's request, 2026-12-04
   var CLUB_DEADLINE = '2026-12-31';
   var CLUB_DEADLINE_SHORT = 'Dec 31';
   var CLUB_DEADLINE_LONG = '31st December 2026';
