@@ -347,7 +347,14 @@
   var AUTH_LINK_UNTIL = '2027-01-15'; // keep equal to LINK_UNTIL in lib/auth.js
   var IS_LOCALHOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // Local testing without a real Google account: localStorage taai_auth_test=1.
-  var AUTH_TEST = IS_LOCALHOST && (function () { try { return localStorage.getItem('taai_auth_test') === '1'; } catch (e) { return false; } })();
+  // ?authtest=1 / ?authtest=0 on localhost switches it on / off.
+  var AUTH_TEST = IS_LOCALHOST && (function () {
+    try {
+      var m = location.search.match(/[?&]authtest=([01])/);
+      if (m) localStorage.setItem('taai_auth_test', m[1]);
+      return localStorage.getItem('taai_auth_test') === '1';
+    } catch (e) { return false; }
+  })();
   function authOn() { return !!GOOGLE_CLIENT_ID || AUTH_TEST; }
   function authHint() { var m = document.cookie.match(/(?:^|; )taai_auth=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; }
   function clearAuthHint() { document.cookie = 'taai_auth=; Max-Age=0; path=/; SameSite=Lax'; }
