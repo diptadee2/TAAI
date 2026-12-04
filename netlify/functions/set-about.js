@@ -25,6 +25,7 @@
 // other student-write endpoint here (deliberate open-tier decision —
 // see CLAUDE.md).
 import { getSupabase, json, weekStartIST } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 import { checkAboutAppropriate, normalizeAboutText } from './lib/name-check.js';
 
 const ABOUT_MAX_LENGTH = 80;
@@ -52,6 +53,7 @@ export async function handler(event) {
   if (about.length > ABOUT_MAX_LENGTH) return json(400, { error: 'Keep it under ' + ABOUT_MAX_LENGTH + ' characters.' });
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
   const month = currentPeriod(); // named for the column it's compared against
 
   const { data: student, error: lookupError } = await supabase

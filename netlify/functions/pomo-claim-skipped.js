@@ -10,6 +10,7 @@
 // Never counts as malpractice (only insufficient_elapsed does) and never
 // credits anything. Fire-and-forget from the client.
 import { getSupabase, json } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -21,6 +22,7 @@ export async function handler(event) {
   if (!email) return json(400, { error: 'email required' });
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
   try {
     const { data: session } = await supabase
       .from('pomo_active_session')

@@ -24,6 +24,7 @@
 // that is about which syllabus a student follows, so none of it should
 // move just because their batch did.
 import { getSupabase, json } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 // Hand-duplicated in register.js and progress.js — same small-constant-
 // across-the-client/server-boundary tradeoff already accepted elsewhere
@@ -42,6 +43,7 @@ export async function handler(event) {
   if (!VALID_BATCHES.includes(batch)) return json(400, { error: 'invalid batch' });
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
 
   const { data: existing, error: fetchErr } = await supabase.from('students').select('email, batch').eq('email', email).maybeSingle();
   if (fetchErr) return json(500, { error: fetchErr.message });

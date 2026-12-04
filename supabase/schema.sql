@@ -1635,3 +1635,27 @@ ALTER TABLE site_lectures ADD COLUMN IF NOT EXISTS section TEXT NOT NULL DEFAULT
 -- the Resources page (gate-da-free-notes.html). Run once in the SQL editor.
 ALTER TABLE site_notes ADD COLUMN IF NOT EXISTS show_date BOOLEAN NOT NULL DEFAULT true;
 ALTER TABLE site_lectures ADD COLUMN IF NOT EXISTS show_date BOOLEAN NOT NULL DEFAULT true;
+
+-- Sign in with Google (2026-12-04), see netlify/functions/lib/auth.js.
+-- google_email: a Google account linked to this student when it isn't the
+-- student's own email (automatic link from the old sign-in cookie, or an
+-- approved "I used a different email before" request). merged_into: this
+-- account's progress was moved to that one (nothing is deleted).
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_email TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_link_source TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_linked_at TIMESTAMPTZ;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS merged_into TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS students_google_email_key ON students (google_email) WHERE google_email IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS account_link_requests (
+  id            UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  account_email TEXT NOT NULL,   -- signed in with this now
+  old_email     TEXT NOT NULL,   -- says their progress is here
+  status        TEXT NOT NULL DEFAULT 'pending', -- pending | working | approved | rejected
+  result        JSONB,
+  created_at    TIMESTAMPTZ DEFAULT now(),
+  decided_at    TIMESTAMPTZ,
+  decided_by    TEXT
+);
+ALTER TABLE account_link_requests ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON account_link_requests TO service_role;

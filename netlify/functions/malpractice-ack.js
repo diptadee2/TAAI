@@ -15,6 +15,7 @@
 // might show one extra time than intended on a future visit. Harmless
 // either way, never worth blocking the dismiss animation on.
 import { getSupabase, json } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
@@ -26,6 +27,7 @@ export async function handler(event) {
   if (!email) return json(400, { error: 'email is required' });
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
   const { data, error } = await supabase.rpc('increment_malpractice_warning_ack', { p_email: email }).maybeSingle();
   if (error) return json(500, { error: error.message });
 

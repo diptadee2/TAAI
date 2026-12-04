@@ -4,6 +4,7 @@
 // has ticked it, that tick is orphaned by design — the sheet is the source
 // of truth, not the old wording.
 import { getSupabase, json, todayForStreak, computeStreak, fetchAllRows, streakScheduledDatesFor } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
@@ -22,6 +23,7 @@ export async function handler(event) {
   }
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
   const { error } = await supabase.from('task_progress').upsert(
     {
       email,

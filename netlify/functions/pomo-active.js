@@ -14,6 +14,7 @@
 // stale until the next successful one, not that the timer itself breaks;
 // localStorage remains the authoritative same-device state regardless.
 import { getSupabase, json, clockSkewMs } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 // Time left in a running phase, measured on the server's clock (2026-11-20):
 // the remaining time the owning device last reported, minus how long ago
@@ -64,6 +65,7 @@ export async function handler(event) {
   const running = !!body.running;
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
 
   // phase_started_at backs pomodoro-complete.js's server-side verification
   // that a claimed session actually ran (see credit_pomodoro_phase in

@@ -7,6 +7,7 @@
 // device's localStorage (see progress.js's applyPomoSettings, which calls
 // both localStorage and this).
 import { getSupabase, json } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 
 function clampMinutes(val, min, max) {
   const n = Number(val);
@@ -42,6 +43,7 @@ export async function handler(event) {
 
     const email = String(body.email || '').trim().toLowerCase();
     if (!email) return json(400, { error: 'email is required' });
+    { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
 
     // Ring color only: { email, gradient } (index into POMO_GRADIENTS in
     // progress.js, 0-4). Its own update so a missing pomo_gradient column

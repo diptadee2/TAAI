@@ -5,6 +5,7 @@
 // from an explicit "Rename" action the student takes on purpose, not a
 // side effect of registering again on a new device.
 import { getSupabase, json, todayIST } from './lib/supabase.js';
+import { requireStudent } from './lib/auth.js';
 import { checkNameAppropriate, crossStudentReviewNote, fetchOtherFlaggedNames } from './lib/name-check.js';
 
 // Both caps below are 3, but deliberately separate counters/columns (see
@@ -42,6 +43,7 @@ export async function handler(event) {
   if (!displayName) return json(400, { error: 'display_name is required' });
 
   const supabase = getSupabase();
+  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
   const month = currentMonth();
 
   // Best-effort/fault-tolerant throughout: a lookup failure (or a column

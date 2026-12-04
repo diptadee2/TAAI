@@ -339,6 +339,20 @@
   var COOKIE_NAME = 'taai_user';
   var COOKIE_DAYS = 365;
 
+  // Sign in with Google (2026-12-04, see netlify/functions/lib/auth.js).
+  // GOOGLE_CLIENT_ID must equal CODE_CLIENT_ID there; empty = the old
+  // email-only sign-in. The server keeps the real session in an httpOnly
+  // cookie; taai_auth (readable) only tells this page which account it is.
+  var GOOGLE_CLIENT_ID = '';
+  var AUTH_LINK_UNTIL = '2027-01-15'; // keep equal to LINK_UNTIL in lib/auth.js
+  var IS_LOCALHOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  // Local testing without a real Google account: localStorage taai_auth_test=1.
+  var AUTH_TEST = IS_LOCALHOST && (function () { try { return localStorage.getItem('taai_auth_test') === '1'; } catch (e) { return false; } })();
+  function authOn() { return !!GOOGLE_CLIENT_ID || AUTH_TEST; }
+  function authHint() { var m = document.cookie.match(/(?:^|; )taai_auth=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; }
+  function clearAuthHint() { document.cookie = 'taai_auth=; Max-Age=0; path=/; SameSite=Lax'; }
+  function authLinkWindowOpen() { return realTodayIso() <= AUTH_LINK_UNTIL; }
+
   // state.month used to always initialize to currentMonthStr() (today's
   // real calendar month) on every single page load — a student who
   // deliberately navigated back to catch up on an earlier month (e.g.
@@ -362,7 +376,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-03-1';
+  var CLIENT_VERSION = '2026-12-04-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -2013,6 +2027,20 @@
 
   function init() {
     state.student = readCookie();
+    // With Google sign-in on, the old cookie alone no longer signs anyone
+    // in: it has to match the account the server's session is for. A
+    // student from before the switch browses as a guest (their old cookie
+    // stays, so their first Google sign-in can link to that account).
+    var needAuthRefresh = false;
+    if (authOn()) {
+      var hint = authHint();
+      if (!state.student || state.student.email !== hint) {
+        if (state.student && state.student.email !== hint) state.priorStudent = state.student;
+        state.student = null;
+        needAuthRefresh = !!hint;
+      }
+      handleSigninParam();
+    }
     // Safari caps cookies written by JavaScript at 7 days from when they
     // were last written, whatever expiry we ask for, so a student who only
     // ever had the cookie written at sign-up was signed out a week later
@@ -2066,6 +2094,7 @@
     setupAboutBubble();
     setTimeout(checkClubWinner, 1500); // after the page has drawn
     setInterval(function () { if (!document.hidden) checkClubWinner(true); }, 10 * 60 * 1000);
+    if (needAuthRefresh) refreshSignIn();
   }
 
   // ── The 2 AM Club winner popup (2026-11-18) ────────────────────────
@@ -2581,6 +2610,7 @@
           // only ever reads err.message is completely unaffected.
           err.data = data;
           err.status = res.status;
+          if (res.status === 401 && data && data.needSignIn && authOn() && state.student) signedOutByServer();
           throw err;
         }
         return data;
@@ -2621,7 +2651,56 @@
   }
 
   // ── Registration ────────────────────────────────────────────────────
+  // Shared by the email sign-in (before the Google switch) and Google sign-in.
+  function afterSignIn(student) {
+    writeCookie(student);
+    state.student = student;
+    if (inTabletApp() && !appSetupDoneFlag()) setTimeout(function () { showAppSetup(); }, 1500);
+    var task = pendingTask;
+    pendingTask = null;
+    if (pendingPomoStart) pomoJustSignedUp = true;
+    pendingPomoStart = false;
+    // Replay the tick that opened this form only if the account's
+    // batch is the one the visitor was looking at. An existing
+    // student from another batch signing in here (register.js never
+    // reassigns their batch) must not get this batch's task saved
+    // to their account; they land on their own batch instead.
+    if (task && (student.batch || 'C') !== state.previewBatch) task = null;
+    if (task) {
+      api('/complete-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: student.email, date: task.date, subject: task.subject, task_text: task.task_text, completed: task.completed }),
+      })
+        .catch(function () { /* non-critical — task just won't be pre-ticked */ })
+        .then(function () { loadMonth(state.month); });
+    } else {
+      loadMonth(state.month);
+    }
+    // pendingPomoStart can only ever be set from inside Focus Mode
+    // (the Start button that set it only exists there — see
+    // pomoToggleRun), so state.focus is already true at this point;
+    // renderCalendar() rebuilds the Focus Mode DOM the register
+    // form's own app.innerHTML overwrite just replaced (not
+    // enterFocus(), which would push a second, unwanted history
+    // entry on top of the one already there). Deliberately does
+    // NOT auto-replay the Start click itself, unlike the task-
+    // completion replay above — Notification.requestPermission()
+    // (inside pomoToggleRun, for a first-time guest whose
+    // permission is still 'default') needs a genuine synchronous
+    // user gesture to reliably show the browser's real prompt, and
+    // this .then() callback runs after a real network round-trip,
+    // not guaranteed to still count as one. Silently failing to
+    // prompt would leave a first-time guest stuck with no visible
+    // feedback. Landing them back on a now-logged-in, idle Focus
+    // Mode screen and letting them click Start once more — a real
+    // gesture — is one extra click, but the permission flow works
+    // correctly every time instead of intermittently.
+    if (state.focus) renderCalendar();
+  }
+
   function renderRegisterForm(errorMsg) {
+    if (authOn()) { renderGoogleSignIn(errorMsg); return; }
     var hasPending = pendingTask || pendingPomoStart;
     var promptText = pendingTask
       ? 'Sign up to save your progress. It only takes a few seconds.'
@@ -2662,52 +2741,7 @@
         // state.previewBatch's own comment.
         body: JSON.stringify({ email: email, display_name: name, batch: state.previewBatch }),
       })
-        .then(function (student) {
-          writeCookie(student);
-          state.student = student;
-          if (inTabletApp() && !appSetupDoneFlag()) setTimeout(function () { showAppSetup(); }, 1500);
-          var task = pendingTask;
-          pendingTask = null;
-          if (pendingPomoStart) pomoJustSignedUp = true;
-          pendingPomoStart = false;
-          // Replay the tick that opened this form only if the account's
-          // batch is the one the visitor was looking at. An existing
-          // student from another batch signing in here (register.js never
-          // reassigns their batch) must not get this batch's task saved
-          // to their account; they land on their own batch instead.
-          if (task && (student.batch || 'C') !== state.previewBatch) task = null;
-          if (task) {
-            api('/complete-task', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: student.email, date: task.date, subject: task.subject, task_text: task.task_text, completed: task.completed }),
-            })
-              .catch(function () { /* non-critical — task just won't be pre-ticked */ })
-              .then(function () { loadMonth(state.month); });
-          } else {
-            loadMonth(state.month);
-          }
-          // pendingPomoStart can only ever be set from inside Focus Mode
-          // (the Start button that set it only exists there — see
-          // pomoToggleRun), so state.focus is already true at this point;
-          // renderCalendar() rebuilds the Focus Mode DOM the register
-          // form's own app.innerHTML overwrite just replaced (not
-          // enterFocus(), which would push a second, unwanted history
-          // entry on top of the one already there). Deliberately does
-          // NOT auto-replay the Start click itself, unlike the task-
-          // completion replay above — Notification.requestPermission()
-          // (inside pomoToggleRun, for a first-time guest whose
-          // permission is still 'default') needs a genuine synchronous
-          // user gesture to reliably show the browser's real prompt, and
-          // this .then() callback runs after a real network round-trip,
-          // not guaranteed to still count as one. Silently failing to
-          // prompt would leave a first-time guest stuck with no visible
-          // feedback. Landing them back on a now-logged-in, idle Focus
-          // Mode screen and letting them click Start once more — a real
-          // gesture — is one extra click, but the permission flow works
-          // correctly every time instead of intermittently.
-          if (state.focus) renderCalendar();
-        })
+        .then(afterSignIn)
         .catch(function (err) {
           // New email: show the name box right here, keeping what they typed.
           if (err && err.data && err.data.needName) {
@@ -2736,6 +2770,213 @@
     });
 
     observeFadeIns();
+  }
+
+  // ── Sign in with Google (2026-12-04) ────────────────────────────────
+  var gisLoading = null;
+  function loadGis() {
+    if (window.google && window.google.accounts && window.google.accounts.id) return Promise.resolve();
+    if (gisLoading) return gisLoading;
+    gisLoading = new Promise(function (resolve, reject) {
+      var sc = document.createElement('script');
+      sc.src = 'https://accounts.google.com/gsi/client';
+      sc.async = true;
+      sc.onload = function () { resolve(); };
+      sc.onerror = function () { gisLoading = null; reject(new Error('load failed')); };
+      document.head.appendChild(sc);
+    });
+    return gisLoading;
+  }
+  function gisClientId() {
+    if (GOOGLE_CLIENT_ID) return Promise.resolve(GOOGLE_CLIENT_ID);
+    return api('/auth-google').then(function (c) { return c.clientId || ''; });
+  }
+  function renderGoogleButton() {
+    var box = document.getElementById('g-btn');
+    if (!box) return;
+    gisClientId().then(function (cid) {
+      if (!cid || /^test/.test(cid)) { box.hidden = true; return; }
+      return loadGis().then(function () {
+        if (!document.getElementById('g-btn')) return;
+        // Inside the installed app, Google's pop-up can't hand the result
+        // back, so the app goes to Google and comes back (/api/auth-google
+        // receives it). Everywhere else, a pop-up keeps the page as it is.
+        var redirect = isStandaloneApp();
+        google.accounts.id.initialize({
+          client_id: cid,
+          callback: function (resp) { signInWithGoogle({ credential: resp.credential }); },
+          ux_mode: redirect ? 'redirect' : 'popup',
+          login_uri: redirect ? location.origin + '/api/auth-google' : undefined,
+          auto_select: false,
+          itp_support: true,
+          use_fedcm_for_button: true,
+        });
+        google.accounts.id.renderButton(box, {
+          type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'left',
+          width: Math.max(220, Math.min(320, box.clientWidth || 300)),
+        });
+      });
+    }).catch(function () {
+      var b = document.getElementById('g-btn');
+      if (b) b.innerHTML = '<p class="form-error">Couldn’t load Google sign-in. Check your connection, then <button type="button" class="g-retry">try again</button>.</p>';
+      var r = b && b.querySelector('.g-retry');
+      if (r) r.addEventListener('click', function () { b.innerHTML = ''; renderGoogleButton(); });
+    });
+  }
+  function renderGoogleSignIn(errorMsg) {
+    var hasPending = pendingTask || pendingPomoStart;
+    var prior = state.priorStudent;
+    var lead = prior
+      ? 'Welcome back, <b>' + escapeHtml(prior.display_name || '') + '</b>. The tracker now uses Google sign-in, so only you can tick your tasks and start your sessions. Sign in once and your progress comes with you.'
+      : pendingTask ? 'Sign in to save your progress. It takes a few seconds.'
+      : pendingPomoStart ? 'Sign in to start your Focus session. It takes a few seconds.'
+      : 'Sign in to save your progress and use it on any device.';
+    var hint = prior
+      ? 'Best: the Google account for <b>' + escapeHtml(prior.email) + '</b>. If you don’t have one, any Google account works on this browser.'
+      : 'Used TAAI before? Pick the Google account with that email. Used a different one? Sign in anyway and tell us; we’ll move your progress.';
+    app.innerHTML =
+      '<div class="reg-card g-card fade-in">' +
+      '<h1>' + escapeHtml(programTitle(state.previewBatch)) + '</h1>' +
+      '<p class="g-lead">' + lead + '</p>' +
+      '<div id="g-btn" class="g-btn-wrap"></div>' +
+      '<p class="reg-hint g-hint">' + hint + '</p>' +
+      (errorMsg ? '<p class="form-error">' + escapeHtml(errorMsg) + '</p>' : '') +
+      (AUTH_TEST ? '<form id="g-test" class="g-test"><p class="reg-hint">Localhost test sign-in (stands in for Google)</p>' +
+        '<input id="g-test-email" type="email" placeholder="email" required autocomplete="off"><input id="g-test-name" type="text" placeholder="name (new accounts)" autocomplete="off">' +
+        '<button class="btn-primary" type="submit">Test sign-in</button></form>' : '') +
+      (hasPending ? '<button type="button" class="reg-cancel-link" id="reg-cancel">← Keep browsing without an account</button>' : '') +
+      '</div>';
+    renderGoogleButton();
+    var tf = document.getElementById('g-test');
+    if (tf) tf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      signInWithGoogle({ testEmail: document.getElementById('g-test-email').value, testName: document.getElementById('g-test-name').value });
+    });
+    var cancelBtn = document.getElementById('reg-cancel');
+    if (cancelBtn) cancelBtn.addEventListener('click', function () {
+      pendingTask = null;
+      pendingPomoStart = false;
+      renderCalendar();
+    });
+    observeFadeIns();
+  }
+  function signInWithGoogle(payload) {
+    var box = document.getElementById('g-btn');
+    if (box) box.classList.add('is-busy');
+    var lead = document.querySelector('.g-lead');
+    if (lead) lead.textContent = 'Signing you in…';
+    return api('/auth-google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(Object.assign({ batch: state.previewBatch }, payload)),
+    }).then(function (r) {
+      var student = {
+        email: r.email, display_name: r.display_name, batch: r.batch,
+        voluntary_rename_count: r.voluntary_rename_count || 0, voluntary_rename_month: r.voluntary_rename_month || null,
+      };
+      var prior = state.priorStudent;
+      state.priorStudent = null;
+      afterSignIn(student);
+      if (r.linked === 'auto') {
+        showAuthNote('Signed in with ' + r.googleEmail + '. Your progress from ' + r.email + ' is linked to it.');
+      } else if (r.created && authLinkWindowOpen()) {
+        setTimeout(function () { openOldEmailDialog(true, prior && prior.email !== r.email ? prior.email : ''); }, 1200);
+      }
+    }).catch(function (err) {
+      renderGoogleSignIn(err.message);
+    });
+  }
+  // The server says this browser isn't signed in (expired or taken-back
+  // session): back to browsing as a guest, with the sign-in card showing.
+  function signedOutByServer() {
+    clearAuthHint();
+    state.priorStudent = state.student;
+    state.student = null;
+    renderRegisterForm();
+  }
+  // After a merge or when the page's cookie and the session disagree.
+  function refreshSignIn() {
+    return api('/auth-google', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ action: 'refresh' }),
+    }).then(function (r) {
+      var was = state.student && state.student.email;
+      state.priorStudent = null;
+      writeCookie(r.student);
+      state.student = r.student;
+      if (was !== r.student.email) loadMonth(state.month);
+    }).catch(function () { /* stays a guest */ });
+  }
+  // Google's redirect flow (installed app) comes back with ?signin=ok|failed.
+  function handleSigninParam() {
+    var m = location.search.match(/[?&]signin=(ok|failed)/);
+    if (!m) return;
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete('signin');
+      history.replaceState(history.state, '', u.pathname + (u.search ? u.search : '') + u.hash);
+    } catch (e) {}
+    if (m[1] === 'failed') setTimeout(function () { showAuthNote('Google sign-in didn’t go through. Please try again.'); }, 800);
+  }
+  function showAuthNote(text) {
+    var old = document.getElementById('auth-note'); if (old) old.remove();
+    var el = document.createElement('div');
+    el.id = 'auth-note';
+    el.className = 'pomo-away-note';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="pan-check" aria-hidden="true">✓</span><span></span><button type="button" class="pan-x" aria-label="Close">×</button>';
+    el.children[1].textContent = text;
+    document.body.appendChild(el);
+    var t = setTimeout(close, 9000);
+    function close() { clearTimeout(t); el.classList.add('is-leaving'); setTimeout(function () { el.remove(); }, 300); }
+    el.querySelector('.pan-x').addEventListener('click', close);
+  }
+  // "I used a different email before": a request the team approves in /team.
+  function openOldEmailDialog(isNewAccount, prefill) {
+    if (!state.student || document.getElementById('old-email-dialog')) return;
+    var el = document.createElement('div');
+    el.id = 'old-email-dialog';
+    el.className = 'fdo-backdrop';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'oe-title');
+    el.innerHTML =
+      '<form class="fdo-card oe-card">' +
+        '<h3 class="fdo-title" id="oe-title">' + (isNewAccount ? 'New here, or used TAAI before?' : 'Used a different email before?') + '</h3>' +
+        '<p class="fdo-text">' + (isNewAccount
+          ? 'This Google account had no TAAI progress yet. If you used the tracker before with another email, type it here and our team will move your progress to this account.'
+          : 'Type the email you used on the tracker before. Our team will check it and move that progress to this account, usually within a day.') + '</p>' +
+        '<input class="oe-input" type="email" required autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="old email, e.g. name@gmail.com">' +
+        '<p class="oe-msg" role="status"></p>' +
+        '<div class="fdo-actions"><button type="submit" class="pomo-btn pomo-btn-primary oe-send">Send</button>' +
+        '<button type="button" class="pomo-btn pomo-btn-secondary-text oe-close">' + (isNewAccount ? 'I’m new here' : 'Cancel') + '</button></div>' +
+      '</form>';
+    var input = el.querySelector('.oe-input');
+    if (prefill) input.value = prefill;
+    function close() { document.removeEventListener('keydown', onKey); el.remove(); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('.oe-close')) close(); });
+    el.querySelector('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var btn = el.querySelector('.oe-send'), msg = el.querySelector('.oe-msg');
+      btn.disabled = true; btn.textContent = 'Sending…'; msg.className = 'oe-msg';
+      api('/account-link', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ email: state.student.email, oldEmail: input.value }),
+      }).then(function () {
+        el.querySelector('.fdo-card').innerHTML =
+          '<h3 class="fdo-title">Got it</h3><p class="fdo-text">Our team will move your progress from <b></b> to this account soon. Nothing is lost in the meantime.</p>' +
+          '<div class="fdo-actions"><button type="button" class="pomo-btn pomo-btn-primary oe-close">OK</button></div>';
+        el.querySelector('.fdo-text b').textContent = input.value.trim().toLowerCase();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Send';
+        msg.className = 'oe-msg is-error'; msg.textContent = err.message;
+      });
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(el);
+    input.focus();
   }
 
   // A rough approximation of this page's real layout (streak/champions
@@ -2970,6 +3211,7 @@
     // toward what the server actually has, never the reverse.
     // Same idea for batch: the server's students.batch is the truth
     // (e.g. a switch made on another device), the cookie only a cache.
+    if (!isStale && state.student && data.mergedInto && authOn()) refreshSignIn();
     if (!isStale && state.student && data.studentBatch && state.student.batch !== data.studentBatch) {
       state.student.batch = data.studentBatch;
       if (state.scoutBatch === data.studentBatch) state.scoutBatch = null;
@@ -4425,6 +4667,7 @@
       '<span class="rename-toggle-wrap"' + wrapAttr + '>' +
       '<button id="rename-toggle"' + (disabled ? ' disabled' : '') + '>Rename</button>' +
       '</span>' +
+      (authOn() && authLinkWindowOpen() && !gated ? ' &middot; <button id="old-email">Used another email?</button>' : '') +
       ' &middot; <button id="not-you">Not you?</button>';
   }
 
@@ -7997,7 +8240,7 @@
         refreshLeaderboard();
         return next();
       }, function (err) {
-        if (err && err.status >= 400 && err.status < 500) { drop(); return next(); }
+        if (err && err.status >= 400 && err.status < 500 && err.status !== 401) { drop(); return next(); }
         // Offline or a server error: keep it and try again later. Only a
         // real server error counts toward POMO_CLAIM_MAX_ATTEMPTS; a send
         // that never reached the server (offline, aborted) doesn't, or a
@@ -8179,6 +8422,9 @@
         });
     });
 
+    var oldEmailBtn = document.getElementById('old-email');
+    if (oldEmailBtn) oldEmailBtn.addEventListener('click', function () { openOldEmailDialog(false); });
+
     var notYou = document.getElementById('not-you');
     if (notYou) notYou.addEventListener('click', function () {
       // A running session belongs to the account that's signing out: pause
@@ -8203,6 +8449,11 @@
       shareElsewhere(null);
       try { localStorage.removeItem(POMO_ACTIVE_KEY); } catch (e) { /* fine */ }
       if (typeof zenEl === 'function' && zenEl()) closePomoZen();
+      if (authOn()) {
+        try { fetch('/api/auth-google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"action":"signout"}', keepalive: true, credentials: 'same-origin' }).catch(function () {}); } catch (er) {}
+        clearAuthHint();
+        state.priorStudent = null;
+      }
       clearCookie();
       state.student = null;
       loadMonth(state.month);

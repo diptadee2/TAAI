@@ -34,6 +34,7 @@
 // fails to run — see its own comment.
 import { getSupabase, json } from './lib/supabase.js';
 import { triggerNameCheckBackground } from './lib/name-check.js';
+import { authEnabled } from './lib/auth.js';
 
 // Hand-duplicated in progress.js (its batch-preview dropdown options) —
 // same small-constant-across-the-client/server-boundary tradeoff already
@@ -42,6 +43,8 @@ const VALID_BATCHES = ['C', 'D'];
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
+  // Once Google sign-in is on (lib/auth.js), email-only sign-in is closed.
+  if (authEnabled()) return json(410, { error: 'Please sign in with Google.', needGoogle: true });
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { error: 'invalid JSON' }); }

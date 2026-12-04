@@ -4653,6 +4653,95 @@
     return html;
   }
 
+  // ── Account requests (Google sign-in, 2026-12-04) ─────────────────────
+  // "I used a different email before" requests from students, plus likely
+  // duplicate accounts. Approving moves the newer account's progress into
+  // the older one (team-accounts.js); nothing is deleted.
+  function loadAccounts() {
+    state.accountsLoading = true;
+    api('/team-accounts').then(function (d) {
+      state.accounts = d; state.accountsLoading = false; render();
+    }).catch(function (err) {
+      state.accounts = { error: err.message }; state.accountsLoading = false; render();
+    });
+  }
+  function accLine(a, email) {
+    if (!a) return '<div class="acc-who"><b>' + escapeHtml(email) + '</b><div class="field-hint">No account with this email</div></div>';
+    return '<div class="acc-who"><b>' + escapeHtml(a.display_name || '') + '</b> <span class="field-hint">' + escapeHtml(a.email) + '</span>' +
+      '<div class="field-hint">' + formatHours(a.all_time_minutes || 0) + ' focus · ' + (a.ticks || 0) + ' ticks · streak ' + (a.current_streak || 0) +
+      ' · joined ' + joinedLabel(a.created_at) + ' · last active ' + (a.last_active || 'never') +
+      (a.google_email ? ' · Google: ' + escapeHtml(a.google_email) : '') + '</div></div>';
+  }
+  function renderAccountRequests() {
+    var d = state.accounts;
+    if (!d) return '';
+    if (d.error) return '<div class="card"><div class="msg msg-error" style="margin:0;">Account requests: ' + escapeHtml(d.error) + '</div></div>';
+    if (!d.setup) return '<div class="card"><div class="field-hint">Account requests need the Google sign-in SQL (end of supabase/schema.sql): ' + escapeHtml(d.setupError || '') + '</div></div>';
+    var A = d.accounts || {};
+    var busy = state.accBusy || {};
+    var reqs = (d.requests || []).map(function (r) {
+      var b = busy['r' + r.id];
+      return '<div class="acc-row">' +
+        '<div class="acc-pair"><div><div class="acc-label">Signed in now as</div>' + accLine(A[r.account_email], r.account_email) + '</div>' +
+        '<div class="acc-arrow" aria-hidden="true">→ moves into →</div>' +
+        '<div><div class="acc-label">Says their progress is on</div>' + accLine(A[r.old_email], r.old_email) + '</div></div>' +
+        '<div class="acc-actions"><span class="field-hint">Asked ' + joinedLabel(r.created_at) + '</span>' +
+        (b ? '<span class="field-hint">' + escapeHtml(b) + '</span>' :
+          '<button type="button" class="btn btn-small btn-primary js-acc" data-act="approve" data-id="' + escapeHtml(r.id) + '">Approve: move progress</button>' +
+          '<button type="button" class="btn btn-small btn-ghost js-acc" data-act="reject" data-id="' + escapeHtml(r.id) + '">Reject</button>') +
+        '</div></div>';
+    }).join('');
+    var matches = (d.matches || []).map(function (m) {
+      var key = 'm' + m.newer + '|' + m.older, b = busy[key];
+      return '<div class="acc-row">' +
+        '<div class="acc-pair"><div><div class="acc-label">Newer account</div>' + accLine(A[m.newer], m.newer) + '</div>' +
+        '<div class="acc-arrow" aria-hidden="true">' + escapeHtml(m.why) + '</div>' +
+        '<div><div class="acc-label">Older account with progress</div>' + accLine(A[m.older], m.older) + '</div></div>' +
+        '<div class="acc-actions">' + (b ? '<span class="field-hint">' + escapeHtml(b) + '</span>' :
+          '<button type="button" class="btn btn-small js-acc" data-act="merge" data-from="' + escapeHtml(m.newer) + '" data-to="' + escapeHtml(m.older) + '">Same person: move newer into older</button>') +
+        '</div></div>';
+    }).join('');
+    var decided = (d.decided || []).slice(0, 8).map(function (r) {
+      return '<div class="field-hint">' + escapeHtml(r.status) + ': ' + escapeHtml(r.account_email) + ' → ' + escapeHtml(r.old_email) + (r.decided_by ? ' (' + escapeHtml(r.decided_by) + ')' : '') + '</div>';
+    }).join('');
+    if (!reqs && !matches && !decided) return '';
+    return '<div class="card acc-card">' +
+      '<h2 style="font-size:16px;margin:0 0 4px;">Account requests</h2>' +
+      '<div class="field-hint" style="margin-bottom:10px;">Students who signed in with Google under a different email than before. Approving moves the newer account’s ticks and focus time into the older account, and their Google sign-in opens the older account from then on. Nothing is deleted.</div>' +
+      (reqs || '<div class="field-hint">No pending requests.</div>') +
+      (matches ? '<h3 class="acc-sub">Possibly the same person (' + (d.matches || []).length + ')</h3><div class="field-hint" style="margin-bottom:8px;">New accounts (last 60 days) that look like an older account with progress. Only merge if you’re sure, e.g. after asking them.</div>' + matches : '') +
+      (decided ? '<details class="acc-decided"><summary>Recently decided</summary>' + decided + '</details>' : '') +
+      '</div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.js-acc');
+    if (!b) return;
+    var act = b.getAttribute('data-act');
+    var body, key;
+    if (act === 'merge') {
+      var from = b.getAttribute('data-from'), to = b.getAttribute('data-to');
+      if (!confirm('Move all progress from ' + from + ' into ' + to + '?\n\n' + from + ' will then open ' + to + ' when they sign in with Google. Nothing is deleted.')) return;
+      body = { action: 'merge', from: from, to: to }; key = 'm' + from + '|' + to;
+    } else {
+      var id = b.getAttribute('data-id');
+      if (act === 'approve' && !confirm('Move this student’s progress into their older account?')) return;
+      body = { id: id, action: act }; key = 'r' + id;
+    }
+    state.accBusy = state.accBusy || {};
+    state.accBusy[key] = act === 'reject' ? 'Rejecting…' : 'Moving progress…';
+    render();
+    api('/team-accounts', { method: 'POST', body: JSON.stringify(body) }).then(function (r) {
+      var res = r && r.result;
+      state.accBusy[key] = act === 'reject' ? 'Rejected' : ('Done: ' + (res ? res.ticks + ' ticks, ' + Math.round((res.minutes || 0) / 60 * 10) / 10 + 'h moved' : 'moved'));
+      render();
+      setTimeout(function () { state.accBusy[key] = null; loadAccounts(); loadStudents(); }, 2500);
+    }).catch(function (err) {
+      state.accBusy[key] = null;
+      alert('Couldn’t do that: ' + err.message);
+      render();
+    });
+  });
+
   function renderStudents() {
     if (state.studentsLoading) return '<div class="card"><div class="field-hint">Loading students…</div></div>';
     if (state.studentsError) return '<div class="card"><div class="msg msg-error" style="margin:0;">' + escapeHtml(state.studentsError) + '</div></div>';
@@ -4707,6 +4796,7 @@
       : 'Students (' + visible.length + ' of ' + state.students.length + ')';
 
     return (
+      renderAccountRequests() +
       '<div class="card students-card">' +
         renderStudentSummary() +
         '<div class="students-head"><h2 style="font-size:16px;margin:0;">' + countLabel + '</h2>' +
@@ -6025,6 +6115,7 @@
   }
 
   function loadStudents() {
+    if (!state.accountsLoading) loadAccounts();
     state.studentsLoading = true;
     state.studentsError = null;
     render();

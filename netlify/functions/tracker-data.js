@@ -246,5 +246,8 @@ export async function handler(event) {
     needsRename: derived ? derived.needsRename : null,
     studentBatch: email ? realBatch : null,
     taskLinks: sched.links,
+    // This account was merged into another (team-accounts.js): the page
+    // re-checks its sign-in, which lands it on the account it moved to.
+    mergedInto: email && studentRow && studentRow.merged_into ? studentRow.merged_into : null,
   });
 }
