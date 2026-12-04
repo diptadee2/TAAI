@@ -4812,7 +4812,7 @@
     }).join('');
     var dirty = JSON.stringify(d) !== JSON.stringify(bt.config);
     return '<div class="card bt-intro"><h2 style="font-size:16px;margin:0 0 6px;">Batches</h2>' +
-      '<div class="field-hint">Changes reach the tracker within about a minute, no deploy needed. To launch a new batch: add it here with <b>Live</b> off and save, load its schedule in the Schedule tab, check it at <b>taai.live/gate-da-progress-tracker?batch=CODE</b> (only people with the link see a hidden batch), then switch <b>Live</b> on and save. Students can only sign up to or switch into live batches.</div>' +
+      '<div class="field-hint">Changes reach the tracker within about a minute, no deploy needed. To launch a new batch: add it here with <b>Live</b> off and save, load its schedule in the Schedule tab, check it at <b>taai.live/gate-da-progress-tracker?batch=CODE</b> (only people with the link see a hidden batch), then switch <b>Live</b> on and save. A batch switched live for the first time also becomes what visitors without an account see first (pick another below before saving if you don’t want that). Students can only sign up to or switch into live batches.</div>' +
       (bt.setupError && !bt.saved ? '<div class="msg msg-error" style="margin-top:10px;">Saving needs one database line first: run <code>ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS batches JSONB;</code> in the Supabase SQL editor.</div>' : '') +
       '</div>' + cards +
       '<div class="bt-actions"><button type="button" class="btn" id="bt-add">+ Add a batch</button>' +
@@ -4833,7 +4833,16 @@
           if (k === 'id') v = String(v).toUpperCase();
           if (k === 'days' || k === 'targetMarks') v = v === '' ? 0 : Number(v);
           b[k] = v;
-          if (k === 'live' && !v && bt.draft.guestDefault === b.id) bt.draft.guestDefault = (bt.draft.batches.filter(function (x) { return x.live; })[0] || {}).id || '';
+          if (k === 'live' && !v && bt.draft.guestDefault === b.id) {
+            // Back to the saved default if it's still live, else the first live batch.
+            var savedDef = bt.config.guestDefault;
+            var liveIds = bt.draft.batches.filter(function (x) { return x.live; }).map(function (x) { return x.id; });
+            bt.draft.guestDefault = liveIds.indexOf(savedDef) !== -1 ? savedDef : (liveIds[0] || '');
+          }
+          // A batch going live for the first time becomes what visitors see
+          // first (2026-12-05: "the next batch should be the new default for
+          // guest users"). The radio below can still pick another before saving.
+          if (k === 'live' && v) { var was = teamBatch(b.id); if (!(was && was.live)) bt.draft.guestDefault = b.id; }
           bt.msg = ''; bt.msgType = '';
           if (el.tagName === 'SELECT' || el.type === 'checkbox') render();
           else { var m = root.querySelector('.bt-msg'); if (m) m.textContent = 'Unsaved changes'; var sv = document.getElementById('bt-save'); if (sv) sv.disabled = false; }
@@ -4857,7 +4866,9 @@
     var save = document.getElementById('bt-save');
     if (save) save.addEventListener('click', function () {
       var goingLive = bt.draft.batches.filter(function (b) { var old = teamBatch(b.id); return b.live && !(old && old.live); });
-      if (goingLive.length && !confirm('Make ' + goingLive.map(function (b) { return b.title || b.label; }).join(', ') + ' live? Students will see it in the batch picker and can join it.')) return;
+      var newDef = goingLive.filter(function (b) { return b.id === bt.draft.guestDefault; })[0];
+      if (goingLive.length && !confirm('Make ' + goingLive.map(function (b) { return b.title || b.label; }).join(', ') + ' live? Students will see it in the batch picker and can join it.' +
+        (newDef ? ' Visitors without an account will see ' + (newDef.title || newDef.label) + ' first.' : ''))) return;
       bt.busy = true; render();
       api('/team-batches', { method: 'PUT', body: JSON.stringify({ config: bt.draft }) }).then(function (r) {
         bt.config = r.config; bt.draft = JSON.parse(JSON.stringify(r.config)); bt.saved = true; bt.setupError = null;
