@@ -8,6 +8,13 @@
 // sheets/lectures.csv (video + slides links per subject, read live by
 // gate-da-free-notes.html through site-resources-public.js since 2026-10-15).
 import { getSupabase, json, requireAdmin, SITE_DATA_SUBJECT_IDS } from './lib/supabase.js';
+import { youtubePublishDate } from './lib/youtube-date.js';
+
+// "Posted on" left blank: use the day the video went public on YouTube.
+async function fillPostedOn(row) {
+  if (!row.posted_on && row.youtube_url) row.posted_on = await youtubePublishDate(row.youtube_url);
+  return row;
+}
 
 function sanitizeDate(v) {
   if (typeof v !== 'string') return null;
@@ -56,8 +63,9 @@ export async function handler(event, context) {
     const err = validateBody(body);
     if (err) return json(400, { error: err });
 
-    let { data, error } = await supabase.from('site_lectures').insert(rowFromBody(body)).select().maybeSingle();
-    if (noSection(error)) ({ data, error } = await supabase.from('site_lectures').insert(withoutSection(rowFromBody(body))).select().maybeSingle());
+    const newRow = await fillPostedOn(rowFromBody(body));
+    let { data, error } = await supabase.from('site_lectures').insert(newRow).select().maybeSingle();
+    if (noSection(error)) ({ data, error } = await supabase.from('site_lectures').insert(withoutSection(newRow)).select().maybeSingle());
     if (error) return json(500, { error: error.message });
     return json(200, { row: data });
   }
@@ -69,7 +77,7 @@ export async function handler(event, context) {
     const err = validateBody(body);
     if (err) return json(400, { error: err });
 
-    const row = { ...rowFromBody(body), updated_at: new Date().toISOString() };
+    const row = { ...(await fillPostedOn(rowFromBody(body))), updated_at: new Date().toISOString() };
     let { data, error } = await supabase.from('site_lectures').update(row).eq('id', body.id).select().maybeSingle();
     if (noSection(error)) ({ data, error } = await supabase.from('site_lectures').update(withoutSection(row)).eq('id', body.id).select().maybeSingle());
     if (error) return json(500, { error: error.message });

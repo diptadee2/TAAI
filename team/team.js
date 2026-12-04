@@ -204,7 +204,7 @@
         { name: 'title', label: 'Title', type: 'text' },
         { name: 'youtube_url', label: 'YouTube URL', type: 'url' },
         { name: 'slides_url', label: 'Slides URL (optional)', type: 'url' },
-        { name: 'posted_on', label: 'Posted on', type: 'date' },
+        { name: 'posted_on', label: 'Posted on', type: 'date', hint: 'Leave blank to use the day the video went public on YouTube.' },
       ],
     },
   };
