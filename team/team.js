@@ -4819,14 +4819,21 @@
   // "I used a different email before" requests from students, plus likely
   // duplicate accounts. Approving moves the newer account's progress into
   // the older one (team-accounts.js); nothing is deleted.
-  function loadAccounts() {
+  function loadAccounts(withMatches) {
     state.accountsLoading = true;
-    api('/team-accounts').then(function (d) {
-      state.accounts = d; state.accountsLoading = false;
+    if (withMatches) { state.accMatchesBusy = true; render(); }
+    var keepMatches = state.accounts && state.accounts.matches;
+    api('/team-accounts' + (withMatches ? '?matches=1' : '')).then(function (d) {
+      if (!withMatches && keepMatches && d) {
+        // Keep the last scan on screen, minus pairs already merged.
+        d.matches = keepMatches;
+        Object.keys(state.accounts.accounts || {}).forEach(function (k) { if (!d.accounts[k]) d.accounts[k] = state.accounts.accounts[k]; });
+      }
+      state.accounts = d; state.accountsLoading = false; state.accMatchesBusy = false;
       if (d && d.requests) state.accountPending = d.requests.length;
       render();
     }).catch(function (err) {
-      state.accounts = { error: err.message }; state.accountsLoading = false; render();
+      state.accounts = { error: err.message }; state.accountsLoading = false; state.accMatchesBusy = false; render();
     });
   }
   function accLine(a, email) {
@@ -4868,16 +4875,20 @@
     var decided = (d.decided || []).slice(0, 8).map(function (r) {
       return '<div class="field-hint">' + escapeHtml(r.status) + ': ' + escapeHtml(r.account_email) + ' → ' + escapeHtml(r.old_email) + (r.decided_by ? ' (' + escapeHtml(r.decided_by) + ')' : '') + '</div>';
     }).join('');
-    if (!reqs && !matches && !decided) return '';
+    var scanBtn = '<button type="button" class="btn btn-small" id="acc-scan"' + (state.accMatchesBusy ? ' disabled' : '') + '>' + (state.accMatchesBusy ? 'Checking…' : (d.matches ? 'Check again' : 'Check for duplicates')) + '</button>';
+    var scanned = d.matches !== null && d.matches !== undefined;
     return '<div class="card acc-card">' +
       '<h2 style="font-size:16px;margin:0 0 4px;">Account requests</h2>' +
       '<div class="field-hint" style="margin-bottom:10px;">Students who signed in with Google under a different email than before. Approving moves the newer account’s ticks and focus time into the older account, and their Google sign-in opens the older account from then on. Nothing is deleted.</div>' +
       (reqs || '<div class="field-hint">No pending requests.</div>') +
-      (matches ? '<h3 class="acc-sub">Possibly the same person (' + (d.matches || []).length + ')</h3><div class="field-hint" style="margin-bottom:8px;">New accounts (last 60 days) that look like an older account with progress. Only merge if you’re sure, e.g. after asking them.</div>' + matches : '') +
+      '<div class="acc-scan-row"><div><h3 class="acc-sub" style="margin:0;">Possibly the same person' + (scanned ? ' (' + d.matches.length + ')' : '') + '</h3>' +
+        '<div class="field-hint">Looks for new accounts (last 60 days) that resemble an older account with progress: the same email on another domain, an email a letter or two off, or the same name. Only merge if you’re sure, e.g. after asking them.</div></div>' + scanBtn + '</div>' +
+      (scanned ? (matches || '<div class="field-hint">No likely duplicates found.</div>') : '') +
       (decided ? '<details class="acc-decided"><summary>Recently decided</summary>' + decided + '</details>' : '') +
       '</div>';
   }
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#acc-scan')) { loadAccounts(true); return; }
     var b = e.target.closest && e.target.closest('.js-acc');
     if (!b) return;
     var act = b.getAttribute('data-act');
@@ -4898,7 +4909,13 @@
       var res = r && r.result;
       state.accBusy[key] = act === 'reject' ? 'Rejected' : ('Done: ' + (res ? res.ticks + ' ticks, ' + Math.round((res.minutes || 0) / 60 * 10) / 10 + 'h moved' : 'moved'));
       render();
-      setTimeout(function () { state.accBusy[key] = null; loadAccounts(); loadStudents(); }, 2500);
+      setTimeout(function () {
+        state.accBusy[key] = null;
+        if (act === 'merge' && state.accounts && state.accounts.matches) {
+          state.accounts.matches = state.accounts.matches.filter(function (m) { return m.newer !== body.from; });
+        }
+        loadAccounts(); loadStudents();
+      }, 2500);
     }).catch(function (err) {
       state.accBusy[key] = null;
       alert('Couldn’t do that: ' + err.message);

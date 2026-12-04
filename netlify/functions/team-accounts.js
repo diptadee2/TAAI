@@ -44,8 +44,11 @@ export async function handler(event, context) {
 
     // Likely duplicates: an account made in the last 60 days that looks like
     // an older account with progress.
+    // The duplicate scan reads every student, so it only runs on request
+    // (the "Check for duplicates" button, ?matches=1).
+    const wantMatches = !!event.queryStringParameters?.matches;
     let all = [];
-    try { all = await fetchAllRows(() => supabase.from('students').select(ACC)); }
+    if (wantMatches) try { all = await fetchAllRows(() => supabase.from('students').select(ACC)); }
     catch (e) { all = await fetchAllRows(() => supabase.from('students').select('email, display_name, batch, all_time_minutes, current_streak, created_at')); }
     const since = Date.now() - 60 * 864e5;
     const live = all.filter((a) => !a.merged_into);
@@ -64,7 +67,7 @@ export async function handler(event, context) {
     for (const r of [...pending, ...decided]) { emails.add(r.account_email); emails.add(r.old_email); }
     for (const m of matches) { emails.add(m.newer); emails.add(m.older); }
     const info = await accountInfo(supabase, [...emails]);
-    return json(200, { setup, setupError: setup ? null : error.message, requests: pending, decided, matches, accounts: info });
+    return json(200, { setup, setupError: setup ? null : error.message, requests: pending, decided, matches: wantMatches ? matches : null, accounts: info });
   }
 
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
