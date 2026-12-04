@@ -253,6 +253,10 @@
   // December round (2026-12-04): runs to Dec 31, November entries carried
   // forward, prizes 1st ₹3,000 / 2nd ₹2,000 / 3rd ₹1,000. New dismiss key so
   // students who closed November's banner see December's once.
+  // Off until the user says to launch the December round (2026-12-04:
+  // "don't make anything live on the site till I tell you"). While off, no
+  // banner shows (November's ended on Nov 30).
+  var CLUB_ROUND_ON = false;
   var CLUB_DEADLINE = '2026-12-31';
   var CLUB_DEADLINE_SHORT = 'Dec 31';
   var CLUB_DEADLINE_LONG = '31st December 2026';
@@ -261,7 +265,7 @@
   var CLUB_LINKEDIN_URL = 'https://www.linkedin.com/company/taai-gate-da-placements/';
   var CLUB_MOON_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/><circle cx="17" cy="5" r="1" fill="currentColor"/><circle cx="20.5" cy="8.5" r=".8" fill="currentColor"/></svg>';
   function clubBannerVisible() {
-    if (!state.student) return false;
+    if (!CLUB_ROUND_ON || !state.student) return false;
     if (realTodayIso() > CLUB_DEADLINE) return false;
     try { if (localStorage.getItem(CLUB_DISMISS_KEY) === '1') return false; } catch (e) {}
     return true;
