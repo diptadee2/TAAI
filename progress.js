@@ -360,9 +360,13 @@
   function clearAuthHint() { document.cookie = 'taai_auth=; Max-Age=0; path=/; SameSite=Lax'; }
   function authLinkWindowOpen() { return realTodayIso() <= AUTH_LINK_UNTIL; }
   function notYouLabel() { return authOn() ? 'Sign out' : 'Not you?'; }
+  // Accounts made in the last 14 days: those are the students who may have
+  // signed in with a different email than they used before.
   function accountLooksNew() {
-    if (state.streak) return false;
-    return !(state.subjectProgress || []).some(function (x) { return x && x.done > 0; });
+    var c = state.accountCreated;
+    if (!c) return false;
+    var t = Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(c) ? c : c + 'Z');
+    return isFinite(t) && Date.now() - t < 14 * 864e5;
   }
 
   // state.month used to always initialize to currentMonthStr() (today's
@@ -3224,6 +3228,7 @@
     // Same idea for batch: the server's students.batch is the truth
     // (e.g. a switch made on another device), the cookie only a cache.
     if (!isStale && state.student && data.mergedInto && authOn()) refreshSignIn();
+    state.accountCreated = state.student ? (data.accountCreated || null) : null;
     if (!isStale && state.student && data.studentBatch && state.student.batch !== data.studentBatch) {
       state.student.batch = data.studentBatch;
       if (state.scoutBatch === data.studentBatch) state.scoutBatch = null;

@@ -3521,7 +3521,15 @@ html.vice-night .pomo-zen.zen-phone .vice-scene .vice-tower .vt-body { height: m
 .g-card .g-hint b { color: var(--ink-dim); font-weight: 600; word-break: break-all; }
 .g-test { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .g-test input, .oe-input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); font: inherit; font-size: 16px; }
-.oe-card { text-align: left; }
+.oe-card { text-align: left; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; }
+@media (max-height: 520px) {
+  .oe-card { padding: 16px 18px 14px; }
+  .oe-card .fdo-title { font-size: 16px; margin-bottom: 4px; }
+  .oe-card .fdo-text { font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+  .oe-card .oe-input { padding: 9px 12px; }
+  .oe-card .fdo-actions { flex-direction: row; }
+  .oe-card .fdo-actions .pomo-btn { flex: 1 1 0; }
+}
 .oe-card .fdo-title, .oe-card .fdo-text { text-align: left; }
 .oe-msg { min-height: 0; margin: 8px 0 12px; font-size: 13px; color: var(--ink-dim); }
 .oe-msg:empty { margin: 4px 0 8px; }
