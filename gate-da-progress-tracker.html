@@ -3526,7 +3526,21 @@ html.vice-night .pomo-zen.zen-phone .vice-scene .vice-tower .vt-body { height: m
 .oe-msg { min-height: 0; margin: 8px 0 12px; font-size: 13px; color: var(--ink-dim); }
 .oe-msg:empty { margin: 4px 0 8px; }
 .oe-msg.is-error { color: var(--red, #f87171); }
+.old-email-line { display: block; margin-top: 6px; font-size: 13px; white-space: normal; }
+.old-email-line #old-email { white-space: normal; text-align: left; font-weight: 500; }
 #old-email { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; opacity: .85; }
+</style>
+<style>
+/* Phones: Day card and Focus button side by side were wider than the screen
+   (438px in 354px), cutting off the right side of the page. Stack them, with
+   the Focus button as a full-width bar under the card (2026-12-04). */
+@media (max-width: 600px) {
+  .program-day-badge-wrap.program-row { flex-wrap: wrap; gap: 12px; }
+  .program-row .program-card { flex: 1 1 100%; }
+  .program-row .focus-tile-wrap { flex: 1 1 100%; }
+  .program-row .focus-toggle.focus-tile { flex-direction: row; justify-content: center; gap: 10px; padding: 14px 16px; min-height: 52px; }
+  .program-row .focus-tile .focus-toggle-icon svg { width: 22px; height: 22px; }
+}
 </style>
 </head>
 <body data-float-stack data-nav-no-autohide>

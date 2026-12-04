@@ -19,7 +19,7 @@
 // Nothing is deleted: a merged account keeps its row with merged_into set.
 import crypto from 'node:crypto';
 
-export const CODE_CLIENT_ID = ''; // the Google Web client ID, once created
+export const CODE_CLIENT_ID = '518473426406-mejm6hufttj65hh91f95ccaemfpo2u1o.apps.googleusercontent.com'; // the Google Web client ID, once created
 export const LINK_UNTIL = process.env.AUTH_LINK_UNTIL || '2027-01-15'; // last day (IST) of automatic linking
 const SESSION_COOKIE = 'taai_sess';
 const HINT_COOKIE = 'taai_auth'; // readable by the page: which account is signed in (UI only)

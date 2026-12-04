@@ -1113,7 +1113,8 @@
       '<div class="wrap">' +
         '<header>' +
           '<div><h1>Team Console</h1><div class="sub">' + (DEV_BYPASS ? 'Local dev mode: sign-in skipped' : 'Signed in as ' + escapeHtml(user.email)) + '</div></div>' +
-          (DEV_BYPASS ? '' : '<button class="btn" id="logout-btn">Log out</button>') +
+          '<div class="header-actions">' + bellHtml() +
+          (DEV_BYPASS ? '' : '<button class="btn" id="logout-btn">Log out</button>') + '</div>' +
         '</header>' +
         tabsHtml +
         groupTabs +
@@ -4653,6 +4654,30 @@
     return html;
   }
 
+  // Bell (2026-12-04): old-email requests waiting for the team. A request
+  // counts until it's approved or rejected in Students > Account requests.
+  function bellHtml() {
+    var n = state.accountPending || 0;
+    return '<button type="button" class="bell-btn' + (n ? ' has-new' : '') + '" id="bell-btn" aria-label="' + (n ? n + ' old-email request' + (n === 1 ? '' : 's') + ' waiting' : 'No requests waiting') + '" title="' + (n ? n + ' old-email request' + (n === 1 ? '' : 's') + ' waiting' : 'No requests waiting') + '">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>' +
+      (n ? '<span class="bell-count">' + n + '</span>' : '') + '</button>';
+  }
+  function refreshBell() {
+    if (!state.authorized) return;
+    api('/team-accounts?count=1').then(function (d) {
+      var n = d && typeof d.pending === 'number' ? d.pending : 0;
+      if (n !== state.accountPending) { state.accountPending = n; render(); }
+    }).catch(function () {});
+  }
+  setInterval(function () { if (!document.hidden) refreshBell(); }, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshBell(); });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest || !e.target.closest('#bell-btn')) return;
+    if (typeof switchTab === 'function') switchTab('students'); else { state.tab = 'students'; render(); }
+    if (!state.accounts) loadAccounts();
+    setTimeout(function () { var c = document.querySelector('.acc-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400);
+  });
+
   // ── Account requests (Google sign-in, 2026-12-04) ─────────────────────
   // "I used a different email before" requests from students, plus likely
   // duplicate accounts. Approving moves the newer account's progress into
@@ -4660,7 +4685,9 @@
   function loadAccounts() {
     state.accountsLoading = true;
     api('/team-accounts').then(function (d) {
-      state.accounts = d; state.accountsLoading = false; render();
+      state.accounts = d; state.accountsLoading = false;
+      if (d && d.requests) state.accountPending = d.requests.length;
+      render();
     }).catch(function (err) {
       state.accounts = { error: err.message }; state.accountsLoading = false; render();
     });
@@ -7933,6 +7960,7 @@
       state.authorized = true;
       render();
       loadPosts();
+      refreshBell();
       return;
     }
     if (!window.netlifyIdentity) {
@@ -7943,7 +7971,7 @@
       var roles = (user && user.app_metadata && user.app_metadata.roles) || [];
       state.authorized = roles.indexOf('admin') !== -1;
       render();
-      if (state.authorized) loadPosts();
+      if (state.authorized) { loadPosts(); refreshBell(); }
     }
 
     // A real, reported bug: signing in with a genuinely-authorized admin

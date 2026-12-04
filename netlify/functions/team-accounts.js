@@ -32,6 +32,10 @@ export async function handler(event, context) {
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 
+  if (event.httpMethod === 'GET' && event.queryStringParameters?.count) {
+    const { count, error } = await supabase.from('account_link_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    return json(200, { pending: error ? 0 : (count || 0) });
+  }
   if (event.httpMethod === 'GET') {
     const { data: reqs, error } = await supabase.from('account_link_requests').select('*').order('created_at', { ascending: false }).limit(200);
     const setup = !error;

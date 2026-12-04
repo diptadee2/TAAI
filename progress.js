@@ -343,7 +343,7 @@
   // GOOGLE_CLIENT_ID must equal CODE_CLIENT_ID there; empty = the old
   // email-only sign-in. The server keeps the real session in an httpOnly
   // cookie; taai_auth (readable) only tells this page which account it is.
-  var GOOGLE_CLIENT_ID = '';
+  var GOOGLE_CLIENT_ID = '518473426406-mejm6hufttj65hh91f95ccaemfpo2u1o.apps.googleusercontent.com';
   var AUTH_LINK_UNTIL = '2027-01-15'; // keep equal to LINK_UNTIL in lib/auth.js
   var IS_LOCALHOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   // Local testing without a real Google account: localStorage taai_auth_test=1.
@@ -359,6 +359,11 @@
   function authHint() { var m = document.cookie.match(/(?:^|; )taai_auth=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; }
   function clearAuthHint() { document.cookie = 'taai_auth=; Max-Age=0; path=/; SameSite=Lax'; }
   function authLinkWindowOpen() { return realTodayIso() <= AUTH_LINK_UNTIL; }
+  function notYouLabel() { return authOn() ? 'Sign out' : 'Not you?'; }
+  function accountLooksNew() {
+    if (state.streak) return false;
+    return !(state.subjectProgress || []).some(function (x) { return x && x.done > 0; });
+  }
 
   // state.month used to always initialize to currentMonthStr() (today's
   // real calendar month) on every single page load — a student who
@@ -2819,7 +2824,7 @@
           use_fedcm_for_button: true,
         });
         google.accounts.id.renderButton(box, {
-          type: 'standard', theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'left',
+          type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', logo_alignment: 'left',
           width: Math.max(220, Math.min(320, box.clientWidth || 300)),
         });
       });
@@ -4623,7 +4628,7 @@
       // was masked out (direct follow-up: "isn't it better to remove
       // every text except the not you button?"). "Not you?" is kept
       // since it's the one thing here the gate box doesn't cover.
-      return '<button id="not-you">Not you?</button>';
+      return '<button id="not-you">' + notYouLabel() + '</button>';
     }
     if (state.renameLimitMessage) {
       // Only ever reachable while NOT gated (see the click handler's own
@@ -4674,8 +4679,11 @@
       '<span class="rename-toggle-wrap"' + wrapAttr + '>' +
       '<button id="rename-toggle"' + (disabled ? ' disabled' : '') + '>Rename</button>' +
       '</span>' +
-      (authOn() && authLinkWindowOpen() && !gated ? ' &middot; <button id="old-email">Used another email?</button>' : '') +
-      ' &middot; <button id="not-you">Not you?</button>';
+      ' &middot; <button id="not-you">' + notYouLabel() + '</button>' +
+      // Only for accounts with no progress yet: those are the students who
+      // may have used a different email before.
+      (authOn() && authLinkWindowOpen() && !gated && accountLooksNew()
+        ? '<span class="old-email-line"><button id="old-email">Had progress under another email? Tell us</button></span>' : '');
   }
 
   function renderCalendar() {
