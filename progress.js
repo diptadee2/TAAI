@@ -427,7 +427,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-04-1';
+  var CLIENT_VERSION = '2026-12-04-2';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -8355,11 +8355,14 @@
   }
 
   function recordPomodoroCompletion(minutes, phaseEndAt) {
-    if (!state.student) return Promise.resolve(); // guests aren't tracked — no identity to credit
+    // A session restored for a student who hasn't signed in with Google yet
+    // (opened before the switch) still belongs to them (state.priorStudent).
+    var who = state.student || state.priorStudent;
+    if (!who || !who.email) return Promise.resolve(); // guests aren't tracked — no identity to credit
     var list = loadPomoClaims();
-    var dup = list.some(function (c) { return c.email === state.student.email && c.phaseEndAt === phaseEndAt; });
+    var dup = list.some(function (c) { return c.email === who.email && c.phaseEndAt === phaseEndAt; });
     if (!dup) {
-      list.push({ email: state.student.email, minutes: minutes, phaseEndAt: phaseEndAt, savedAt: Date.now(), attempts: 0 });
+      list.push({ email: who.email, minutes: minutes, phaseEndAt: phaseEndAt, savedAt: Date.now(), attempts: 0 });
       savePomoClaims(list);
     }
     return flushPomoClaims();

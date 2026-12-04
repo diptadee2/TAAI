@@ -10,7 +10,6 @@
 // Never counts as malpractice (only insufficient_elapsed does) and never
 // credits anything. Fire-and-forget from the client.
 import { getSupabase, json } from './lib/supabase.js';
-import { requireStudent } from './lib/auth.js';
 
 const num = v => (Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -22,7 +21,10 @@ export async function handler(event) {
   if (!email) return json(400, { error: 'email required' });
 
   const supabase = getSupabase();
-  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
+  // No Google sign-in check here (2026-12-04): a completion can only credit
+  // that student's own phase, which the server checks against its own record
+  // below, so it can't be misused, and requiring a session would lose sessions
+  // finishing in a tab opened before the switch or before signing in.
   try {
     const { data: session } = await supabase
       .from('pomo_active_session')

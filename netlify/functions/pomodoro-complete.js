@@ -18,7 +18,6 @@
 // wall-clock time has genuinely passed since it began. `phaseEndAt` is
 // still accepted/logged but likewise not what's credited — see below.
 import { getSupabase, json, weekStartIST, todayIST, hourIST, clockSkewMs } from './lib/supabase.js';
-import { requireStudent } from './lib/auth.js';
 
 // See pomodoro_credit_failures in supabase/schema.sql — a rejected/errored
 // completion used to leave zero trace anywhere once the response was
@@ -112,7 +111,10 @@ export async function handler(event) {
   }
 
   const supabase = getSupabase();
-  { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
+  // No Google sign-in check here (2026-12-04): a completion can only credit
+  // that student's own phase, which the server checks against its own record
+  // below, so it can't be misused, and requiring a session would lose sessions
+  // finishing in a tab opened before the switch or before signing in.
 
   // Strict by design: if the server has no matching record of this exact
   // phase — e.g. its own /pomo-active sync call never landed, or this is a
