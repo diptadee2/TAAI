@@ -1663,3 +1663,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON account_link_requests TO service_role;
 -- Batches as a setting (2026-12-04), see netlify/functions/lib/batches.js:
 -- edited in /team > Students > Batches. NULL = the built-in list (C and D).
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS batches JSONB;
+
+-- Every Google sign-in (2026-12-05): the Google account used and when, so
+-- the team can list which students signed in with Google and with which
+-- Gmail, including the usual case where it's the student's own email.
+-- Written best-effort by auth-google.js; nothing reads it for sign-in.
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_signin_email TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_first_signin_at TIMESTAMPTZ;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS google_last_signin_at TIMESTAMPTZ;

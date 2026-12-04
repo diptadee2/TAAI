@@ -21,6 +21,19 @@ import {
 import { getBatchConfig, joinableBatch } from './lib/batches.js';
 const noStore = { 'Cache-Control': 'no-store' };
 
+// Remembers which Google account signed in to this student, and when.
+// Best-effort: a missing column (SQL not run yet) or any error never stops
+// the sign-in.
+async function recordSignin(supabase, studentEmail, googleEmail) {
+  try {
+    const now = new Date().toISOString();
+    await supabase.from('students').update({ google_first_signin_at: now })
+      .eq('email', studentEmail).is('google_first_signin_at', null);
+    await supabase.from('students').update({ google_signin_email: googleEmail, google_last_signin_at: now })
+      .eq('email', studentEmail);
+  } catch (e) { /* ignore */ }
+}
+
 function withCookies(res, cookies) {
   return { ...res, headers: { ...(res.headers || {}), ...noStore }, multiValueHeaders: { 'Set-Cookie': cookies } };
 }
@@ -48,6 +61,7 @@ export async function handler(event) {
         prevEmail: readOldCookieEmail(event), batch: (await getBatchConfig(supabase)).guestDefault,
         onCreate: (c) => triggerNameCheckBackground(event, c.email, c.display_name),
       });
+      await recordSignin(supabase, r.student.email, g.email);
       return withCookies(back('?signin=ok'), sessionCookies(event, r.student.email, g.email));
     } catch (e) {
       console.error('auth-google redirect:', e.message);
@@ -87,6 +101,7 @@ export async function handler(event) {
       batch: joinableBatch(await getBatchConfig(supabase), body.batch),
       onCreate: (c) => triggerNameCheckBackground(event, c.email, c.display_name),
     });
+    await recordSignin(supabase, r.student.email, g.email);
     return withCookies(json(200, { ...r.student, created: r.created, linked: r.linked, googleEmail: g.email }), sessionCookies(event, r.student.email, g.email));
   } catch (e) {
     console.error('auth-google:', e.message);
