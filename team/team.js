@@ -2630,7 +2630,7 @@
   // most 1400px before saving. Preview opens the real tracker popup with
   // the form as it is now (kept in this browser only), saved or not.
   function cwDefaultForm() {
-    return { enabled: false, name: '', month: 'November', prize: 5000, linkedin_text: '', linkedin_url: '', headline: '', avatar: null, show_from: '', show_until: '',
+    return { enabled: false, name: '', month: 'December', prize: 3000, linkedin_text: '', linkedin_url: '', headline: '', avatar: null, show_from: '', show_until: '',
       photos: [{ src: '', caption: 'Desk setup' }, { src: '', caption: 'LinkedIn post' }] };
   }
   function loadClubWinner() {
@@ -3097,7 +3097,7 @@
     CR_ORDER_DEFAULT.forEach(function (k) { if (out.indexOf(k) === -1) out.push(k); });
     return out.filter(function (k, i) { return out.indexOf(k) === i; });
   }
-  var CR_SLOTS = [{ place: 2, label: '🥈 2nd place', prize: 3000 }, { place: 2, label: '🥈 2nd place (another)', prize: 3000 }, { place: 3, label: '🥉 3rd place', prize: 2000 }];
+  var CR_SLOTS = [{ place: 2, label: '🥈 2nd place', prize: 2000 }, { place: 2, label: '🥈 2nd place (another)', prize: 2000 }, { place: 3, label: '🥉 3rd place', prize: 1000 }]; // December prizes (2026-12-04)
   function crEmptyPerson(i) {
     return { place: CR_SLOTS[i].place, name: '', prize: CR_SLOTS[i].prize, linkedin_url: '', headline: '', linkedin_text: '', avatar: null, photos: [{ src: '' }, { src: '' }] };
   }

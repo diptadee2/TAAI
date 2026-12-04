@@ -250,8 +250,14 @@
   // "The 2 AM Club" LinkedIn campaign (2026-11-13). A banner at the top of
   // the checklist for signed-in students only, until the deadline (IST),
   // dismissible per browser. "How to join" opens the full details.
-  var CLUB_DEADLINE = '2026-11-30';
-  var CLUB_DISMISS_KEY = 'taai_2am_club_dismissed_v1';
+  // December round (2026-12-04): runs to Dec 31, November entries carried
+  // forward, prizes 1st ₹3,000 / 2nd ₹2,000 / 3rd ₹1,000. New dismiss key so
+  // students who closed November's banner see December's once.
+  var CLUB_DEADLINE = '2026-12-31';
+  var CLUB_DEADLINE_SHORT = 'Dec 31';
+  var CLUB_DEADLINE_LONG = '31st December 2026';
+  var CLUB_PRIZES = ['₹3,000', '₹2,000', '₹1,000'];
+  var CLUB_DISMISS_KEY = 'taai_2am_club_dismissed_v2';
   var CLUB_LINKEDIN_URL = 'https://www.linkedin.com/company/taai-gate-da-placements/';
   var CLUB_MOON_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/><circle cx="17" cy="5" r="1" fill="currentColor"/><circle cx="20.5" cy="8.5" r=".8" fill="currentColor"/></svg>';
   function clubBannerVisible() {
@@ -270,7 +276,7 @@
     var compact = variant === true || variant === 'compact';
     if (!clubBannerVisible()) return '';
     var d = clubDaysLeft();
-    var when = d <= 0 ? 'Last day to enter' : d === 1 ? 'Ends tomorrow' : 'Ends Nov 30 · ' + d + ' days left';
+    var when = d <= 0 ? 'Last day to enter' : d === 1 ? 'Ends tomorrow' : 'Ends ' + CLUB_DEADLINE_SHORT + ' · ' + d + ' days left';
     var stars = '';
     [[6,18],[14,62],[22,30],[31,80],[44,12],[52,55],[63,25],[71,70],[80,40],[88,15],[93,60],[38,42],[58,85],[76,8]].forEach(function (xy, i) {
       stars += '<i style="left:' + xy[0] + '%;top:' + xy[1] + '%;animation-delay:' + (i * 0.37 % 3).toFixed(2) + 's"></i>';
@@ -282,8 +288,8 @@
       '<div class="club-text">' +
         '<div class="club-name">The 2 AM Club</div>' +
         '<div class="club-head">We want to celebrate your&nbsp;2&nbsp;AMs</div>' +
-        '<div class="club-sub">Share a real photo of where you study and your TAAI story on LinkedIn. Your story might be the one that tells another aspirant they’re not alone.</div>' +
-        '<div class="club-note">The top 3 stories also get a prize: <span class="club-pills"><span class="club-pill club-pill--1">🥇 ₹5,000</span><span class="club-pill">🥈 ₹3,000</span><span class="club-pill">🥉 ₹2,000</span></span></div>' +
+        '<div class="club-sub">Share a real photo of where you study and your TAAI story on LinkedIn. Your story might be the one that tells another aspirant they’re not alone. Posted in November? You’re already in.</div>' +
+        '<div class="club-note">The top 3 stories also get a prize: <span class="club-pills"><span class="club-pill club-pill--1">🥇 ' + CLUB_PRIZES[0] + '</span><span class="club-pill">🥈 ' + CLUB_PRIZES[1] + '</span><span class="club-pill">🥉 ' + CLUB_PRIZES[2] + '</span></span></div>' +
       '</div>' +
       '<div class="club-actions">' +
         '<button type="button" class="club-join">Share your story <span aria-hidden="true">→</span></button>' +
@@ -307,10 +313,11 @@
       '<div class="about-modal club-modal" role="dialog" aria-modal="true" aria-labelledby="club-modal-title">' +
         '<div class="club-modal-head"><span class="club-icon">' + CLUB_MOON_ICON + '</span>' +
           '<div><div class="club-modal-title" id="club-modal-title">Welcome to The 2 AM Club</div>' +
-          '<div class="club-modal-deadline">Deadline: 30th November 2026</div></div></div>' +
+          '<div class="club-modal-deadline">Deadline: ' + CLUB_DEADLINE_LONG + '</div></div></div>' +
         '<p class="club-modal-p">Stacks of notes, formula-filled whiteboards, cold coffee, and one more problem before bed: that’s what GATE DA prep really looks like. Whether your “2 AM” is late at night, early morning, or a quiet hour between everything else, we’d love to celebrate it.</p>' +
         '<p class="club-modal-p">No fancy setup needed. A bed corner, a kitchen table, a library seat all count. If you study there, it belongs here.</p>' +
-        '<div class="club-prizes"><div><span>🥇</span><b>₹5,000</b></div><div><span>🥈</span><b>₹3,000</b></div><div><span>🥉</span><b>₹2,000</b></div></div>' +
+        '<div class="club-prizes"><div><span>🥇</span><b>' + CLUB_PRIZES[0] + '</b></div><div><span>🥈</span><b>' + CLUB_PRIZES[1] + '</b></div><div><span>🥉</span><b>' + CLUB_PRIZES[2] + '</b></div></div>' +
+        '<p class="club-modal-note">🔁 Posted in November? Your entry is carried forward into December, no need to post again.</p>' +
         '<div class="club-modal-label">How to join</div>' +
         '<ol class="club-steps">' +
           '<li><b>Snap one real photo of your study space.</b> No tidying needed. AI-generated or AI-edited photos are not allowed.</li>' +
@@ -427,7 +434,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-04-2';
+  var CLIENT_VERSION = '2026-12-04-3';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
