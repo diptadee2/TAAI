@@ -1671,3 +1671,6 @@ ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS batches JSONB;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS google_signin_email TEXT;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS google_first_signin_at TIMESTAMPTZ;
 ALTER TABLE students ADD COLUMN IF NOT EXISTS google_last_signin_at TIMESTAMPTZ;
+
+-- 2 AM Club banner on the tracker, switched in /team > Website > Settings (2026-12-05).
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS club_banner_on BOOLEAN NOT NULL DEFAULT false;

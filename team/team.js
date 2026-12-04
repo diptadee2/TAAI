@@ -5334,6 +5334,8 @@
     render();
     api('/site-settings').then(function (data) {
       ss.hideFinancialAssistance = !!(data.row && data.row.hide_financial_assistance);
+      ss.clubBannerOn = !!(data.row && data.row.club_banner_on);
+      ss.clubBannerReady = !!(data.row && 'club_banner_on' in data.row);
       ss.scheduleRunout = data.scheduleRunout || [];
       ss.miniFlt = (data.row && data.row.mini_flt) || MINI_FLT_DEFAULT;
       ss.topStrip = (data.row && data.row.top_strip) || TOP_STRIP_DEFAULT;
@@ -5359,9 +5361,11 @@
     ss.error = null;
     render();
     var payload = {};
-    payload[field === 'hideFinancialAssistance' ? 'hide_financial_assistance' : field] = value;
+    var COLUMNS = { hideFinancialAssistance: 'hide_financial_assistance', clubBannerOn: 'club_banner_on' };
+    payload[COLUMNS[field] || field] = value;
     api('/site-settings', { method: 'PUT', body: JSON.stringify(payload) }).then(function (data) {
       ss.hideFinancialAssistance = !!(data.row && data.row.hide_financial_assistance);
+      ss.clubBannerOn = !!(data.row && data.row.club_banner_on);
       ss.saving = false;
       render();
     }).catch(function (err) {
@@ -5980,6 +5984,17 @@
         '</div>' +
         '<label class="site-setting-switch' + (ss.saving ? ' is-saving' : '') + '" for="setting-hide-financial-assistance">' +
           '<input type="checkbox" id="setting-hide-financial-assistance" data-setting-field="hideFinancialAssistance"' + (checked ? ' checked' : '') + (ss.saving ? ' disabled' : '') + '>' +
+          '<span class="site-setting-switch-track"></span>' +
+        '</label>' +
+      '</div>' +
+      '<div class="site-setting-row">' +
+        '<div class="site-setting-info">' +
+          '<div class="site-setting-title">Show the 2 AM Club banner on the tracker</div>' +
+          '<div class="field-hint">The "We want to celebrate your 2 AMs" card for signed-in students, on the checklist and in Focus mode. Shows on the site within about a minute of switching. It also stops by itself after Dec 31.' +
+          (ss.clubBannerReady ? '' : ' <b>Not set up yet:</b> run the SQL at the end of supabase/schema.sql first.') + '</div>' +
+        '</div>' +
+        '<label class="site-setting-switch' + (ss.saving ? ' is-saving' : '') + '" for="setting-club-banner">' +
+          '<input type="checkbox" id="setting-club-banner" data-setting-field="clubBannerOn"' + (ss.clubBannerOn ? ' checked' : '') + (ss.saving ? ' disabled' : '') + '>' +
           '<span class="site-setting-switch-track"></span>' +
         '</label>' +
       '</div>' +

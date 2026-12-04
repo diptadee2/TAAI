@@ -60,19 +60,26 @@ export function cleanBatchConfig(raw) {
 
 let cache = null, cacheAt = 0;
 const TTL = 60 * 1000;
+// Other on/off settings from the same row, read in the same query
+// (2026-12-05: the 2 AM Club banner on the tracker, switched in /team).
+let flags = { clubBannerOn: false };
 
 // The saved config, or the built-in one. Cached for a minute per server.
 export async function getBatchConfig(supabase) {
   if (cache && Date.now() - cacheAt < TTL) return cache;
   let cfg = BUILTIN_BATCHES;
   try {
-    const { data, error } = await supabase.from('site_settings').select('batches').eq('id', 'main').maybeSingle();
+    // select('*') so a column that doesn't exist yet can't fail the query.
+    const { data, error } = await supabase.from('site_settings').select('*').eq('id', 'main').maybeSingle();
+    if (!error && data) flags = { clubBannerOn: data.club_banner_on === true };
     if (!error && data && data.batches) cfg = cleanBatchConfig(data.batches);
   } catch (e) { /* not set up yet, or bad data: keep the built-in list */ }
   cache = cfg; cacheAt = Date.now();
   return cfg;
 }
 export function forgetBatchConfig() { cache = null; }
+// The flags read alongside the batch list (call after getBatchConfig).
+export function siteFlags() { return flags; }
 
 export const liveBatchIds = (cfg) => cfg.batches.filter((b) => b.live).map((b) => b.id);
 export const allBatchIds = (cfg) => cfg.batches.map((b) => b.id);

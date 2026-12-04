@@ -46,6 +46,8 @@ export async function handler(event, context) {
     if (typeof body.hide_financial_assistance === 'boolean') {
       patch.hide_financial_assistance = body.hide_financial_assistance;
     }
+    // The 2 AM Club banner on the tracker (2026-12-05).
+    if (typeof body.club_banner_on === 'boolean') patch.club_banner_on = body.club_banner_on;
     // Day card caption prompt template (2026-10-09). An empty string means
     // "back to the built-in default" and is stored as NULL. Capped so a
     // stray paste can't bloat the settings row.

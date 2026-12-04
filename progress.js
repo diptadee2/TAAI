@@ -256,7 +256,10 @@
   // Off until the user says to launch the December round (2026-12-04:
   // "don't make anything live on the site till I tell you"). While off, no
   // banner shows (November's ended on Nov 30).
-  var CLUB_ROUND_ON = false; // switched off at the user's request, 2026-12-05 (was on since 2026-12-04)
+  // Switched in /team > Website > Settings (site_settings.club_banner_on,
+  // sent by tracker-data as clubBannerOn) since 2026-12-05, so it can go on
+  // or off without a deploy. Off until the first answer says otherwise.
+  var CLUB_ROUND_ON = false;
   var CLUB_DEADLINE = '2026-12-31';
   var CLUB_DEADLINE_SHORT = 'Dec 31';
   var CLUB_DEADLINE_LONG = '31st December 2026';
@@ -438,7 +441,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-05-4';
+  var CLIENT_VERSION = '2026-12-05-5';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -3269,6 +3272,7 @@
       setTimeout(function () { showAppSetup(); }, 900);
     }
     if (!isStale && data.batchConfig) takeBatchConfig(data.batchConfig);
+    if (typeof data.clubBannerOn === 'boolean') CLUB_ROUND_ON = data.clubBannerOn;
     if (!isStale && pendingUrlBatch && batchKnown(pendingUrlBatch)) {
       var ub = pendingUrlBatch;
       pendingUrlBatch = null;
