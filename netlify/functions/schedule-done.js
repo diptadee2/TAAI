@@ -8,7 +8,8 @@
 // date the reminder was about, so the link can't be forged and does nothing
 // once a newer schedule has been loaded.
 import crypto from 'node:crypto';
-import { getSupabase, fetchScheduleRunout, scheduleDoneSig, SCHEDULE_BATCH_LABELS, weeklyPostSunday } from './lib/supabase.js';
+import { getBatchConfig, batchTitles } from './lib/batches.js';
+import { getSupabase, fetchScheduleRunout, scheduleDoneSig, weeklyPostSunday } from './lib/supabase.js';
 
 const fmt = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,11 +78,12 @@ export async function handler(event) {
   const q = event.queryStringParameters || {};
   if (q.w) return weeklyHandler(event, q.w, q.t);
   const batch = q.b, date = q.d, t = q.t;
-  if (!SCHEDULE_BATCH_LABELS[batch] || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !sigOk(batch, date, t)) {
+  const supabase = getSupabase();
+  const titles = batchTitles(await getBatchConfig(supabase));
+  if (!titles[batch] || !/^\d{4}-\d{2}-\d{2}$/.test(date || '') || !sigOk(batch, date, t)) {
     return page('Link not valid', '<h1>This link isn\'t valid</h1><p>Use the link from the latest reminder, or switch it in /team under Site data &gt; Settings.</p>');
   }
-  const label = SCHEDULE_BATCH_LABELS[batch];
-  const supabase = getSupabase();
+  const label = titles[batch];
   const runout = (await fetchScheduleRunout(supabase)).find(b => b.batch === batch);
   const action = postedAction(event);
 

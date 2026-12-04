@@ -7,7 +7,8 @@
 // site-lectures.js. Unlike those three, this isn't a list of rows — it's
 // one fixed settings row (id='main', see schema.sql), read publicly (no
 // auth) via the separate site-settings-public.js for the live page.
-import { getSupabase, json, requireAdmin, fetchScheduleRunout, SCHEDULE_BATCH_LABELS } from './lib/supabase.js';
+import { getSupabase, json, requireAdmin, fetchScheduleRunout } from './lib/supabase.js';
+import { getBatchConfig, batchTitles } from './lib/batches.js';
 import { cleanMiniFlt, cleanTopStrip } from './lib/mini-flt.js';
 
 const ROW_ID = 'main';
@@ -92,8 +93,9 @@ export async function handler(event, context) {
     if (body.schedule_reminder_off && typeof body.schedule_reminder_off === 'object') {
       const { data: cur } = await supabase.from('site_settings').select('*').eq('id', ROW_ID).maybeSingle();
       const next = Object.assign({}, (cur && cur.schedule_reminder_off) || {});
+      const titles = batchTitles(await getBatchConfig(supabase));
       for (const [b, d] of Object.entries(body.schedule_reminder_off)) {
-        if (!SCHEDULE_BATCH_LABELS[b]) continue;
+        if (!titles[b]) continue;
         if (d === null) delete next[b];
         else if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) next[b] = d;
       }

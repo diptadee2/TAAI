@@ -46,6 +46,7 @@
 // A warm student page load is now 5 requests; a guest's is 0. The response
 // shape is unchanged.
 import { getSupabase, json, monthRange, todayIST, fetchAllRows, fetchLiveStatusByEmail } from './lib/supabase.js';
+import { getBatchConfig } from './lib/batches.js';
 import { getSharedWeekly, getBatchSchedule, getSharedHourly, buildTodayLeaders, buildLastWeekLeaders } from './lib/board-cache.js';
 
 // Matches rename.js's own GATE_CHECK_LIMIT exactly; keep in sync by hand.
@@ -250,5 +251,8 @@ export async function handler(event) {
     // re-checks its sign-in, which lands it on the account it moved to.
     mergedInto: email && studentRow && studentRow.merged_into ? studentRow.merged_into : null,
     accountCreated: email && studentRow ? studentRow.created_at || null : null,
+    // The batch list (names, day counter, which are live), so a new batch
+    // can go live from /team without a deploy (lib/batches.js).
+    batchConfig: await getBatchConfig(supabase),
   });
 }

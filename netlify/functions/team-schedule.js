@@ -11,10 +11,10 @@
 // scripts/load-schedule.mjs: every date in the table is fully replaced for
 // that batch (so a cell cleared in a corrected table really disappears) and
 // no other date or batch is touched. Admin only.
-import { getSupabase, json, requireAdmin, fetchAllRows, SCHEDULE_BATCH_LABELS, todayIST } from './lib/supabase.js';
+import { getSupabase, json, requireAdmin, fetchAllRows, todayIST } from './lib/supabase.js';
+import { getBatchConfig, batchTitles } from './lib/batches.js';
 import { parseCsv } from './lib/csv.js';
 
-const BATCHES = Object.keys(SCHEDULE_BATCH_LABELS);
 // Subject names the tracker already knows (gate-da-subjects.js plus the
 // three extra columns batches use). Anything else is allowed but warned
 // about, since it shows as its own row in "Progress by subject".
@@ -168,6 +168,8 @@ export async function handler(event, context) {
   const auth = requireAdmin(context);
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
+  const TITLES = batchTitles(await getBatchConfig(supabase));
+  const BATCHES = Object.keys(TITLES);
 
   if (event.httpMethod === 'GET') {
     const batch = (event.queryStringParameters || {}).batch;
@@ -186,7 +188,7 @@ export async function handler(event, context) {
       const recentDates = days.slice(-7).map(d => d.date);
       const recent = recentDates.map(date => ({ date, tasks: tasks.filter(t => t.date === date).map(t => ({ subject: t.subject, text: t.task_text })) }));
       return json(200, {
-        batch, label: SCHEDULE_BATCH_LABELS[batch], batches: SCHEDULE_BATCH_LABELS,
+        batch, label: TITLES[batch], batches: TITLES,
         firstDate: days.length ? days[0].date : null, lastDate, dayCount: days.length, taskCount: tasks.length,
         subjects, knownSubjects: KNOWN_SUBJECTS, recent, today: todayIST(),
       });

@@ -18,7 +18,7 @@ import {
   readSession, readOldCookieEmail, readCookies, refreshSession, LINK_UNTIL,
 } from './lib/auth.js';
 
-const VALID_BATCHES = ['C', 'D'];
+import { getBatchConfig, joinableBatch } from './lib/batches.js';
 const noStore = { 'Cache-Control': 'no-store' };
 
 function withCookies(res, cookies) {
@@ -45,7 +45,7 @@ export async function handler(event) {
     try {
       const g = await verifyGoogleToken(form.get('credential'));
       const r = await resolveGoogleAccount(supabase, g, {
-        prevEmail: readOldCookieEmail(event), batch: 'D',
+        prevEmail: readOldCookieEmail(event), batch: (await getBatchConfig(supabase)).guestDefault,
         onCreate: (c) => triggerNameCheckBackground(event, c.email, c.display_name),
       });
       return withCookies(back('?signin=ok'), sessionCookies(event, r.student.email, g.email));
@@ -84,7 +84,7 @@ export async function handler(event) {
   try {
     const r = await resolveGoogleAccount(supabase, g, {
       prevEmail: readOldCookieEmail(event),
-      batch: VALID_BATCHES.includes(body.batch) ? body.batch : 'C',
+      batch: joinableBatch(await getBatchConfig(supabase), body.batch),
       onCreate: (c) => triggerNameCheckBackground(event, c.email, c.display_name),
     });
     return withCookies(json(200, { ...r.student, created: r.created, linked: r.linked, googleEmail: g.email }), sessionCookies(event, r.student.email, g.email));

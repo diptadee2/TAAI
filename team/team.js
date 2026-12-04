@@ -1089,6 +1089,8 @@
             ? renderClubWinner() + renderClubRunners() + renderClubArchive()
             : state.tab === 'schedule'
               ? renderSchedulePanel()
+            : state.tab === 'batches'
+              ? renderBatchesPanel()
             : state.tab === 'challenge'
               ? renderChallengePanel()
               : state.tab === 'piracy'
@@ -1138,17 +1140,18 @@
     if (state.tab === 'competitors') bindCompetitors();
     if (state.tab === 'club-winner') { bindClubWinner(); bindClubRunners(); bindClubArchive(); }
     if (state.tab === 'schedule') bindSchedule();
+    if (state.tab === 'batches') bindBatches();
   }
 
   // Main tabs are groups (2026-12-02); each section's own key stays in state.tab.
   var TAB_GROUPS = {
-    students: { label: 'Students', tabs: ['students', 'schedule', 'challenge'] },
+    students: { label: 'Students', tabs: ['students', 'schedule', 'batches', 'challenge'] },
     website: { label: 'Website', tabs: ['site-data'] },
     marketing: { label: 'Marketing', tabs: ['announcements', 'day-card', 'offer-poster', 'club-winner'] },
     watch: { label: 'Watch', tabs: ['competitors', 'piracy'] },
   };
   var TAB_LABELS = {
-    students: 'Students', schedule: 'Schedule', challenge: 'Challenge', 'site-data': 'Site data',
+    students: 'Students', schedule: 'Schedule', batches: 'Batches', challenge: 'Challenge', 'site-data': 'Site data',
     announcements: 'Announcements', 'day-card': 'Day card', 'offer-poster': 'Offer poster', 'club-winner': '2 AM winner',
     competitors: 'Competitors', piracy: 'Piracy',
   };
@@ -1166,6 +1169,7 @@
     if (tab === 'offer-poster') { render(); loadOfferPoster(); return; }
     if (tab === 'club-winner') { render(); loadClubWinner(); loadClubRunners(); loadClubArchive(); return; }
     if (tab === 'schedule') { render(); if (!state.sched.info && !state.sched.loading) loadSchedule(); return; }
+    if (tab === 'batches') { render(); loadBatches(); return; }
     if (tab === 'challenge') { if (!state.challenge.loaded && !state.challenge.loading) { loadChallenge(); return; } render(); return; }
     if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
     if (tab === 'competitors') { if (!state.comp.loaded && !state.comp.loading) { loadCompetitors(); return; } render(); return; }
@@ -3488,10 +3492,16 @@
     'Data Structures': '#FB923C', 'Algorithms': '#F87171', 'DBMS': '#2DD4BF',
     'AI': '#C084FC', 'AI (Logic)': '#C084FC', 'Quiz & Test Series': '#94A3B8',
   };
+  // From the batch setting (Students > Batches) once loaded.
   var DC_BATCHES = {
     D: { label: '120 Days - 70 Marks', length: 120 },
     C: { label: '180 Days Batch C', length: 180 },
   };
+  function dcBatch(id) {
+    var b = teamBatch(id);
+    if (b) return { label: b.title || b.label, length: b.days, count: b.count, start: b.start, examDate: b.examDate || DC_EXAM_DATE, targetMarks: b.targetMarks || 0 };
+    return Object.assign({ count: id === 'D' ? 'exam' : 'start', start: DC_C_START, examDate: DC_EXAM_DATE, targetMarks: id === 'D' ? 70 : 85 }, DC_BATCHES[id] || DC_BATCHES.C);
+  }
   var DC_EXAM_DATE = '2027-02-06';
   var DC_C_START = '2026-08-01';
 
@@ -3509,8 +3519,9 @@
     return today;
   }
   function dcDayNumber(batch, iso) {
-    if (batch === 'D') return Math.min(120, Math.max(0, 121 - Math.max(0, dcDiffDays(DC_EXAM_DATE, iso)))); // same rule as the tracker badge: Oct 9 = Day 1
-    return Math.max(0, dcDiffDays(iso, DC_C_START) + 1);
+    var b = dcBatch(batch);
+    if (b.count === 'exam') return Math.min(b.length, Math.max(0, b.length + 1 - Math.max(0, dcDiffDays(b.examDate, iso)))); // same rule as the tracker badge: Oct 9 = Day 1
+    return Math.max(0, dcDiffDays(iso, b.start || DC_C_START) + 1);
   }
   function dcMonthKey(batch, iso) { return batch + ':' + iso.slice(0, 7); }
 
@@ -3601,13 +3612,13 @@
   }
 
   function dcPromptValues(batch, iso, tasks) {
-    var dayNum = dcDayNumber(batch, iso), len = DC_BATCHES[batch].length, today = dcTodayIST();
+    var dayNum = dcDayNumber(batch, iso), len = dcBatch(batch).length, today = dcTodayIST();
     var when = iso === today ? 'today' : iso === dcAddDays(today, 1) ? 'tomorrow' : new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     return {
-      batch_label: DC_BATCHES[batch].label,
+      batch_label: dcBatch(batch).label,
       day_line: (dayNum > 0 ? 'Day ' + dayNum + ' of ' + len : 'before Day 1') + ', which is ' + when,
       tasks: (tasks || []).map(function (t) { return '- ' + t.subject + ': ' + dcCleanTask(t.task_text); }).join('\n') || '- (nothing scheduled)',
-      target_marks: batch === 'D' ? '70' : '85',
+      target_marks: String(dcBatch(batch).targetMarks || ''),
       day_length: String(len),
       // No ?batch=: visitors without an account already land on 120 Days -
       // 70 Marks by default (2026-10-09, direct request).
@@ -3636,11 +3647,11 @@
     var opt = function (v, label, cur) { return '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + label + '</option>'; };
     var status = dc.error ? '<div class="msg msg-error">' + escapeHtml(dc.error) + '</div>'
       : dc.loading || tasks === null ? '<div class="sub">Loading the schedule…</div>'
-      : !tasks.length ? '<div class="msg msg-error">Nothing is scheduled for ' + escapeHtml(DC_BATCHES[dc.batch].label) + ' on ' + escapeHtml(iso) + '.</div>'
+      : !tasks.length ? '<div class="msg msg-error">Nothing is scheduled for ' + escapeHtml(dcBatch(dc.batch).label) + ' on ' + escapeHtml(iso) + '.</div>'
       : '';
     return '<div class="card daycard">' +
       '<div class="daycard-controls">' +
-        '<label class="field">Batch<select id="dc-batch">' + opt('D', DC_BATCHES.D.label, dc.batch) + opt('C', DC_BATCHES.C.label, dc.batch) + '</select></label>' +
+        '<label class="field">Batch<select id="dc-batch">' + teamBatchList().map(function (b) { return opt(b.id, (b.title || b.label) + (b.live ? '' : ' (hidden)'), dc.batch); }).join('') + '</select></label>' +
         '<label class="field">Day<select id="dc-which">' + opt('today', 'Today', dc.which) + opt('tomorrow', 'Tomorrow', dc.which) + opt('custom', 'Pick a date', dc.which) + '</select></label>' +
         (dc.which === 'custom' ? '<label class="field">Date<input type="date" id="dc-date" value="' + escapeHtml(dc.date || dcTodayIST()) + '"></label>' : '') +
         '<div class="field daycard-theme-field">Colour<div class="daycard-themes" role="radiogroup" aria-label="Colour scheme">' +
@@ -3692,7 +3703,7 @@
       c.toBlob(function (blob) {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'taai-' + (dc.batch === 'D' ? '120-days' : 'batch-c') + '-' + iso + '.png';
+        a.download = 'taai-' + (dc.batch === 'D' ? '120-days' : 'batch-' + dc.batch.toLowerCase()) + '-' + iso + '.png';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
       }, 'image/png');
@@ -3794,7 +3805,7 @@
       ctx.fillStyle = 'rgba(17,17,17,0.09)';
       for (var gx = 18; gx < S; gx += 36) for (var gy = 18; gy < S; gy += 36) { ctx.beginPath(); ctx.arc(gx, gy, 1.6, 0, Math.PI * 2); ctx.fill(); }
 
-      var dayNum = dcDayNumber(dc.batch, iso), len = DC_BATCHES[dc.batch].length;
+      var dayNum = dcDayNumber(dc.batch, iso), len = dcBatch(dc.batch).length;
       var today = dcTodayIST();
       var which = iso === today ? "Today's roadmap" : iso === dcAddDays(today, 1) ? "Tomorrow's roadmap" : 'Roadmap';
       var dateShort = new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/^(\w+) /, '$1, ');
@@ -3802,7 +3813,7 @@
       // Header: logo + yellow batch tag.
       if (dcLogo && dcLogo.complete && dcLogo.naturalWidth) ctx.drawImage(dcLogo, 104, 68, 150, 80, P, P - 2, 56 * 150 / 80, 56);
       ctx.font = '700 25px ' + FONT;
-      var pill = DC_BATCHES[dc.batch].label, pw = ctx.measureText(pill).width + 40;
+      var pill = dcBatch(dc.batch).label, pw = ctx.measureText(pill).width + 40;
       box(S - P - pw - 6, P, pw, 54, YEL, 6);
       ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(pill, S - P - pw - 6 + 20, P + 28); ctx.textBaseline = 'alphabetic';
       drawFestivalTag(ctx, iso, P, MONO);
@@ -3852,7 +3863,7 @@
       var goalLbl = 'DAY ' + len; ctx.fillText(goalLbl, barX1 - ctx.measureText(goalLbl).width, trackY - 26);
       box(badgeX, trackY - badgeS / 2, badgeS, badgeS, YEL, 6);
       ctx.fillStyle = INK; ctx.textAlign = 'center';
-      ctx.font = '800 38px ' + FONT; ctx.fillText(dc.batch === 'D' ? '70' : '85', badgeX + badgeS / 2, trackY + 8);
+      ctx.font = '800 38px ' + FONT; ctx.fillText(String(dcBatch(dc.batch).targetMarks || ''), badgeX + badgeS / 2, trackY + 8);
       ctx.font = '500 14px ' + MONO; ctx.fillText('MARKS', badgeX + badgeS / 2, trackY + 30);
       ctx.textAlign = 'left';
 
@@ -4426,6 +4437,12 @@
     { key: 'tasks_completed', label: 'Tasks done' },
   ];
   var STUDENT_BATCH_LABELS = { C: 'Batch C', D: '120 Days' };
+  // Short names for the Students list, from the batch setting once loaded.
+  function studentBatchLabel(id) {
+    var b = teamBatch(id);
+    if (!b) return STUDENT_BATCH_LABELS[id] || id;
+    return STUDENT_BATCH_LABELS[id] || b.label;
+  }
   var STUDENTS_PAGE = 50; // rows rendered at once; "Show more" adds another page
 
   // Search matches name or email (case-insensitive substring). "Inactive"
@@ -4527,7 +4544,7 @@
     var sum = batchSummary();
     if (!sum) return '';
     var cards = [
-      { label: state.studentFilters.batch ? (STUDENT_BATCH_LABELS[state.studentFilters.batch] || 'Batch') + ' students' : 'Students', value: sum.total_students },
+      { label: state.studentFilters.batch ? (studentBatchLabel(state.studentFilters.batch) || 'Batch') + ' students' : 'Students', value: sum.total_students },
       { label: 'Active this week', value: sum.active_this_week + ' / ' + sum.total_students },
       { label: 'Inactive 7+ days', value: sum.inactive_7d, warn: sum.inactive_7d > 0 },
       { label: 'Never logged in', value: sum.never_active, warn: sum.never_active > 0 },
@@ -4572,7 +4589,7 @@
       '<div class="students-filters">' +
         '<input type="text" id="student-search" placeholder="Search name or email…" value="' + escapeHtml(f.search) + '">' +
         '<label>Batch <select id="student-batch-filter">' +
-          [['', 'All'], ['C', 'Batch C'], ['D', '120 Days']].map(function (o) {
+          [['', 'All']].concat(teamBatchList().map(function (b) { return [b.id, studentBatchLabel(b.id)]; })).map(function (o) {
             return '<option value="' + o[0] + '"' + (f.batch === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') + '</select></label>' +
         '<label>Active in last <select id="student-active-filter">' +
@@ -4677,6 +4694,126 @@
     if (!state.accounts) loadAccounts();
     setTimeout(function () { var c = document.querySelector('.acc-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400);
   });
+
+  // ── Batches (2026-12-04) ──────────────────────────────────────────────
+  // The batch list as a setting (netlify/functions/lib/batches.js): names,
+  // day counter, marks target, live or hidden, and which batch visitors see
+  // first. Saved to site_settings.batches; the tracker picks it up within
+  // about a minute, no deploy.
+  state.batches = { loaded: false, loading: false, config: null, draft: null, stats: {}, saved: false, setupError: null, msg: '', msgType: '', busy: false };
+  function teamBatchList() {
+    var c = state.batches.config;
+    if (c && c.batches) return c.batches;
+    return [{ id: 'C', label: 'Batch C', title: '180 Days Batch C', days: 180, live: true }, { id: 'D', label: '120 Days - 70 Marks', title: '120 Days - 70 Marks', days: 120, live: true }];
+  }
+  function teamBatch(id) { var c = state.batches.config; return c && c.batches ? c.batches.filter(function (b) { return b.id === id; })[0] || null : null; }
+  function loadBatches(quiet) {
+    var bt = state.batches;
+    if (bt.loading) return;
+    bt.loading = true;
+    if (!quiet) render();
+    api('/team-batches').then(function (d) {
+      bt.config = d.config; bt.stats = d.stats || {}; bt.saved = d.saved; bt.setupError = d.setupError;
+      bt.draft = JSON.parse(JSON.stringify(d.config)); bt.loaded = true;
+    }).catch(function (e) { bt.msg = e.message; bt.msgType = 'error'; })
+      .then(function () { bt.loading = false; render(); });
+  }
+  function nextBatchLetter() {
+    var used = (state.batches.draft.batches || []).map(function (b) { return b.id; });
+    for (var c = 69; c <= 90; c++) { var L = String.fromCharCode(c); if (used.indexOf(L) === -1) return L; }
+    return '';
+  }
+  function batchStatsLine(id) {
+    var st = state.batches.stats[id];
+    if (!st) return 'No students and no schedule yet';
+    return st.students + ' student' + (st.students === 1 ? '' : 's') + ' · ' +
+      (st.days ? 'schedule ' + st.first + ' to ' + st.last + ' (' + st.days + ' days)' : 'no schedule loaded yet');
+  }
+  function renderBatchesPanel() {
+    var bt = state.batches;
+    if (!bt.loaded) return '<div class="card"><div class="field-hint">' + (bt.msg ? escapeHtml(bt.msg) : 'Loading…') + '</div></div>';
+    var d = bt.draft;
+    var cards = d.batches.map(function (b, i) {
+      var isNew = !(bt.config.batches || []).some(function (x) { return x.id === b.id; });
+      var f = function (label, html, hint) { return '<label class="field">' + label + html + (hint ? '<span class="field-hint">' + hint + '</span>' : '') + '</label>'; };
+      return '<div class="card bt-card' + (b.live ? '' : ' is-hidden') + '" data-i="' + i + '">' +
+        '<div class="bt-head"><div><b>' + escapeHtml(b.title || b.label || 'New batch') + '</b> <span class="bt-code">code ' + escapeHtml(b.id) + '</span>' +
+          '<div class="field-hint">' + escapeHtml(batchStatsLine(b.id)) + '</div></div>' +
+          '<label class="bt-live"><input type="checkbox" data-k="live"' + (b.live ? ' checked' : '') + '> Live</label></div>' +
+        '<div class="bt-grid">' +
+          (isNew ? f('Code', '<input data-k="id" maxlength="1" value="' + escapeHtml(b.id) + '">', 'One letter. Can’t be changed after saving.') : '') +
+          f('Name in the batch picker', '<input data-k="label" maxlength="40" value="' + escapeHtml(b.label) + '">') +
+          f('Heading on the tracker', '<input data-k="title" maxlength="60" value="' + escapeHtml(b.title) + '">') +
+          f('Length (days)', '<input data-k="days" type="number" min="1" max="400" value="' + escapeHtml(b.days) + '">') +
+          f('Day counter', '<select data-k="count"><option value="start"' + (b.count !== 'exam' ? ' selected' : '') + '>Counts up from a start date</option><option value="exam"' + (b.count === 'exam' ? ' selected' : '') + '>Ends on exam day</option></select>') +
+          (b.count === 'exam'
+            ? f('Exam date', '<input data-k="examDate" type="date" value="' + escapeHtml(b.examDate || '') + '">', 'Day ' + escapeHtml(b.days) + ' is the day before.')
+            : f('Day 1', '<input data-k="start" type="date" value="' + escapeHtml(b.start || '') + '">')) +
+          f('First month of its schedule', '<input data-k="scheduleStart" type="month" placeholder="YYYY-MM" value="' + escapeHtml(b.scheduleStart || '') + '">', 'The calendar won’t go earlier than this.') +
+          f('Target marks', '<input data-k="targetMarks" type="number" min="0" max="100" value="' + escapeHtml(b.targetMarks || '') + '">', 'Shows the progress card with marks. Leave empty for just the day counter.') +
+          f('Note after the marks', '<input data-k="marksNote" maxlength="40" value="' + escapeHtml(b.marksNote || '') + '">', 'Optional, e.g. +15 marks aptitude') +
+        '</div>' +
+        '<label class="bt-default"><input type="radio" name="bt-default" value="' + escapeHtml(b.id) + '"' + (d.guestDefault === b.id ? ' checked' : '') + (b.live ? '' : ' disabled') + '> Visitors without an account see this batch first</label>' +
+        (isNew ? '<button type="button" class="btn btn-small btn-ghost bt-remove">Remove</button>' : '') +
+      '</div>';
+    }).join('');
+    var dirty = JSON.stringify(d) !== JSON.stringify(bt.config);
+    return '<div class="card bt-intro"><h2 style="font-size:16px;margin:0 0 6px;">Batches</h2>' +
+      '<div class="field-hint">Changes reach the tracker within about a minute, no deploy needed. To launch a new batch: add it here with <b>Live</b> off and save, load its schedule in the Schedule tab, check it at <b>taai.live/gate-da-progress-tracker?batch=CODE</b> (only people with the link see a hidden batch), then switch <b>Live</b> on and save. Students can only sign up to or switch into live batches.</div>' +
+      (bt.setupError && !bt.saved ? '<div class="msg msg-error" style="margin-top:10px;">Saving needs one database line first: run <code>ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS batches JSONB;</code> in the Supabase SQL editor.</div>' : '') +
+      '</div>' + cards +
+      '<div class="bt-actions"><button type="button" class="btn" id="bt-add">+ Add a batch</button>' +
+      '<span class="bt-msg ' + (bt.msgType === 'error' ? 'is-error' : '') + '">' + escapeHtml(bt.msg || (dirty ? 'Unsaved changes' : '')) + '</span>' +
+      (dirty ? '<button type="button" class="btn btn-ghost" id="bt-reset">Undo changes</button>' : '') +
+      '<button type="button" class="btn btn-primary" id="bt-save"' + (dirty && !bt.busy ? '' : ' disabled') + '>' + (bt.busy ? 'Saving…' : 'Save') + '</button></div>';
+  }
+  function bindBatches() {
+    var bt = state.batches;
+    if (!bt.loaded) return;
+    var root = document.getElementById('root');
+    Array.prototype.forEach.call(root.querySelectorAll('.bt-card'), function (card) {
+      var b = bt.draft.batches[+card.getAttribute('data-i')];
+      Array.prototype.forEach.call(card.querySelectorAll('[data-k]'), function (el) {
+        el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', function () {
+          var k = el.getAttribute('data-k');
+          var v = el.type === 'checkbox' ? el.checked : el.value;
+          if (k === 'id') v = String(v).toUpperCase();
+          if (k === 'days' || k === 'targetMarks') v = v === '' ? 0 : Number(v);
+          b[k] = v;
+          if (k === 'live' && !v && bt.draft.guestDefault === b.id) bt.draft.guestDefault = (bt.draft.batches.filter(function (x) { return x.live; })[0] || {}).id || '';
+          bt.msg = ''; bt.msgType = '';
+          if (el.tagName === 'SELECT' || el.type === 'checkbox') render();
+          else { var m = root.querySelector('.bt-msg'); if (m) m.textContent = 'Unsaved changes'; var sv = document.getElementById('bt-save'); if (sv) sv.disabled = false; }
+        });
+      });
+      var rm = card.querySelector('.bt-remove');
+      if (rm) rm.addEventListener('click', function () { bt.draft.batches.splice(+card.getAttribute('data-i'), 1); render(); });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('input[name="bt-default"]'), function (r) {
+      r.addEventListener('change', function () { bt.draft.guestDefault = r.value; render(); });
+    });
+    var add = document.getElementById('bt-add');
+    if (add) add.addEventListener('click', function () {
+      var L = nextBatchLetter();
+      if (!L) return;
+      bt.draft.batches.push({ id: L, label: '', title: '', days: 120, count: 'start', start: '', examDate: null, scheduleStart: '', targetMarks: 0, marksNote: '', live: false });
+      render();
+    });
+    var reset = document.getElementById('bt-reset');
+    if (reset) reset.addEventListener('click', function () { bt.draft = JSON.parse(JSON.stringify(bt.config)); bt.msg = ''; render(); });
+    var save = document.getElementById('bt-save');
+    if (save) save.addEventListener('click', function () {
+      var goingLive = bt.draft.batches.filter(function (b) { var old = teamBatch(b.id); return b.live && !(old && old.live); });
+      if (goingLive.length && !confirm('Make ' + goingLive.map(function (b) { return b.title || b.label; }).join(', ') + ' live? Students will see it in the batch picker and can join it.')) return;
+      bt.busy = true; render();
+      api('/team-batches', { method: 'PUT', body: JSON.stringify({ config: bt.draft }) }).then(function (r) {
+        bt.config = r.config; bt.draft = JSON.parse(JSON.stringify(r.config)); bt.saved = true; bt.setupError = null;
+        bt.msg = 'Saved. The tracker shows it within about a minute.'; bt.msgType = '';
+        state.sched.info = null;
+      }).catch(function (e) { bt.msg = e.message; bt.msgType = 'error'; })
+        .then(function () { bt.busy = false; render(); });
+    });
+  }
 
   // ── Account requests (Google sign-in, 2026-12-04) ─────────────────────
   // "I used a different email before" requests from students, plus likely
@@ -4794,7 +4931,7 @@
       return (
         '<tr data-email="' + escapeHtml(s.email) + '">' +
           '<td class="students-name-cell"><div class="students-name">' + escapeHtml(s.display_name) + '</div><div class="field-hint"><a href="mailto:' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</a></div>' + renderNameFlagCell(s) + renderRankersCell(s) + '</td>' +
-          '<td><span class="batch-chip batch-chip-' + escapeHtml(s.batch || 'C') + '">' + escapeHtml(STUDENT_BATCH_LABELS[s.batch] || s.batch || 'Batch C') + '</span></td>' +
+          '<td><span class="batch-chip batch-chip-' + escapeHtml(s.batch || 'C') + '">' + escapeHtml(studentBatchLabel(s.batch || 'C')) + '</span></td>' +
           '<td class="nowrap" title="' + escapeHtml('Progress ' + (s.due_progress_pct || 0) + '% · days ticked ' + (s.tick_day_pct || 0) + '% · usual focus time ' + formatHours(s.focus_median_45_minutes || 0) + '/day (last 45 days)' + (s.score_penalty ? ' · −' + s.score_penalty + ' joined early but behind' : '') + (s.inactive_penalty ? ' · −' + s.inactive_penalty + ' not active for ' + (s.days_inactive == null ? 'ever' : s.days_inactive + ' days') : '') + ' · longest streak ' + (s.longest_streak || 0) + ' · current ' + s.streak) + '"><b class="score-num">' + (s.score || 0) + '</b><div class="field-hint score-parts">' + (s.due_progress_pct || 0) + '% · ' + (s.tick_day_pct || 0) + '% · ' + formatHours(s.focus_median_45_minutes || 0) + '/day · ' + (s.longest_streak || 0) + 'd' + (s.score_penalty ? ' <span class="score-penalty">−' + s.score_penalty + ' joined early, behind</span>' : '') + (s.inactive_penalty ? ' <span class="score-penalty">−' + s.inactive_penalty + ' ' + (s.days_inactive == null ? 'never active' : 'quiet ' + s.days_inactive + 'd') + '</span>' : '') + '</div></td>' +
           '<td class="nowrap">' + joinedLabel(s.created_at) + '</td>' +
           '<td class="nowrap"><span class="inactivity-dot ' + inactivityClass(s.days_inactive) + '"></span>' + lastActiveLabel(s) + '</td>' +
@@ -7536,7 +7673,7 @@
         return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
       };
       var lines = [head.join(',')].concat(sortedStudents().map(function (st) {
-        return cols.map(function (c) { return cell(c === 'batch' ? (STUDENT_BATCH_LABELS[st.batch] || st.batch) : st[c]); }).join(',');
+        return cols.map(function (c) { return cell(c === 'batch' ? studentBatchLabel(st.batch || 'C') : st[c]); }).join(',');
       }));
       var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
       var a = document.createElement('a');
@@ -7961,6 +8098,7 @@
       render();
       loadPosts();
       refreshBell();
+      loadBatches(true);
       return;
     }
     if (!window.netlifyIdentity) {
@@ -7971,7 +8109,7 @@
       var roles = (user && user.app_metadata && user.app_metadata.roles) || [];
       state.authorized = roles.indexOf('admin') !== -1;
       render();
-      if (state.authorized) { loadPosts(); refreshBell(); }
+      if (state.authorized) { loadPosts(); refreshBell(); loadBatches(true); }
     }
 
     // A real, reported bug: signing in with a genuinely-authorized admin

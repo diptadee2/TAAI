@@ -35,11 +35,11 @@
 import { getSupabase, json } from './lib/supabase.js';
 import { triggerNameCheckBackground } from './lib/name-check.js';
 import { authEnabled } from './lib/auth.js';
+import { getBatchConfig, joinableBatch } from './lib/batches.js';
 
 // Hand-duplicated in progress.js (its batch-preview dropdown options) —
 // same small-constant-across-the-client/server-boundary tradeoff already
 // accepted elsewhere in this codebase (e.g. POMO_WORK_MAX_MINUTES).
-const VALID_BATCHES = ['C', 'D'];
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
@@ -51,10 +51,10 @@ export async function handler(event) {
 
   const email = String(body.email || '').trim().toLowerCase();
   const displayName = String(body.display_name || '').trim();
-  const batch = VALID_BATCHES.includes(body.batch) ? body.batch : 'C';
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json(400, { error: 'valid email is required' });
 
   const supabase = getSupabase();
+  const batch = joinableBatch(await getBatchConfig(supabase), body.batch);
 
   const { data: existing, error: fetchError } = await supabase
     .from('students')

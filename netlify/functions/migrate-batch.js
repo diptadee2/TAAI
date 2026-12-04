@@ -24,12 +24,12 @@
 // that is about which syllabus a student follows, so none of it should
 // move just because their batch did.
 import { getSupabase, json } from './lib/supabase.js';
+import { getBatchConfig, liveBatchIds } from './lib/batches.js';
 import { requireStudent } from './lib/auth.js';
 
 // Hand-duplicated in register.js and progress.js — same small-constant-
 // across-the-client/server-boundary tradeoff already accepted elsewhere
 // (e.g. POMO_WORK_MAX_MINUTES).
-const VALID_BATCHES = ['C', 'D'];
 
 export async function handler(event) {
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });
@@ -40,9 +40,9 @@ export async function handler(event) {
   const email = String(body.email || '').trim().toLowerCase();
   const batch = String(body.batch || '').trim();
   if (!email) return json(400, { error: 'email is required' });
-  if (!VALID_BATCHES.includes(batch)) return json(400, { error: 'invalid batch' });
 
   const supabase = getSupabase();
+  if (!liveBatchIds(await getBatchConfig(supabase)).includes(batch)) return json(400, { error: 'invalid batch' });
   { const denied = await requireStudent(event, email, supabase); if (denied) return denied; }
 
   const { data: existing, error: fetchErr } = await supabase.from('students').select('email, batch').eq('email', email).maybeSingle();

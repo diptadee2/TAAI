@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { getBatchConfig, batchTitles } from './batches.js';
 import ws from 'ws';
 import crypto from 'node:crypto';
 import { piracyStatusEmbed } from './piracy.js';
@@ -1155,7 +1156,8 @@ export async function fetchScheduleRunout(supabase) {
   const today = todayIST();
   const off = await fetchScheduleReminderOff(supabase);
   const out = [];
-  for (const batch of Object.keys(SCHEDULE_BATCH_LABELS)) {
+  const labels = batchTitles(await getBatchConfig(supabase));
+  for (const batch of Object.keys(labels)) {
     const { data, error } = await supabase.from('schedule_days').select('date').eq('batch', batch)
       .order('date', { ascending: false }).limit(1);
     if (error) throw new Error(error.message);
@@ -1163,7 +1165,7 @@ export async function fetchScheduleRunout(supabase) {
     const daysLeft = lastDate
       ? Math.round((Date.parse(lastDate + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 86400000)
       : null;
-    out.push({ batch, label: SCHEDULE_BATCH_LABELS[batch], lastDate, daysLeft, off: !!lastDate && off[batch] === lastDate });
+    out.push({ batch, label: labels[batch], lastDate, daysLeft, off: !!lastDate && off[batch] === lastDate });
   }
   return out;
 }

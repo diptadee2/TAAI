@@ -17,16 +17,55 @@
   // already"): it sits at Day 0 until GATE is exactly 120 days away,
   // then counts up, reaching Day 120 on exam day. It reads the SAME
   // daysTillExam() the countdown chip uses, so the two can never disagree.
-  var BATCH_PROGRAMS = {
-    // overallBar/targetMarks: the plan progress card (Day N of 180, %, marks)
-    // and the "+N credit earned" note on ticks. Batch C covers the technical
-    // syllabus, 85 marks (General Aptitude's 15 isn't scheduled). 2026-10-03.
-    C: { start: PROGRAM_START_DATE, length: PROGRAM_LENGTH_DAYS, overallBar: true, targetMarks: 85, marksNote: '+15 marks aptitude' },
-    D: { length: 120, countsToExam: true, overallBar: true, targetMarks: 70 },
+  // Since 2026-12-04 the batches are a setting edited in /team > Students >
+  // Batches (netlify/functions/lib/batches.js), sent with tracker-data and
+  // remembered in localStorage, so a new batch goes live without a deploy.
+  // BUILTIN_BATCHES must stay equal to the one in lib/batches.js.
+  // overallBar/targetMarks: the plan progress card (Day N of 180, %, marks)
+  // and the "+N credit earned" note on ticks. Batch C covers the technical
+  // syllabus, 85 marks (General Aptitude's 15 isn't scheduled). 2026-10-03.
+  var BUILTIN_BATCHES = {
+    guestDefault: 'D',
+    batches: [
+      { id: 'C', label: 'Batch C', title: '180 Days Batch C', days: 180, count: 'start', start: '2026-08-01', examDate: null, scheduleStart: '2026-08', targetMarks: 85, marksNote: '+15 marks aptitude', live: true },
+      { id: 'D', label: '120 Days - 70 Marks', title: '120 Days - 70 Marks', days: 120, count: 'exam', start: null, examDate: '2027-02-06', scheduleStart: '2026-10', targetMarks: 70, marksNote: '', live: true },
+    ],
   };
+  var BATCH_CONFIG_KEY = 'taai_batch_config_v1';
+  var batchConfig = BUILTIN_BATCHES;
+  try {
+    var savedCfg = JSON.parse(localStorage.getItem(BATCH_CONFIG_KEY) || 'null');
+    if (savedCfg && savedCfg.batches && savedCfg.batches.length) batchConfig = savedCfg;
+  } catch (e) { /* built-in list */ }
+  var BATCH_PROGRAMS = {}, BATCH_SCHEDULE_START = {}, BATCH_OPTIONS = [], BATCH_TITLES = {};
+  function applyBatchConfig(cfg) {
+    batchConfig = cfg;
+    BATCH_PROGRAMS = {}; BATCH_SCHEDULE_START = {}; BATCH_OPTIONS = []; BATCH_TITLES = {};
+    cfg.batches.forEach(function (b) {
+      BATCH_PROGRAMS[b.id] = b.count === 'exam'
+        ? { length: b.days, countsToExam: true, examDate: b.examDate || EXAM_DATE, overallBar: !!b.targetMarks, targetMarks: b.targetMarks || 0, marksNote: b.marksNote || '' }
+        : { start: b.start, length: b.days, overallBar: !!b.targetMarks, targetMarks: b.targetMarks || 0, marksNote: b.marksNote || '' };
+      BATCH_SCHEDULE_START[b.id] = b.scheduleStart;
+      BATCH_TITLES[b.id] = b.title || b.label;
+      BATCH_OPTIONS.push({ value: b.id, label: b.label, live: b.live !== false });
+    });
+  }
+  applyBatchConfig(batchConfig);
+  var batchConfigChanged = false;
+  // A newer batch list from the server; true if it changed anything.
+  function takeBatchConfig(cfg) {
+    if (!cfg || !cfg.batches || !cfg.batches.length) return false;
+    var next = JSON.stringify(cfg);
+    if (next === JSON.stringify(batchConfig)) return false;
+    batchConfigChanged = true;
+    try { localStorage.setItem(BATCH_CONFIG_KEY, next); } catch (e) {}
+    applyBatchConfig(cfg);
+    return true;
+  }
+  function batchKnown(id) { return BATCH_OPTIONS.some(function (b) { return b.value === id; }); }
 
-  function daysTillExam() {
-    return Math.max(0, Math.ceil((new Date(EXAM_DATE) - new Date(realTodayIso())) / 864e5));
+  function daysTillExam(examDate) {
+    return Math.max(0, Math.ceil((new Date(examDate || EXAM_DATE) - new Date(realTodayIso())) / 864e5));
   }
 
   // Launch floor — the schedule starts Aug 1, so "today" (and the default
@@ -53,7 +92,6 @@
   // that batch, so the calendar never opens on or navigates to an earlier
   // month (direct report 2026-10-01: "120 Days - 70 Marks" opened on an
   // empty September because the remembered month is shared across batches).
-  var BATCH_SCHEDULE_START = { C: '2026-08', D: '2026-10' };
   function batchStartMonth(batch) { return BATCH_SCHEDULE_START[batch] || SCHEDULE_START_MONTH; }
 
   // The batches a guest can preview before registering (see
@@ -66,10 +104,6 @@
   // "Batch C" label unchanged. The underlying value ('C'/'D') is what's
   // actually stored/validated everywhere else; only this display label
   // changed.
-  var BATCH_OPTIONS = [
-    { value: 'C', label: 'Batch C' },
-    { value: 'D', label: '120 Days - 70 Marks' },
-  ];
 
   // Shown in place of the schedule when the batch being viewed has no
   // schedule loaded at all yet (tracker-data's latestMonth is null for
@@ -95,8 +129,7 @@
   // never a name students should see.
   function programTitle(batch) {
     batch = batch || 'C';
-    if (batch === 'C') return PROGRAM_LENGTH_DAYS + ' Days Batch C'; // normal case since 2026-10-08
-    return batchLabel(batch);
+    return BATCH_TITLES[batch] || batchLabel(batch);
   }
 
   // The student-facing name for a batch value — BATCH_OPTIONS' label, never
@@ -160,7 +193,9 @@
   function renderBatchPicker() {
     var isGuest = !state.student;
     var selectedValue = effectiveScoutBatch();
-    var options = BATCH_OPTIONS.map(function (b) {
+    // Live batches, plus the one on screen if it's hidden (team preview
+    // through ?batch=, or a student still on a hidden batch).
+    var options = BATCH_OPTIONS.filter(function (b) { return b.live || b.value === selectedValue; }).map(function (b) {
       return '<option value="' + escapeAttr(b.value) + '"' + (b.value === selectedValue ? ' selected' : '') + '>' + escapeHtml(b.label) + '</option>';
     }).join('');
     // Shows "Switch batch" rather than the selected name (2026-10-03: the
@@ -1414,7 +1449,8 @@
     // Moved up to 2026-10-07 (two days before Day 0) on direct request: "make
     // 120 Days - 70 Marks the default batch from today", so it's now simply
     // always the default for a visitor without an account.
-    previewBatch: 'D',
+    previewBatch: batchConfig.guestDefault || 'D',
+    previewChosen: false, // set once the visitor picks a batch themselves (dropdown or ?batch=)
     // Which batch's schedule a REGISTERED student is currently scouting
     // — null (meaning "their own real batch", see effectiveScoutBatch())
     // until they actually pick something different in the dropdown.
@@ -1660,6 +1696,7 @@
   // registered student on a different batch scouts it (never switches;
   // see renderBatchScoutBanner). Stripped from the URL afterwards so a
   // later reload doesn't keep re-applying it over the student's own choice.
+  var pendingUrlBatch = null;
   function applyBatchFromUrl() {
     var m = /[?&]batch=([^&#]+)/.exec(location.search);
     if (!m) return;
@@ -1668,8 +1705,11 @@
     // lands in a read-only preview of it (e.g. a Batch C student tapping
     // "View the roadmap" on the courses page, ?batch=D). Opening the page
     // without the parameter always lands a student on their own batch.
-    if (BATCH_OPTIONS.some(function (b) { return b.value === batch; })) {
-      if (!state.student) state.previewBatch = batch;
+    // A batch this browser doesn't know yet (new or hidden, list not loaded
+    // yet) is applied once the batch list arrives with tracker-data.
+    if (!batchKnown(batch) && /^[A-Z]$/.test(batch)) pendingUrlBatch = batch;
+    if (batchKnown(batch)) {
+      if (!state.student) { state.previewBatch = batch; state.previewChosen = true; }
       else if (batch !== state.student.batch) state.scoutBatch = batch;
     }
     try {
@@ -3201,6 +3241,23 @@
       appSetupShownOnLoad = true;
       setTimeout(function () { showAppSetup(); }, 900);
     }
+    if (!isStale && data.batchConfig) takeBatchConfig(data.batchConfig);
+    if (!isStale && pendingUrlBatch && batchKnown(pendingUrlBatch)) {
+      var ub = pendingUrlBatch;
+      pendingUrlBatch = null;
+      if (!state.student) { state.previewBatch = ub; state.previewChosen = true; }
+      else if (ub !== state.student.batch) state.scoutBatch = ub;
+      setTimeout(function () { loadMonth(state.month); }, 0);
+    } else if (!isStale && data.batchConfig && batchConfigChanged) {
+      batchConfigChanged = false;
+      // The batch list changed in /team: a visitor who hasn't picked a batch
+      // follows the new default; a visitor on a batch that no longer exists
+      // goes back to it.
+      if (!state.student && (!state.previewChosen || !batchKnown(state.previewBatch)) && state.previewBatch !== batchConfig.guestDefault) {
+        state.previewBatch = batchConfig.guestDefault;
+        setTimeout(function () { loadMonth(state.month); }, 0);
+      }
+    }
     var scheduleDays = data.schedule.days || [];
     state.latestScheduledMonth = data.schedule.latestMonth || null;
     state.taskLinks = data.taskLinks || null;
@@ -4366,13 +4423,13 @@
   // the schedule technically starts.
   function renderProgramDayBadge() {
     var today = realTodayIso();
-    var program = BATCH_PROGRAMS[effectiveScoutBatch()] || BATCH_PROGRAMS.C;
+    var program = BATCH_PROGRAMS[effectiveScoutBatch()] || BATCH_PROGRAMS.C || BATCH_PROGRAMS[Object.keys(BATCH_PROGRAMS)[0]];
     var dayNum = program.countsToExam
       // Day 1 is the first day of the plan, when GATE is exactly 120 days
       // away (2026-10-09, the first day with tasks); it showed Day 0 until
       // 2026-10-09 ("should today be day 1?"). Day 120 is the day before
       // the exam.
-      ? Math.max(0, program.length + 1 - daysTillExam())
+      ? Math.max(0, program.length + 1 - daysTillExam(program.examDate))
       : Math.max(1, Math.round((new Date(today) - new Date(program.start)) / 864e5) + 1);
     dayNum = Math.min(dayNum, program.length);
     var plan = planProgressHtml(program, dayNum);
@@ -8364,6 +8421,7 @@
       if (!state.student) {
         // Guest — just browsing, nothing to confirm.
         state.previewBatch = batchPicker.value;
+        state.previewChosen = true;
         loadMonth(state.month);
         return;
       }

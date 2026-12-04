@@ -1659,3 +1659,7 @@ CREATE TABLE IF NOT EXISTS account_link_requests (
 );
 ALTER TABLE account_link_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON account_link_requests TO service_role;
+
+-- Batches as a setting (2026-12-04), see netlify/functions/lib/batches.js:
+-- edited in /team > Students > Batches. NULL = the built-in list (C and D).
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS batches JSONB;
