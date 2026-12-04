@@ -321,7 +321,7 @@
         '<p class="club-modal-p">Stacks of notes, formula-filled whiteboards, cold coffee, and one more problem before bed: that’s what GATE DA prep really looks like. Whether your “2 AM” is late at night, early morning, or a quiet hour between everything else, we’d love to celebrate it.</p>' +
         '<p class="club-modal-p">No fancy setup needed. A bed corner, a kitchen table, a library seat all count. If you study there, it belongs here.</p>' +
         '<div class="club-prizes"><div><span>🥇</span><b>' + CLUB_PRIZES[0] + '</b></div><div><span>🥈</span><b>' + CLUB_PRIZES[1] + '</b></div><div><span>🥉</span><b>' + CLUB_PRIZES[2] + '</b></div></div>' +
-        '<p class="club-modal-note">🔁 Posted in November? Your entry is carried forward into December, no need to post again.</p>' +
+        '<p class="club-modal-note">Posted in November? Your entry is carried forward into December, no need to post again.</p>' +
         '<div class="club-modal-label">How to join</div>' +
         '<ol class="club-steps">' +
           '<li><b>Snap one real photo of your study space.</b> No tidying needed. AI-generated or AI-edited photos are not allowed.</li>' +
@@ -332,7 +332,7 @@
             '<li>How you’ve grown, from exam prep to real AI/ML skills</li></ul></li>' +
           '<li><b>Tag <a href="' + CLUB_LINKEDIN_URL + '" target="_blank" rel="noopener">TAAI</a> and use #The2AMClub.</b></li>' +
         '</ol>' +
-        '<p class="club-modal-note">📌 LinkedIn entries only, one post per person.</p>' +
+        '<p class="club-modal-note">LinkedIn entries only, one post per person.</p>' +
         '<div class="about-modal-actions"><span class="about-modal-spacer"></span>' +
           '<button type="button" class="about-modal-cancel" id="club-modal-close">Close</button>' +
           '<a class="pomo-btn pomo-btn-primary club-modal-cta" href="https://www.linkedin.com/feed/" target="_blank" rel="noopener">Open LinkedIn</a>' +
@@ -438,7 +438,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-05-2';
+  var CLIENT_VERSION = '2026-12-05-3';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
