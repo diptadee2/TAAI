@@ -76,7 +76,9 @@ export const MAX_RUNNERS_CHARS = 5_200_000; // keeps the request under Netlify's
 export function cleanRunners(b) {
   if (!b || typeof b !== 'object') return { error: 'missing runners-up data' };
   const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-  const out = { month: str(b.month, 30) || 'November', note: str(b.note, 120), people: [] };
+  // only: the popup shows just these places, without 1st place (e.g. places
+  // announced later, 2026-12-04).
+  const out = { month: str(b.month, 30) || 'November', note: str(b.note, 120), only: b.only === true, people: [] };
   const people = Array.isArray(b.people) ? b.people.slice(0, PLACES.length) : [];
   let total = 0;
   for (let i = 0; i < people.length; i++) {

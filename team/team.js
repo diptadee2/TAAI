@@ -3105,6 +3105,7 @@
       if (r) {
         if (r.month) f.month = r.month;
         f.note = r.note || '';
+        f.only = r.only === true;
         var two = 0;
         (r.people || []).forEach(function (p) {
           var i = p.place === 3 ? 2 : two++;
@@ -3162,6 +3163,7 @@
         '<label class="field cw-field"><span>Month</span><input type="text" id="cr-month" maxlength="30" value="' + escapeHtml(f.month) + '"></label>' +
         '<label class="field cw-field"><span>"Still to come" note (optional)</span><input type="text" id="cr-note" maxlength="120" value="' + escapeHtml(f.note) + '" placeholder="e.g. One more 2nd place, announced on Nov 30"></label>' +
       '</div>' +
+      '<label class="cr-only"><input type="checkbox" id="cr-only"' + (f.only ? ' checked' : '') + '> Show only these places (hide 1st place). For places announced later: clear the places already announced, add the new ones, tick this and Save.</label>' +
       '<div class="cr-slots">' + people + '</div>' +
       '<div class="cw-actions-row">' +
         '<button type="button" class="btn" id="cr-preview">Preview everyone on the tracker ↗</button>' +
@@ -3174,6 +3176,7 @@
     var f = state.clubRunners.form;
     var v = function (id) { var el = document.getElementById(id); return el ? el.value : ''; };
     f.month = v('cr-month'); f.note = v('cr-note');
+    var onlyEl = document.getElementById('cr-only'); if (onlyEl) f.only = onlyEl.checked;
     var each = function (attr, fn) { document.querySelectorAll('[' + attr + ']').forEach(function (el) { fn(f.people[+el.getAttribute(attr)], el); }); };
     each('data-cr-name', function (p, el) { p.name = el.value; });
     each('data-cr-prize', function (p, el) { p.prize = Number(el.value) || 0; });
@@ -3183,7 +3186,7 @@
     return f;
   }
   function crPayload(f) {
-    return { month: f.month.trim(), note: (f.note || '').trim(),
+    return { month: f.month.trim(), note: (f.note || '').trim(), only: !!f.only,
       people: f.people.map(function (p) {
         return { name: p.name.trim(), prize: p.prize, linkedin_url: p.linkedin_url, headline: (p.headline || '').trim(), linkedin_text: p.linkedin_text || '',
           avatar: p.avatar && p.avatar.src ? { src: p.avatar.src } : null,

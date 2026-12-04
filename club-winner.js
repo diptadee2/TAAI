@@ -255,13 +255,17 @@
     var first = Object.assign({}, w, { place: 1 });
     var others = (runners && runners.people || []).filter(function (p) { return p && p.name; }).slice(0, 3)
       .map(function (p, i) { return Object.assign({}, p, { place: p.place || (i < 2 ? 2 : 3) }); });
-    var people = [first].concat(others);
-    var combined = others.length > 0;
+    // runners.only: just these places, without 1st place (places announced
+    // later, 2026-12-04).
+    var only = !!(runners && runners.only && others.length);
+    if (only && runners.month) month = runners.month;
+    var people = only ? others : [first].concat(others);
+    var combined = only || others.length > 0;
     var note = combined && runners.note ? runners.note : '';
     var head = combined
       ? '<div class="cw-tag">🏆 The 2 AM Club · ' + esc(month) + ' winners</div>' +
         '<h2 class="cw-title" id="cw-title">Congratulations to our <span class="cw-name">2 AM Club</span> winners!</h2>' +
-        '<p class="cw-sub">The best stories of <span class="cw-month">' + esc(month) + '</span></p>'
+        '<p class="cw-sub">' + (only ? 'More of the best stories of ' : 'The best stories of ') + '<span class="cw-month">' + esc(month) + '</span></p>'
       : '<div class="cw-tag">🏆 The 2 AM Club · ' + esc(month) + ' winner</div>' +
         '<h2 class="cw-title" id="cw-title">Congratulations, <span class="cw-name">' + esc(w.name) + '</span>!</h2>' +
         '<p class="cw-sub">Winner of The 2 AM Club for <span class="cw-month">' + esc(month) + '</span></p>';
