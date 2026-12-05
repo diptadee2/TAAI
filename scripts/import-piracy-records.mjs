@@ -8,7 +8,11 @@
 // The export can be split over several folders (TAAI_Records_Export,
 // TAAI_Records_Export-2, -3 ...): the first one holds data.json / the CSVs,
 // and every folder's files/ tree is merged. Layout in the bucket:
-//   files/<same path as in the export>   evidence, notices, FIR bundles, byte for byte
+//   (files are NOT in the bucket since 2026-12-05: they go to Google Drive,
+//    "TAAI Piracy Evidence/<evidence folder>/", "/Notices/", "/FIR bundles/",
+//    unchanged, fingerprint checked against Drive's own, marked read-only;
+//    records.json keeps drive_id / drive_link per file. /team fetches files
+//    from Drive only.)
 //   records.json                         data.json + SHA-256/size/type per file
 //   records/<IST time>.json              every earlier version of records.json
 //   export/<IST date>/                   the README, schema.sql and CSVs as received
@@ -20,6 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { getSupabase } from '../netlify/functions/lib/supabase.js';
+import { driveConfigured } from './lib/gdrive.mjs';
+import { putEvidenceInDrive } from './lib/evidence-drive.mjs';
 
 const BUCKET = 'piracy-records';
 const DRY = process.argv.includes('--dry');
@@ -52,6 +58,11 @@ const badCase = [];
 for (const t of ['accounts', 'takedowns', 'evidence', 'fir_bundles']) for (const r of data[t]) if (r.case_id && !caseIds.has(r.case_id)) badCase.push(t + ': ' + r.case_id);
 if (badCase.length) console.warn('rows pointing at an unknown case_id (kept as they are):\n  ' + [...new Set(badCase)].join('\n  '));
 
+if (!DRY && !driveConfigured()) { console.error('Google Drive is not set up (GDRIVE_* in .env), nothing uploaded.'); process.exit(1); }
+// Where a file of the export goes in Drive (under "TAAI Piracy Evidence").
+function drivePath(rel) {
+  return rel.replace(/^files\/evidence\//, '').replace(/^files\/notices\//, 'Notices/').replace(/^files\/fir_bundles\//, 'FIR bundles/');
+}
 const s = getSupabase();
 const { data: buckets } = await s.storage.listBuckets();
 if (!(buckets || []).some(b => b.name === BUCKET)) {
@@ -73,6 +84,7 @@ let evidenceBySha = new Map();
   if (blob) for (const f of (JSON.parse(await blob.text()).files || [])) if (f.sha256) evidenceBySha.set(f.sha256, f.path);
 }
 const dropCopies = [];
+const files_bucketCopy = new Set();
 
 const files = {};
 let added = 0, kept = 0, totalBytes = 0;
@@ -88,18 +100,19 @@ for (const rel of [...refs].sort()) {
     if (prevFiles[rel] && !prevFiles[rel].in) dropCopies.push(rel);
     kept++; continue;
   }
-  if (prevFiles[rel]) {
+  if (prevFiles[rel] && prevFiles[rel].drive_id) {
     kept++;
     if (prevFiles[rel].sha256 !== sha256) differs.push(rel);
     files[rel] = prevFiles[rel];
     continue;
   }
+  const entry = { path: drivePath(rel), type, sha256 };
   if (!DRY) {
-    const { error } = await s.storage.from(BUCKET).upload(rel, buf, { contentType: type, upsert: false });
-    if (error && !/exists|duplicate/i.test(error.message)) throw new Error(rel + ': ' + error.message);
-    if (error) { differs.push(rel + ' (already in storage, not in records.json)'); }
+    const how = await putEvidenceInDrive(entry, buf);
+    if (how === 'conflict') { differs.push(rel + ' (a different file with this name is in Drive)'); continue; }
+    if (prevFiles[rel] && !prevFiles[rel].in) files_bucketCopy.add(rel); // old bucket copy (kept; delete separately)
   }
-  files[rel] = { sha256, bytes: buf.length, type, stored_at: new Date().toISOString() };
+  files[rel] = { sha256, bytes: buf.length, type, stored: 'drive', supabase_copy: files_bucketCopy.has(rel) || undefined, drive_path: entry.path, drive_id: entry.drive_id, drive_link: entry.drive_link, drive_locked: entry.drive_locked, stored_at: new Date().toISOString() };
   added++;
   if (!DRY && added % 20 === 0) console.log('  uploaded ' + added + '...');
 }
@@ -132,6 +145,6 @@ for (let i = 0; i < dropCopies.length; i += 100) {
   const { error } = await s.storage.from(BUCKET).remove(dropCopies.slice(i, i + 100));
   if (error) throw error;
 }
-if (dropCopies.length) console.log('removed ' + dropCopies.length + ' duplicate copies (same bytes as the evidence bucket)');
-console.log('done:', record.counts, '\nfiles uploaded ' + added + ', already stored ' + kept + ', ' + (totalBytes / 1e6).toFixed(1) + ' MB');
+if (dropCopies.length) console.log('removed ' + dropCopies.length + ' bucket copies (the files are in Drive)');
+console.log('done:', record.counts, '\nfiles to Drive ' + added + ', already stored ' + kept + ', ' + (totalBytes / 1e6).toFixed(1) + ' MB');
 if (differs.length) console.log('differ from stored copy (left as stored):\n  ' + differs.join('\n  '));
