@@ -1087,6 +1087,20 @@
 .bt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 30px; }
 .bt-actions .bt-msg { margin-left: auto; font-size: 13px; color: var(--ink-soft); }
 .bt-actions .bt-msg.is-error { color: #f87171; }
+  /* Piracy > Records (2026-12-05) */
+  .tabs.rec-view-tabs { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  .tabs.rec-view-tabs::-webkit-scrollbar { display: none; }
+  .tabs.rec-view-tabs .tab-btn { flex: 0 0 auto; white-space: nowrap; }
+  .rec-case { padding: 0 14px 14px; }
+  .rec-case h4 { margin: 16px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft, #999); }
+  .rec-facts { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+  .rec-facts b { margin-right: 6px; }
+  .rec-table td, .rec-table th { font-size: 12.5px; }
+  .rec-table td { overflow-wrap: anywhere; }
+  .rec-table .rec-wide { min-width: 220px; }
+  .rec-st { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+  .rec-st-removed { color: #22c55e; border-color: rgba(34,197,94,.4); }
+  .rec-st-sent { color: #f59e0b; border-color: rgba(245,158,11,.4); }
 </style>
 </head>
 <body>

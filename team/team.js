@@ -372,7 +372,8 @@
     web: { loaded: false, loading: false, error: null, data: null, busy: false, msg: null, msgType: 'ok', comp: 'all', kind: 'all', open: {}, details: {}, limit: 60 },
     // Piracy takedown log + notice generator (2026-11-12).
     piracy: { loaded: false, loading: false, error: null, msg: null, rows: [], signature: null, sub: 'log', filter: 'all', q: '', checking: false, saving: false, sigSaving: false, draft: null, candidates: [], candidatesReady: false, runs: [], terms: null, termsSaving: false, foundFilter: 'new',
-      ev: { loaded: false, loading: false, error: null, files: [], reports: [], reportsReady: false, unfiled: [], view: 'report', q: '', fetchedAt: 0, open: {} } },
+      ev: { loaded: false, loading: false, error: null, files: [], reports: [], reportsReady: false, unfiled: [], view: 'report', q: '', fetchedAt: 0, open: {} },
+      rec: { loaded: false, loading: false, error: null, data: null, view: 'cases', q: '', fetchedAt: 0, open: {} } },
     msg: null,
     msgType: null,
   };
@@ -6829,7 +6830,7 @@
     var t = function (key, label, count) {
       return '<button class="tab-btn' + (p.sub === key ? ' active' : '') + '" data-pirtab="' + key + '">' + label + (count ? ' <span class="tab-count">' + count + '</span>' : '') + '</button>';
     };
-    return '<div class="tabs subtabs">' + t('log', 'Log', p.rows.length) + t('found', 'Found', fresh ? fresh + ' new' : 0) + t('notice', 'New notice', 0) + t('evidence', 'Evidence', p.ev.files.length) + '</div>';
+    return '<div class="tabs subtabs">' + t('log', 'Log', p.rows.length) + t('found', 'Found', fresh ? fresh + ' new' : 0) + t('notice', 'New notice', 0) + t('evidence', 'Evidence', p.ev.files.length) + t('records', 'Records', p.rec.data ? (p.rec.data.cases || []).length : 0) + '</div>';
   }
   function renderPiracyPanel() {
     var p = state.piracy;
@@ -6838,8 +6839,136 @@
     return '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
-      (p.sub === 'notice' ? renderPiracyNotice() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'evidence' ? renderPiracyEvidence() : renderPiracyLog()) +
+      (p.sub === 'notice' ? renderPiracyNotice() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'records' ? renderPiracyRecords() : renderPiracyLog()) +
     '</div>';
+  }
+
+  // ── Records (2026-12-05) ────────────────────────────────────────────────
+  // The anti-piracy records export: cases (one per pirate / network) with their
+  // accounts and UPI IDs, takedowns, notices, evidence, leaked Learnyst IDs and
+  // FIR bundles. PRIVATE bucket "piracy-records" (scripts/import-piracy-
+  // records.mjs), served by team-piracy-records.js with links that last an hour.
+  function loadPiracyRecords() {
+    var r = state.piracy.rec;
+    r.loading = true; r.error = null;
+    api('/team-piracy-records').then(function (data) {
+      r.data = data.ready ? data : null; r.error = data.ready ? null : (data.error || 'No records imported yet');
+      r.loaded = true; r.loading = false; r.fetchedAt = Date.now(); render();
+    }).catch(function (err) { r.loading = false; r.loaded = true; r.error = err.message; render(); });
+  }
+  function recLinks(text) {
+    return escapeHtml(text || '').replace(/https?:\/\/t\.me\/[^\s,;)"']+/g, function (u) { return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>'; });
+  }
+  function recMatch(row, q) {
+    if (!q) return true;
+    return Object.keys(row).some(function (k) { return String(row[k] == null ? '' : row[k]).toLowerCase().indexOf(q) !== -1; });
+  }
+  function recFileCard(path, extra) {
+    var d = state.piracy.rec.data, f = (d.files || {})[path];
+    if (!f) return '';
+    return evCardHtml(Object.assign({ path: path, type: f.type, url: f.url, download: f.download, sha256: f.sha256, bytes: f.bytes, stored: f.stored, drive_link: f.drive_link, drive_locked: f.drive_locked }, extra || {}));
+  }
+  function recEvidenceCard(e) {
+    return recFileCard(e.file, { target: e.target, captured_on: e.date_captured, what: e.description, links: e.links });
+  }
+  function recDocLink(path, label) {
+    var d = state.piracy.rec.data, f = (d.files || {})[path];
+    if (!f) return escapeHtml(label || '');
+    var href = f.url || f.drive_link;
+    return href ? '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener">' + escapeHtml(label || path.split('/').pop()) + '</a>' + (f.download ? ' <a class="field-hint" href="' + escapeHtml(f.download) + '">(download)</a>' : '') : escapeHtml(label || '');
+  }
+  function recTable(head, rows) {
+    if (!rows.length) return '<div class="field-hint">None.</div>';
+    return '<div class="students-table-wrap"><table class="students-table pir-table rec-table"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+  function recTakedownRows(list) {
+    return list.map(function (t) {
+      return '<tr><td>' + escapeHtml(t.takedown_id) + '</td><td>' + escapeHtml(t.target || '') + '<div class="field-hint">' + recLinks(t.channel_link_or_id) + '</div></td>' +
+        '<td><span class="rec-st rec-st-' + escapeHtml(String(t.status || '').toLowerCase()) + '">' + escapeHtml(t.status || '') + '</span></td>' +
+        '<td>' + escapeHtml(t.request || '') + '</td><td>' + escapeHtml(t.date_drafted ? pirFmtDate(t.date_drafted) : '') + '</td>' +
+        '<td class="rec-wide">' + recLinks(t.infringing_links) + (t.notes ? '<div class="field-hint">' + escapeHtml(t.notes) + '</div>' : '') + '</td>' +
+        '<td>' + escapeHtml(t.telegram_outcome || '') + '</td></tr>';
+    });
+  }
+  function recAccountRows(list) {
+    return list.map(function (a) {
+      return '<tr><td>' + recLinks(a.account) + '</td><td>' + escapeHtml(a.role || '') + '</td><td>' + escapeHtml(a.suspected_links || '') + '</td><td class="rec-wide">' + escapeHtml(a.key_evidence || '') + '</td></tr>';
+    });
+  }
+  function recNoticeRows(list) {
+    return list.map(function (n) {
+      return '<tr><td>' + recDocLink(n.file, n.notice_id) + '</td><td>' + escapeHtml(n.date_sent ? pirFmtDate(n.date_sent) : '') + '</td><td class="rec-wide">' + recLinks(n.covers) + '</td><td>' + escapeHtml(n.telegram_outcome || '') + '</td></tr>';
+    });
+  }
+  function renderPiracyRecords() {
+    var r = state.piracy.rec;
+    if (!r.loaded) return '<div class="field-hint">Loading records…</div>';
+    if (r.error) return '<div class="msg msg-error">' + escapeHtml(r.error) + '</div>';
+    var d = r.data, q = (r.q || '').trim().toLowerCase();
+    var tds = d.takedowns || [], removed = tds.filter(function (t) { return /removed/i.test(t.status || ''); }).length;
+    var head =
+      '<div class="chal-stats">' +
+        '<div class="chal-stat"><b>' + (d.cases || []).length + '</b><span>cases</span></div>' +
+        '<div class="chal-stat"><b>' + tds.length + '</b><span>takedowns (' + removed + ' removed)</span></div>' +
+        '<div class="chal-stat"><b>' + (d.accounts || []).length + '</b><span>accounts &amp; UPI IDs</span></div>' +
+        '<div class="chal-stat"><b>' + (d.evidence || []).length + '</b><span>evidence files</span></div>' +
+      '</div>' +
+      '<div class="field-hint" style="margin:12px 0;">These records name individuals and carry payment IDs. Admin only: stored in private storage, never on the public site, and links here stop working after an hour. Imported ' + escapeHtml(d.imported_at ? new Date(d.imported_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + ' IST.</div>' +
+      '<div class="tabs ev-view-tabs rec-view-tabs">' + [['cases', 'By case'], ['takedowns', 'Takedowns'], ['accounts', 'Accounts'], ['notices', 'Notices'], ['learnyst', 'Learnyst IDs']].map(function (v) {
+        return '<button type="button" class="tab-btn' + (r.view === v[0] ? ' active' : '') + '" data-recview="' + v[0] + '">' + v[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="chal-toolbar"><input type="search" id="rec-search" placeholder="Search name, account, UPI, link or note" value="' + escapeHtml(r.q || '') + '">' + (r.q ? '<button type="button" class="btn" id="rec-clear">Show all</button>' : '') + '</div>';
+    if (r.view === 'takedowns') return head + recTable(['#', 'Target', 'Status', 'Request', 'Drafted', 'Infringing links', 'Telegram outcome'], recTakedownRows(tds.filter(function (t) { return recMatch(t, q); })));
+    if (r.view === 'accounts') return head + recTable(['Account / UPI', 'Role', 'Suspected links', 'Key evidence'], recAccountRows((d.accounts || []).filter(function (a) { return recMatch(a, q); })));
+    if (r.view === 'notices') return head + recTable(['Notice', 'Sent', 'Covers', 'Telegram outcome'], recNoticeRows((d.notices || []).filter(function (n) { return recMatch(n, q); })));
+    if (r.view === 'learnyst') return head + recTable(['Identifier', 'File', 'Where seen', 'Linked account', 'Seen'], (d.learnyst_ids || []).filter(function (l) { return recMatch(l, q); }).map(function (l) {
+      return '<tr><td class="ev-hash">' + escapeHtml(l.identifier || '') + '</td><td>' + escapeHtml(l.file || '') + '</td><td>' + escapeHtml(l.where_seen || '') + '</td><td>' + escapeHtml(l.linked_account || '') + '</td><td>' + escapeHtml(l.date_seen ? pirFmtDate(l.date_seen) : '') + '</td></tr>';
+    }));
+    var cases = (d.cases || []).filter(function (c) {
+      if (!q) return true;
+      var id = c.case_id;
+      return recMatch(c, q) || (d.accounts || []).concat(tds, d.evidence || []).some(function (x) { return x.case_id === id && recMatch(x, q); });
+    });
+    if (!cases.length) return head + '<div class="field-hint">Nothing matches.</div>';
+    return head + cases.map(function (c) {
+      var id = c.case_id;
+      var acc = (d.accounts || []).filter(function (a) { return a.case_id === id; });
+      var tk = tds.filter(function (t) { return t.case_id === id; });
+      var ev = (d.evidence || []).filter(function (e) { return e.case_id === id; });
+      var nt = (d.notices || []).filter(function (n) { return String(n.case_ids || '').split(/[;,]\s*/).indexOf(id) !== -1; });
+      var fir = (d.fir_bundles || []).filter(function (f) { return f.case_id === id; });
+      var open = !!q || r.open[id];
+      return '<details class="ev-group ev-report" data-reccase="' + escapeHtml(id) + '"' + (open ? ' open' : '') + '>' +
+        '<summary><span>' + escapeHtml(c.name || id) + (c.status ? ' <span class="field-hint">· ' + escapeHtml(c.status) + '</span>' : '') + '</span><span class="field-hint">' + tk.length + ' takedowns · ' + ev.length + ' files</span></summary>' +
+        '<div class="rec-case">' +
+          '<div class="rec-facts"><div><b>Accounts</b> ' + escapeHtml(c.accounts || '-') + '</div>' + (c.upi_ids ? '<div><b>UPI IDs</b> ' + escapeHtml(c.upi_ids) + '</div>' : '') +
+          (fir.length ? '<div><b>FIR bundle</b> ' + fir.map(function (f) { return recDocLink(f.file, f.title); }).join(', ') + '</div>' : '') + '</div>' +
+          (acc.length ? '<h4>Accounts</h4>' + recTable(['Account / UPI', 'Role', 'Suspected links', 'Key evidence'], recAccountRows(acc)) : '') +
+          (tk.length ? '<h4>Takedowns</h4>' + recTable(['#', 'Target', 'Status', 'Request', 'Drafted', 'Infringing links', 'Telegram outcome'], recTakedownRows(tk)) : '') +
+          (nt.length ? '<h4>Notices</h4>' + recTable(['Notice', 'Sent', 'Covers', 'Telegram outcome'], recNoticeRows(nt)) : '') +
+          (ev.length ? '<h4>Evidence</h4><div class="ev-grid ev-grid-flush">' + (open ? ev.map(recEvidenceCard).join('') : '') + '</div>' : '') +
+        '</div></details>';
+    }).join('');
+  }
+  function bindPiracyRecords() {
+    var r = state.piracy.rec;
+    if (!r.loading && (!r.loaded || Date.now() - r.fetchedAt > 50 * 60 * 1000)) loadPiracyRecords();
+    document.querySelectorAll('[data-recview]').forEach(function (b) { b.addEventListener('click', function () { r.view = b.getAttribute('data-recview'); render(); }); });
+    var se = document.getElementById('rec-search');
+    if (se) {
+      var apply = function () { var v = se.value.trim(); if (v === r.q) return; r.q = v; render(); };
+      se.addEventListener('change', apply);
+      se.addEventListener('keydown', function (e) { if (e.key === 'Enter') apply(); });
+    }
+    var cl = document.getElementById('rec-clear');
+    if (cl) cl.addEventListener('click', function () { r.q = ''; render(); });
+    document.querySelectorAll('[data-reccase]').forEach(function (el) {
+      el.addEventListener('toggle', function () {
+        var id = el.getAttribute('data-reccase'), was = !!r.open[id];
+        r.open[id] = el.open;
+        if (el.open && !was) render();
+      });
+    });
   }
 
   // ── Evidence (2026-11-24) ───────────────────────────────────────────────
@@ -7140,6 +7269,7 @@
       b.addEventListener('click', function () { p.sub = 'evidence'; p.ev.q = b.getAttribute('data-link'); p.msg = null; render(); window.scrollTo(0, 0); });
     });
     if (p.sub === 'evidence') bindPiracyEvidence();
+    if (p.sub === 'records') bindPiracyRecords();
     var filter = document.getElementById('pir-filter');
     if (filter) filter.addEventListener('change', function () { p.filter = filter.value; p.logLimit = 50; render(); });
     var search = document.getElementById('pir-search');
