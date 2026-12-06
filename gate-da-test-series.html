@@ -2005,6 +2005,12 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 .mflt-qs li{display:grid;grid-template-columns:28px 128px minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed #bbb}
 .mflt-qs--plain li{grid-template-columns:28px minmax(0,1fr);padding:14px 0}
 .mflt-qs--plain li:last-child{border-bottom:0}
+.mflt-paper-head small{font-family:'DM Mono',ui-monospace,monospace;font-size:12px;color:#555}
+.mflt-qs.mflt-facts{margin:4px 0 2px}
+.mflt-qs.mflt-facts li{display:flex;align-items:baseline;gap:14px;padding:16px 0;border-bottom:1px dashed #bbb}
+.mflt-qs.mflt-facts li:last-child{border-bottom:0}
+.mflt .mflt-facts b:not(#_){font-size:38px;font-weight:800;line-height:1;min-width:100px;letter-spacing:-.01em;color:#111}
+.mflt .mflt-facts span:not(#_){font-size:17px;font-weight:600;color:#111}
 .mflt-qn{font-family:'DM Mono',ui-monospace,monospace;font-size:12px;font-weight:500}
 .mflt-qt{font-size:11.5px;font-weight:700;border:2px solid #111;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .mflt-ql{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -3434,16 +3440,13 @@ function MiniFltBanner() {
             </div>
           </div>
           <div className="mflt-paper">
-            <div className="mflt-paper-head"><b>{nm}</b><span>{mini ? mins + ' min' : lenShort}</span>{!plain && <em>Live now</em>}</div>
+            <div className="mflt-paper-head"><b>{nm}</b>{plain && full !== nm && <small>{full}</small>}{!plain && <><span>{mini ? mins + ' min' : lenShort}</span><em>Live now</em></>}</div>
             {plain ? (
-              <ol className="mflt-qs mflt-qs--plain" aria-hidden="true">
-                {MFLT_LINES.slice(0, 4).map((lines, i) => (
-                  <li key={i}>
-                    <span className="mflt-qn">Q{i + 1}</span>
-                    <span className="mflt-ql">{lines.map((w, j) => <i key={j} style={{ width: w + '%' }}></i>)}</span>
-                  </li>
+              <ul className="mflt-qs mflt-facts" aria-label={nm + ' at a glance'}>
+                {[[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']].map(([a, b2], i) => (
+                  <li key={i}><b>{a}</b><span>{b2}</span></li>
                 ))}
-              </ol>
+              </ul>
             ) : (<>
             <ol className="mflt-qs" aria-hidden="true">
               {rows.map((r, i) => (

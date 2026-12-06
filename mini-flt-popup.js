@@ -97,6 +97,10 @@
     '@media (max-height:500px){.mfp-body{padding:62px 24px 18px}.mfp-h{font-size:24px;max-width:none;margin:10px 0}.mfp-lede{margin-bottom:14px}}' +
     '@media (max-width:360px),(max-height:600px) and (max-width:760px){.mfp-h{font-size:23px;margin:10px 0}.mfp-lede{font-size:14px;line-height:1.5}}' +
     '@media (max-height:620px) and (min-height:501px) and (min-width:761px){.mfp-body{padding:26px 30px 22px}.mfp-qs li{padding:4px 0}.mfp-h{font-size:28px}}' +
+    '@media (min-width:761px){.mfp-body{padding-top:66px}}' +
+    '.mfp-head small{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;color:#555}' +
+    '.mfp-qs.mfp-facts{margin:4px 0 2px}.mfp-qs.mfp-facts li{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px dashed #bbb}.mfp-qs.mfp-facts li:last-child{border-bottom:0}' +
+    '.mfp-facts b{font-size:34px;font-weight:800;line-height:1;min-width:92px;letter-spacing:-.01em}.mfp-facts span{font-size:16px;font-weight:600}' +
     '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp,.mfp-btn{transition:none}.mfp-tag i{animation:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -139,9 +143,9 @@
     // (the tag above says it) and no syllabus chips (the text says it).
     var plain = !mini && m.full;
     if (plain) {
-      rows = LINES.slice(0, 4).map(function (lines, i) {
-        return '<li><span class="mfp-qn">Q' + (i + 1) + '</span>' +
-          '<span class="mfp-ql">' + lines.map(function (w) { return '<i style="width:' + w + '%"></i>'; }).join('') + '</span></li>';
+      // Three facts instead of placeholder question lines ("this card feels meaningless").
+      rows = [[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']].map(function (f) {
+        return '<li><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></li>';
       }).join('');
       topics = '';
     }
@@ -164,8 +168,8 @@
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +
             '</div>' +
             '<div class="mfp-paper" aria-hidden="true">' +
-              '<div class="mfp-head"><b>' + nm + '</b><span>' + (mini ? mins + ' min' : lenShort) + '</span>' + (plain ? '' : '<em>Live now</em>') + '</div>' +
-              '<ol class="mfp-qs' + (plain ? ' mfp-qs--plain' : '') + '">' + rows + '</ol>' + topics +
+              '<div class="mfp-head"><b>' + nm + '</b>' + (plain ? (full !== nm ? '<small>' + full + '</small>' : '') : '<span>' + (mini ? mins + ' min' : lenShort) + '</span><em>Live now</em>') + '</div>' +
+              '<ol class="mfp-qs' + (plain ? ' mfp-facts' : '') + '">' + rows + '</ol>' + topics +
             '</div>' +
           '</div>' +
         '</div>' +
