@@ -35,7 +35,7 @@
   // whoever opens the link, over the saved setting, so it can be checked on
   // the real site before it's switched on in /team. Nothing is saved.
   var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m; }
+  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m; }
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -65,7 +65,7 @@
     '.mfp-head span{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;border:2px solid #111;padding:2px 8px}' +
     '.mfp-head em{font-style:normal;font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:11px;text-transform:uppercase;color:#D42E22;letter-spacing:.06em}' +
     '.mfp-qs{list-style:none;margin:0 0 14px;padding:0}' +
-    '.mfp-qs li{display:grid;grid-template-columns:28px 128px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #bbb}' +
+    '.mfp-qs li{display:grid;grid-template-columns:28px 128px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #bbb}\n.mfp-qs--plain li{grid-template-columns:28px minmax(0,1fr);padding:12px 0}.mfp-qs--plain li:last-child{border-bottom:0}' +
     '.mfp-qn{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px}' +
     '.mfp-qt{font-size:11.5px;font-weight:700;border:2px solid #111;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}' +
     '.mfp-ql{display:flex;flex-direction:column;gap:5px;min-width:0}' +
@@ -130,7 +130,21 @@
     var chips = chipList(m).map(function (t, i) { return '<li><i class="mfp-' + TONES[i % TONES.length] + '"></i>' + esc(t) + '</li>'; }).join('');
     var nm = esc(testName(m)), full = esc(fullName(testName(m)));
     var mini = isMini(m);
+    // Whole hours read as hours (180 -> "3-hour", "3 hrs").
+    var hrs = mins % 60 === 0 ? mins / 60 : 0;
+    var lenAdj = hrs ? hrs + '-hour' : mins + '-minute', lenShort = hrs ? hrs + (hrs > 1 ? ' hrs' : ' hr') : mins + ' min';
     var topics = '<p class="mfp-th">' + (mini ? 'Topics in the live test' : 'Syllabus of the test') + '</p><ul class="mfp-topics">' + chips + '</ul>';
+    // AIMT on the full syllabus (2026-12-06, "make it minimal"): the paper
+    // drawing is just numbered question lines, no subject tags, no LIVE NOW
+    // (the tag above says it) and no syllabus chips (the text says it).
+    var plain = !mini && m.full;
+    if (plain) {
+      rows = LINES.slice(0, 4).map(function (lines, i) {
+        return '<li><span class="mfp-qn">Q' + (i + 1) + '</span>' +
+          '<span class="mfp-ql">' + lines.map(function (w) { return '<i style="width:' + w + '%"></i>'; }).join('') + '</span></li>';
+      }).join('');
+      topics = '';
+    }
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'mfp-backdrop';
@@ -144,14 +158,14 @@
               '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + '<span>' + nm + '</span> free, and see where you stand.</h2>' +
               '<p class="mfp-lede">' + (mini
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
-                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.') + '</p>' +
-              '<div class="mfp-topics-out">' + topics + '</div>' +
+                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
+              (topics ? '<div class="mfp-topics-out">' + topics + '</div>' : '') +
               '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">Take the free test <span aria-hidden="true">→</span></a>' +
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +
             '</div>' +
             '<div class="mfp-paper" aria-hidden="true">' +
-              '<div class="mfp-head"><b>' + nm + '</b><span>' + mins + ' min</span><em>Live now</em></div>' +
-              '<ol class="mfp-qs">' + rows + '</ol>' + topics +
+              '<div class="mfp-head"><b>' + nm + '</b><span>' + (mini ? mins + ' min' : lenShort) + '</span>' + (plain ? '' : '<em>Live now</em>') + '</div>' +
+              '<ol class="mfp-qs' + (plain ? ' mfp-qs--plain' : '') + '">' + rows + '</ol>' + topics +
             '</div>' +
           '</div>' +
         '</div>' +

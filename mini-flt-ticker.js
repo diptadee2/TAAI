@@ -85,7 +85,7 @@
     return {
       custom: false, url: mf.url, label: 'Free ' + full + ' is live: ' + subj + '. Take the free test',
       item: '<span class="mft-item"><b>Free ' + esc(full) + (!isMini(mf) && full !== nm ? ' (' + esc(nm) + ')' : '') + '</b><span class="mft-sep">·</span>' +
-        esc(subj) + '<span class="mft-sep">·</span>' + mins + ' minutes<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
+        esc(subj) + '<span class="mft-sep">·</span>' + (mins % 60 === 0 && !isMini(mf) ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes') + '<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
         '<em>Take the free test →</em></span>'
     };
   }
@@ -150,7 +150,7 @@
   // whoever opens the link, over the saved setting, so it can be checked on
   // the real site before it's switched on in /team. Nothing is saved.
   var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m; }
+  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m; }
   var lastMf = previewed(MINI_FLT_DEFAULT), lastTs = TOP_STRIP_DEFAULT;
   var on = true;
   try { on = localStorage.getItem(ON_KEY) !== '0'; } catch (e) { /* fine */ }

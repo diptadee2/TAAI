@@ -2003,6 +2003,8 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 .mflt-paper-head em{font-style:normal;font-family:'DM Mono',ui-monospace,monospace;font-size:11px;text-transform:uppercase;color:#D42E22;letter-spacing:.06em}
 .mflt-qs{list-style:none;margin:0 0 16px;padding:0}
 .mflt-qs li{display:grid;grid-template-columns:28px 128px minmax(0,1fr);gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed #bbb}
+.mflt-qs--plain li{grid-template-columns:28px minmax(0,1fr);padding:14px 0}
+.mflt-qs--plain li:last-child{border-bottom:0}
 .mflt-qn{font-family:'DM Mono',ui-monospace,monospace;font-size:12px;font-weight:500}
 .mflt-qt{font-size:11.5px;font-weight:700;border:2px solid #111;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .mflt-ql{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -3393,7 +3395,7 @@ const MFLT_TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
 const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
 // ?aimt-preview: the AIMT 1 version to whoever opens the link (see /mini-flt-popup.js).
 const AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-const mfltPreviewed = m => AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m;
+const mfltPreviewed = m => AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
@@ -3408,6 +3410,12 @@ function MiniFltBanner() {
   const subs = m.full ? ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'] : m.topics;
   const chips = m.full ? ['Full GATE DA syllabus'] : m.topics;
   const n = subs.length;
+  const hrs = mins % 60 === 0 ? mins / 60 : 0;
+  const lenAdj = hrs ? hrs + '-hour' : mins + '-minute';
+  // Full-syllabus AIMT (2026-12-06, "make it minimal"): plain question lines,
+  // no subject tags, no LIVE NOW, no syllabus chips.
+  const plain = !mini && !!m.full;
+  const lenShort = hrs ? hrs + (hrs > 1 ? ' hrs' : ' hr') : mins + ' min';
   // Six sample questions with the topics shuffled, so the paper reads as mixed.
   const rows = MFLT_LINES.map((lines, i) => ({ t: m.full ? i % n : (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n, lines }));
   return (
@@ -3419,14 +3427,24 @@ function MiniFltBanner() {
             <h2 className="mflt-h">Take {mini ? 'the ' : ''}<span>{nm}</span> free, and see where you stand.</h2>
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
-              : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.'}</p>
+              : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url}>Take the free test <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">Open to every GATE DA aspirant.</span>
             </div>
           </div>
           <div className="mflt-paper">
-            <div className="mflt-paper-head"><b>{nm}</b><span>{mins} min</span><em>Live now</em></div>
+            <div className="mflt-paper-head"><b>{nm}</b><span>{mini ? mins + ' min' : lenShort}</span>{!plain && <em>Live now</em>}</div>
+            {plain ? (
+              <ol className="mflt-qs mflt-qs--plain" aria-hidden="true">
+                {MFLT_LINES.slice(0, 4).map((lines, i) => (
+                  <li key={i}>
+                    <span className="mflt-qn">Q{i + 1}</span>
+                    <span className="mflt-ql">{lines.map((w, j) => <i key={j} style={{ width: w + '%' }}></i>)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (<>
             <ol className="mflt-qs" aria-hidden="true">
               {rows.map((r, i) => (
                 <li key={i}>
@@ -3440,6 +3458,7 @@ function MiniFltBanner() {
             <ul className="mflt-topics">
               {chips.map((t, i) => <li key={i}><i className={'mflt-' + MFLT_TONES[i % MFLT_TONES.length]} aria-hidden="true"></i>{t}</li>)}
             </ul>
+            </>)}
           </div>
           <div className="mflt-free" aria-hidden="true"><span className="mflt-fs"></span><span className="mflt-fb"></span><span className="mflt-fi">FREE</span></div>
         </div>
