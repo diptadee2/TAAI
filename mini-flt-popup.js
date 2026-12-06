@@ -165,7 +165,7 @@
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
                 : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
               (topics ? '<div class="mfp-topics-out">' + topics + '</div>' : '') +
-              '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">Take the free test <span aria-hidden="true">→</span></a>' +
+              '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">' + (mini ? 'Take the free test' : 'Take the test') + ' <span aria-hidden="true">→</span></a>' +
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +
             '</div>' +
             '<div class="mfp-paper" aria-hidden="true">' +

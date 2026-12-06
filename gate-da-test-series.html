@@ -3438,7 +3438,7 @@ function MiniFltBanner() {
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             <div className="mflt-cta">
-              <a className="mflt-btn" href={m.url}>Take the free test <span aria-hidden="true">→</span></a>
+              <a className="mflt-btn" href={m.url}>{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">Open to every GATE DA aspirant.</span>
             </div>
           </div>
