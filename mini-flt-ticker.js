@@ -15,7 +15,8 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
-    name: 'AIMT 1',
+    name: 'Mini FLT',
+    full: false,
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90
@@ -53,7 +54,12 @@
     '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i{animation:none}.mft{transition:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function usable(m) { return m && m.enabled && m.url && m.topics && m.topics.length; }
+  // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
+  // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
+  function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
+  function testName(m) { return (m && m.name) || 'Mini FLT'; }
+  function fullName(n) { var x = /^AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India Mock Test ' + x[1] : n; }
+  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
   function remember(on, darkStyle) {
     try { localStorage.setItem(ON_KEY, on ? '1' : '0'); localStorage.setItem(STYLE_KEY, darkStyle ? 'dark' : 'light'); } catch (e) { /* fine */ }
   }
@@ -74,11 +80,12 @@
     }
     if (!usable(mf)) return null;
     var mins = (mf.minutes >= 10 && mf.minutes <= 300) ? Math.round(mf.minutes) : 90;
-    var nm = mf.name || 'AIMT 1', x = /^AIMT\s*(\d+)$/i.exec(nm), full = x ? 'All India Mock Test ' + x[1] : nm;
+    var nm = testName(mf), full = isMini(mf) ? 'All India Mini FLT' : fullName(nm);
+    var subj = mf.full ? 'Full GATE DA syllabus' : mf.topics.join(', ');
     return {
-      custom: false, url: mf.url, label: 'Free ' + full + ' is live: ' + mf.topics.join(', ') + '. Take the free test',
-      item: '<span class="mft-item"><b>Free ' + esc(full) + (full !== nm ? ' (' + esc(nm) + ')' : '') + '</b><span class="mft-sep">·</span>' +
-        esc(mf.topics.join(', ')) + '<span class="mft-sep">·</span>' + mins + ' minutes<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
+      custom: false, url: mf.url, label: 'Free ' + full + ' is live: ' + subj + '. Take the free test',
+      item: '<span class="mft-item"><b>Free ' + esc(full) + (!isMini(mf) && full !== nm ? ' (' + esc(nm) + ')' : '') + '</b><span class="mft-sep">·</span>' +
+        esc(subj) + '<span class="mft-sep">·</span>' + mins + ' minutes<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
         '<em>Take the free test →</em></span>'
     };
   }

@@ -5864,7 +5864,8 @@
   // has been saved.
   var MINI_FLT_DEFAULT = {
     enabled: true,
-    name: 'AIMT 1',
+    name: 'Mini FLT',
+    full: false,
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90,
@@ -5884,8 +5885,9 @@
         '<label class="site-setting-switch" for="mflt-enabled"><input type="checkbox" id="mflt-enabled"' + (m.enabled ? ' checked' : '') + dis + '><span class="site-setting-switch-track"></span></label>' +
       '</div>' +
       '<div class="field" style="margin-top:12px;"><label for="mflt-name">Test name</label>' +
-        '<input type="text" id="mflt-name" maxlength="30" value="' + escapeHtml(m.name || 'AIMT 1') + '" style="max-width:220px"' + dis + '>' +
-        '<div class="field-hint">Write it as "AIMT 2" and the site spells it out as "All India Mock Test 2".</div></div>' +
+        '<input type="text" id="mflt-name" maxlength="30" value="' + escapeHtml(m.name || 'Mini FLT') + '" style="max-width:220px"' + dis + '>' +
+        '<div class="field-hint">"Mini FLT" keeps the Mini FLT wording. Write "AIMT 1" and the site says "All India Mock Test 1".</div></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;"><input type="checkbox" id="mflt-full"' + (m.full ? ' checked' : '') + dis + '> Full GATE DA syllabus (the subjects box below is then ignored)</label>' +
       '<div class="field" style="margin-top:12px;"><label for="mflt-topics">Syllabus (subjects in the test)</label>' +
         '<input type="text" id="mflt-topics" value="' + escapeHtml((m.topics || []).join(', ')) + '"' + dis + '>' +
         '<div class="field-hint">Separate with commas, up to 6. Example: Linear Algebra, Python, Machine Learning</div></div>' +
@@ -5905,7 +5907,8 @@
     var ss = state.siteSettings;
     var val = {
       enabled: document.getElementById('mflt-enabled').checked,
-      name: document.getElementById('mflt-name').value.trim() || 'AIMT 1',
+      name: document.getElementById('mflt-name').value.trim() || 'Mini FLT',
+      full: document.getElementById('mflt-full').checked,
       topics: document.getElementById('mflt-topics').value.split(',').map(function (t) { return t.trim(); }).filter(Boolean),
       url: document.getElementById('mflt-url').value.trim(),
       minutes: Number(document.getElementById('mflt-minutes').value) || 90,

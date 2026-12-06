@@ -3380,7 +3380,8 @@ class ErrorBoundary extends React.Component {
 // banner doesn't pop in late.
 const MINI_FLT_DEFAULT = {
   enabled: true,
-  name: 'AIMT 1',
+  name: 'Mini FLT',
+  full: false,
   topics: ['Linear Algebra', 'Python', 'Machine Learning'],
   url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
   minutes: 90,
@@ -3393,22 +3394,29 @@ const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
 function MiniFltBanner() {
   const [m, setM] = React.useState(MINI_FLT_DEFAULT);
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(d.miniFlt); }); }, []);
-  if (!m || !m.enabled || !m.url || !(m.topics && m.topics.length)) return null;
+  if (!m || !m.enabled || !m.url || !(m.full || (m.topics && m.topics.length))) return null;
   const mins = (m.minutes >= 10 && m.minutes <= 300) ? Math.round(m.minutes) : 90;
-  const nm = m.name || 'AIMT 1';
+  // Wording by test name (2026-12-06): 'Mini FLT' keeps the original copy,
+  // 'AIMT 1' reads as All India Mock Test 1; full = whole GATE DA syllabus.
+  const nm = m.name || 'Mini FLT';
+  const mini = /^mini\s*flt$/i.test(nm);
   const xm = /^AIMT\s*(\d+)$/i.exec(nm);
   const full = xm ? 'All India Mock Test ' + xm[1] : nm;
-  const n = m.topics.length;
+  const subs = m.full ? ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'] : m.topics;
+  const chips = m.full ? ['Full GATE DA syllabus'] : m.topics;
+  const n = subs.length;
   // Six sample questions with the topics shuffled, so the paper reads as mixed.
-  const rows = MFLT_LINES.map((lines, i) => ({ t: (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n, lines }));
+  const rows = MFLT_LINES.map((lines, i) => ({ t: m.full ? i % n : (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n, lines }));
   return (
     <section className="mflt-section" id="mini-flt">
       <div className="container">
         <div className="mflt fade-in">
           <div className="mflt-main">
             <span className="mflt-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>
-            <h2 className="mflt-h">Take <span>{nm}</span> free, and see where you stand.</h2>
-            <p className="mflt-lede">{full !== nm ? nm + ' is ' + full + ': one ' : 'One '}{mins}-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.</p>
+            <h2 className="mflt-h">Take {mini ? 'the ' : ''}<span>{nm}</span> free, and see where you stand.</h2>
+            <p className="mflt-lede">{mini
+              ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
+              : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.'}</p>
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url}>Take the free test <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">Open to every GATE DA aspirant.</span>
@@ -3420,14 +3428,14 @@ function MiniFltBanner() {
               {rows.map((r, i) => (
                 <li key={i}>
                   <span className="mflt-qn">Q{i + 1}</span>
-                  <span className={'mflt-qt mflt-' + MFLT_TONES[r.t % MFLT_TONES.length]}>{m.topics[r.t]}</span>
+                  <span className={'mflt-qt mflt-' + MFLT_TONES[r.t % MFLT_TONES.length]}>{subs[r.t]}</span>
                   <span className="mflt-ql">{r.lines.map((w, j) => <i key={j} style={{ width: w + '%' }}></i>)}</span>
                 </li>
               ))}
             </ol>
-            <p className="mflt-topics-h">Syllabus of the test</p>
+            <p className="mflt-topics-h">{mini ? 'Topics in the live test' : 'Syllabus of the test'}</p>
             <ul className="mflt-topics">
-              {m.topics.map((t, i) => <li key={i}><i className={'mflt-' + MFLT_TONES[i % MFLT_TONES.length]} aria-hidden="true"></i>{t}</li>)}
+              {chips.map((t, i) => <li key={i}><i className={'mflt-' + MFLT_TONES[i % MFLT_TONES.length]} aria-hidden="true"></i>{t}</li>)}
             </ul>
           </div>
           <div className="mflt-free" aria-hidden="true"><span className="mflt-fs"></span><span className="mflt-fb"></span><span className="mflt-fi">FREE</span></div>

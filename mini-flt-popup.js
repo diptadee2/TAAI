@@ -16,14 +16,21 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
-    name: 'AIMT 1',
+    name: 'Mini FLT',
+    full: false,
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90
   };
-  // "AIMT 1" -> "All India Mock Test 1"; any other name is shown as it is.
+  // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
+  // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
+  var FULL_SUBJECTS = ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'];
+  function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
+  function testName(m) { return (m && m.name) || 'Mini FLT'; }
   function fullName(n) { var x = /^AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India Mock Test ' + x[1] : n; }
-  function testName(m) { return (m && m.name) || 'AIMT 1'; }
+  function chipList(m) { return m.full ? ['Full GATE DA syllabus'] : m.topics; }
+  function rowSubjects(m) { return m.full ? FULL_SUBJECTS : m.topics; }
+  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -88,7 +95,6 @@
     '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp,.mfp-btn{transition:none}.mfp-tag i{animation:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function usable(m) { return m && m.enabled && m.url && m.topics && m.topics.length; }
 
   var el = null, lastFocus = null, prevOverflow = '';
   function onKey(e) { if (e.key === 'Escape') close(); }
@@ -110,15 +116,16 @@
       var st = document.createElement('style'); st.id = 'mfp-css'; st.textContent = CSS; document.head.appendChild(st);
     }
     var mins = (m.minutes >= 10 && m.minutes <= 300) ? Math.round(m.minutes) : 90;
-    var n = m.topics.length;
+    var subs = rowSubjects(m), n = subs.length;
     var rows = LINES.map(function (lines, i) {
-      var t = (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n;
-      return '<li><span class="mfp-qn">Q' + (i + 1) + '</span><span class="mfp-qt mfp-' + TONES[t % TONES.length] + '">' + esc(m.topics[t]) + '</span>' +
+      var t = m.full ? i % n : (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n;
+      return '<li><span class="mfp-qn">Q' + (i + 1) + '</span><span class="mfp-qt mfp-' + TONES[t % TONES.length] + '">' + esc(subs[t]) + '</span>' +
         '<span class="mfp-ql">' + lines.map(function (w) { return '<i style="width:' + w + '%"></i>'; }).join('') + '</span></li>';
     }).join('');
-    var chips = m.topics.map(function (t, i) { return '<li><i class="mfp-' + TONES[i % TONES.length] + '"></i>' + esc(t) + '</li>'; }).join('');
+    var chips = chipList(m).map(function (t, i) { return '<li><i class="mfp-' + TONES[i % TONES.length] + '"></i>' + esc(t) + '</li>'; }).join('');
     var nm = esc(testName(m)), full = esc(fullName(testName(m)));
-    var topics = '<p class="mfp-th">Syllabus of the test</p><ul class="mfp-topics">' + chips + '</ul>';
+    var mini = isMini(m);
+    var topics = '<p class="mfp-th">' + (mini ? 'Topics in the live test' : 'Syllabus of the test') + '</p><ul class="mfp-topics">' + chips + '</ul>';
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'mfp-backdrop';
@@ -129,8 +136,10 @@
           '<div class="mfp-body">' +
             '<div class="mfp-main">' +
               '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
-              '<h2 class="mfp-h" id="mfp-title">Take <span>' + nm + '</span> free, and see where you stand.</h2>' +
-              '<p class="mfp-lede">' + (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.</p>' +
+              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + '<span>' + nm + '</span> free, and see where you stand.</h2>' +
+              '<p class="mfp-lede">' + (mini
+                ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
+                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.') + '</p>' +
               '<div class="mfp-topics-out">' + topics + '</div>' +
               '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">Take the free test <span aria-hidden="true">→</span></a>' +
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +

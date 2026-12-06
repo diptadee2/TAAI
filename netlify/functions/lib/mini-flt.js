@@ -7,7 +7,8 @@
 // index.html and progress.js.
 export const MINI_FLT_DEFAULT = {
   enabled: true,
-  name: 'AIMT 1',
+  name: 'Mini FLT',
+  full: false,
   topics: ['Linear Algebra', 'Python', 'Machine Learning'],
   url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
   minutes: 90,
@@ -25,17 +26,20 @@ export function cleanMiniFlt(raw) {
   const url = String(raw.url || '').trim();
   if (url && !/^https:\/\/learn\.taai\.live\//.test(url)) return { error: 'the test link must start with https://learn.taai.live/' };
   if (url.length > 600) return { error: 'the test link is too long' };
-  if (enabled && !topics.length) return { error: 'add at least one topic before switching it on' };
+  // full: the whole GATE DA syllabus (2026-12-06, for AIMT); no topics needed.
+  const full = raw.full === true;
+  if (enabled && !full && !topics.length) return { error: 'add at least one topic before switching it on' };
   if (enabled && !url) return { error: 'add the test link before switching it on' };
   // Test length (2026-11-23), shown as "90-minute paper" / "90 min". Older
   // saved values have none: 90.
   let minutes = raw.minutes == null || raw.minutes === '' ? 90 : Number(raw.minutes);
   if (!Number.isInteger(minutes) || minutes < 10 || minutes > 300) return { error: 'test length must be a whole number of minutes, 10 to 300' };
-  // Test name (2026-12-06, the free test became AIMT 1, All India Mock Test 1).
-  // Older saved values have none: 'AIMT 1'.
-  const name = String(raw.name == null ? '' : raw.name).replace(/\s+/g, ' ').trim() || 'AIMT 1';
+  // Test name (2026-12-06, for AIMT 1, All India Mock Test 1). Older saved
+  // values have none: 'Mini FLT', so the live site keeps the Mini FLT wording
+  // until the name is changed in /team.
+  const name = String(raw.name == null ? '' : raw.name).replace(/\s+/g, ' ').trim() || 'Mini FLT';
   if (name.length > 30) return { error: 'the test name must be 30 characters or fewer' };
-  return { value: { enabled, name, topics, url, minutes } };
+  return { value: { enabled, name, full, topics, url, minutes } };
 }
 
 // What the public endpoint returns, from a site_settings row (or null).
