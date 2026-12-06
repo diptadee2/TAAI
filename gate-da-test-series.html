@@ -3430,7 +3430,7 @@ function MiniFltBanner() {
         <div className="mflt fade-in">
           <div className="mflt-main">
             <span className="mflt-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>
-            <h2 className="mflt-h">Take {mini ? 'the ' : ''}<span>{nm}</span> free, and see where you stand.</h2>
+            <h2 className="mflt-h">Take {mini ? 'the ' : ''}<span>{mini ? nm : nm.replace(/\s*\d+$/, '')}</span> free, and see where you stand.</h2>
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
@@ -3440,7 +3440,7 @@ function MiniFltBanner() {
             </div>
           </div>
           <div className="mflt-paper">
-            <div className="mflt-paper-head"><b>{nm}</b>{plain && full !== nm && <small>{full}</small>}{!plain && <><span>{mini ? mins + ' min' : lenShort}</span><em>Live now</em></>}</div>
+            <div className="mflt-paper-head"><b>{plain ? full : nm}</b>{!plain && <><span>{mini ? mins + ' min' : lenShort}</span><em>Live now</em></>}</div>
             {plain ? (
               <ul className="mflt-qs mflt-facts" aria-label={nm + ' at a glance'}>
                 {[[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']].map(([a, b2], i) => (

@@ -159,7 +159,7 @@
           '<div class="mfp-body">' +
             '<div class="mfp-main">' +
               '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
-              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + '<span>' + nm + '</span> free, and see where you stand.</h2>' +
+              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + '<span>' + (mini ? nm : nm.replace(/\s*\d+$/, '')) + '</span> free, and see where you stand.</h2>' +
               '<p class="mfp-lede">' + (mini
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
                 : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
@@ -168,7 +168,7 @@
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +
             '</div>' +
             '<div class="mfp-paper" aria-hidden="true">' +
-              '<div class="mfp-head"><b>' + nm + '</b>' + (plain ? (full !== nm ? '<small>' + full + '</small>' : '') : '<span>' + (mini ? mins + ' min' : lenShort) + '</span><em>Live now</em>') + '</div>' +
+              '<div class="mfp-head"><b>' + (plain ? full : nm) + '</b>' + (plain ? '' : '<span>' + (mini ? mins + ' min' : lenShort) + '</span><em>Live now</em>') + '</div>' +
               '<ol class="mfp-qs' + (plain ? ' mfp-facts' : '') + '">' + rows + '</ol>' + topics +
             '</div>' +
           '</div>' +
