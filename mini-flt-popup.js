@@ -98,7 +98,7 @@
     '@media (max-width:360px),(max-height:600px) and (max-width:760px){.mfp-h{font-size:23px;margin:10px 0}.mfp-lede{font-size:14px;line-height:1.5}}' +
     '@media (max-height:620px) and (min-height:501px) and (min-width:761px){.mfp-body{padding:26px 30px 22px}.mfp-qs li{padding:4px 0}.mfp-h{font-size:28px}}' +
     '@media (min-width:761px){.mfp-body{padding-top:66px}}' +
-    '.mfp-h .mfp-num{display:inline-block;background:#FF5FA2;color:#111;border:3px solid #111;padding:0 .22em;margin:-3px -11px -3px .08em;line-height:1.05;transform:rotate(4deg)}' +
+    '.mfp-h .mfp-split{display:inline-flex;align-items:stretch;padding:0;vertical-align:baseline}.mfp-split i{font-style:normal;padding:0 10px}.mfp-split .mfp-num{display:flex;align-items:center;background:#FF5FA2;border-left:3px solid #111;padding:0 12px}' +
     '.mfp-head small{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;color:#555}' +
     '.mfp-qs.mfp-facts{margin:4px 0 2px}.mfp-qs.mfp-facts li{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px dashed #bbb}.mfp-qs.mfp-facts li:last-child{border-bottom:0}' +
     '.mfp-facts b{font-size:34px;font-weight:800;line-height:1;min-width:92px;letter-spacing:-.01em}.mfp-facts span{font-size:16px;font-weight:600}' +
@@ -160,7 +160,7 @@
           '<div class="mfp-body">' +
             '<div class="mfp-main">' +
               '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
-              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + '<span>' + (mini ? esc(nm) : esc(nm).replace(/\s*(\d+)$/, ' <b class="mfp-num">$1</b>')) + '</span> free, and see where you stand.</h2>' +
+              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + (mini || !/\d+$/.test(nm) ? '<span>' + esc(nm) + '</span>' : '<span class="mfp-split"><i>' + esc(nm.replace(/\s*\d+$/, '')) + '</i><b class="mfp-num">' + esc(nm.match(/\d+$/)[0]) + '</b></span>') + ' free, and see where you stand.</h2>' +
               '<p class="mfp-lede">' + (mini
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
                 : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +

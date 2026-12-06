@@ -1990,7 +1990,9 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 @keyframes mflt-blink{50%{opacity:.25}}
 .mflt .mflt-h:not(#_){font-family:'Poppins',Arial,sans-serif;font-size:clamp(28px,3.6vw,44px);line-height:1.08;margin:14px 0 16px;font-weight:700;color:#111;max-width:17ch;text-wrap:balance;letter-spacing:-.01em}
 .mflt .mflt-h span{background:#fff;border:3px solid #111;padding:0 8px;display:inline-block;transform:rotate(-1.5deg)}
-.mflt-h .mflt-num{display:inline-block;background:#FF5FA2;color:#111;border:3px solid #111;padding:0 .22em;margin:-3px -11px -3px .08em;line-height:1.05;transform:rotate(4deg)}
+.mflt-h .mflt-split{display:inline-flex;align-items:stretch;padding:0;vertical-align:baseline}
+.mflt-split i{font-style:normal;padding:0 10px}
+.mflt-split .mflt-num{display:flex;align-items:center;background:#FF5FA2;border-left:3px solid #111;padding:0 12px}
 .mflt .mflt-lede:not(#_){font-size:16px;line-height:1.55;font-weight:500;max-width:46ch;margin:0 0 24px;color:#111}
 .mflt-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
 .mflt .mflt-btn:not(#_){display:inline-flex;align-items:center;gap:10px;background:#111;color:#fff;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border:3px solid #111;box-shadow:4px 4px 0 #fff;border-radius:0;transition:transform .12s,box-shadow .12s}
@@ -3431,7 +3433,7 @@ function MiniFltBanner() {
         <div className="mflt fade-in">
           <div className="mflt-main">
             <span className="mflt-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>
-            <h2 className="mflt-h">Take {mini ? 'the ' : ''}<span>{mini ? nm : <>{nm.replace(/\s*\d+$/, '')}{/\d+$/.test(nm) && <> <b className="mflt-num">{nm.match(/\d+$/)[0]}</b></>}</>}</span> free, and see where you stand.</h2>
+            <h2 className="mflt-h">Take {mini ? 'the ' : ''}{mini || !/\d+$/.test(nm) ? <span>{nm}</span> : <span className="mflt-split"><i>{nm.replace(/\s*\d+$/, '')}</i><b className="mflt-num">{nm.match(/\d+$/)[0]}</b></span>} free, and see where you stand.</h2>
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
