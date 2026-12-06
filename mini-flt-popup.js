@@ -1,4 +1,5 @@
-// Free All India Mini FLT popup (2026-11-23).
+// Free test popup (2026-11-23 as the Mini FLT; AIMT 1, All India Mock Test 1,
+// since 2026-12-06; the name comes from /team).
 //
 // Shared by the home page, the test series page and the progress tracker.
 //   <script src="/mini-flt-popup.js" data-auto defer></script>
@@ -15,10 +16,14 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
+    name: 'AIMT 1',
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90
   };
+  // "AIMT 1" -> "All India Mock Test 1"; any other name is shown as it is.
+  function fullName(n) { var x = /^AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India Mock Test ' + x[1] : n; }
+  function testName(m) { return (m && m.name) || 'AIMT 1'; }
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -112,7 +117,8 @@
         '<span class="mfp-ql">' + lines.map(function (w) { return '<i style="width:' + w + '%"></i>'; }).join('') + '</span></li>';
     }).join('');
     var chips = m.topics.map(function (t, i) { return '<li><i class="mfp-' + TONES[i % TONES.length] + '"></i>' + esc(t) + '</li>'; }).join('');
-    var topics = '<p class="mfp-th">Topics in the live test</p><ul class="mfp-topics">' + chips + '</ul>';
+    var nm = esc(testName(m)), full = esc(fullName(testName(m)));
+    var topics = '<p class="mfp-th">Syllabus of the test</p><ul class="mfp-topics">' + chips + '</ul>';
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'mfp-backdrop';
@@ -123,14 +129,14 @@
           '<div class="mfp-body">' +
             '<div class="mfp-main">' +
               '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
-              '<h2 class="mfp-h" id="mfp-title">Take the <span>Mini FLT</span> free, and see where you stand.</h2>' +
-              '<p class="mfp-lede">Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.</p>' +
+              '<h2 class="mfp-h" id="mfp-title">Take <span>' + nm + '</span> free, and see where you stand.</h2>' +
+              '<p class="mfp-lede">' + (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + mins + '-minute paper set the way the real GATE DA paper is, taken by aspirants from across India.</p>' +
               '<div class="mfp-topics-out">' + topics + '</div>' +
               '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">Take the free test <span aria-hidden="true">→</span></a>' +
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +
             '</div>' +
             '<div class="mfp-paper" aria-hidden="true">' +
-              '<div class="mfp-head"><b>Mini FLT</b><span>' + mins + ' min</span><em>Live now</em></div>' +
+              '<div class="mfp-head"><b>' + nm + '</b><span>' + mins + ' min</span><em>Live now</em></div>' +
               '<ol class="mfp-qs">' + rows + '</ol>' + topics +
             '</div>' +
           '</div>' +

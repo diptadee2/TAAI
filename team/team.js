@@ -5864,6 +5864,7 @@
   // has been saved.
   var MINI_FLT_DEFAULT = {
     enabled: true,
+    name: 'AIMT 1',
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90,
@@ -5873,16 +5874,19 @@
     var ss = state.siteSettings;
     var m = ss.miniFlt || MINI_FLT_DEFAULT;
     var dis = ss.mfltSaving ? ' disabled' : '';
-    return '<h3 style="margin:28px 0 6px;font-size:16px;">Free Mini FLT promo</h3>' +
-      '<div class="field-hint" style="margin-bottom:10px;">The free test popup (once per browser on the home page, and once on the progress tracker after the 2 AM Club winners), the card on the test series page, and the top strip when it\'s set to show the Mini FLT. Change the topics, link and length when a new Mini FLT goes live: a new link shows the popup once more to everyone. Changes show on the site within about a minute.</div>' +
+    return '<h3 style="margin:28px 0 6px;font-size:16px;">Free test promo (AIMT)</h3>' +
+      '<div class="field-hint" style="margin-bottom:10px;">The free test popup (once per browser on the home page, and once on the progress tracker after the 2 AM Club winners), the card on the test series page, and the top strip when it\'s set to show the free test. Change the name, syllabus, link and length when a new test goes live: a new link shows the popup once more to everyone. Changes show on the site within about a minute.</div>' +
       (ss.mfltError ? '<div class="msg msg-error">' + escapeHtml(ss.mfltError) + '</div>' : '') +
       (ss.mfltMsg ? '<div class="msg msg-ok">' + escapeHtml(ss.mfltMsg) + '</div>' : '') +
       '<div class="site-setting-row">' +
-        '<div class="site-setting-info"><div class="site-setting-title">Show the Mini FLT promo</div>' +
+        '<div class="site-setting-info"><div class="site-setting-title">Show the free test promo</div>' +
         '<div class="field-hint">Switch off to hide it everywhere, for example between tests.</div></div>' +
         '<label class="site-setting-switch" for="mflt-enabled"><input type="checkbox" id="mflt-enabled"' + (m.enabled ? ' checked' : '') + dis + '><span class="site-setting-switch-track"></span></label>' +
       '</div>' +
-      '<div class="field" style="margin-top:12px;"><label for="mflt-topics">Topics in the live test</label>' +
+      '<div class="field" style="margin-top:12px;"><label for="mflt-name">Test name</label>' +
+        '<input type="text" id="mflt-name" maxlength="30" value="' + escapeHtml(m.name || 'AIMT 1') + '" style="max-width:220px"' + dis + '>' +
+        '<div class="field-hint">Write it as "AIMT 2" and the site spells it out as "All India Mock Test 2".</div></div>' +
+      '<div class="field" style="margin-top:12px;"><label for="mflt-topics">Syllabus (subjects in the test)</label>' +
         '<input type="text" id="mflt-topics" value="' + escapeHtml((m.topics || []).join(', ')) + '"' + dis + '>' +
         '<div class="field-hint">Separate with commas, up to 6. Example: Linear Algebra, Python, Machine Learning</div></div>' +
       '<div class="field" style="margin-top:12px;"><label for="mflt-url">Test link</label>' +
@@ -5892,7 +5896,7 @@
         '<input type="number" id="mflt-minutes" min="10" max="300" step="1" value="' + escapeHtml(String(m.minutes || 90)) + '" style="max-width:140px"' + dis + '>' +
         '<div class="field-hint">Shown as "a 90-minute paper" and "90 min".</div></div>' +
       '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">' +
-        '<button type="button" class="btn btn-primary" id="mflt-save"' + dis + '>' + (ss.mfltSaving ? 'Saving…' : 'Save Mini FLT promo') + '</button>' +
+        '<button type="button" class="btn btn-primary" id="mflt-save"' + dis + '>' + (ss.mfltSaving ? 'Saving…' : 'Save free test promo') + '</button>' +
         '<a class="btn" id="mflt-open" href="' + escapeHtml(m.url || '#') + '" target="_blank" rel="noopener">Open test link</a>' +
       '</div>';
   }
@@ -5901,6 +5905,7 @@
     var ss = state.siteSettings;
     var val = {
       enabled: document.getElementById('mflt-enabled').checked,
+      name: document.getElementById('mflt-name').value.trim() || 'AIMT 1',
       topics: document.getElementById('mflt-topics').value.split(',').map(function (t) { return t.trim(); }).filter(Boolean),
       url: document.getElementById('mflt-url').value.trim(),
       minutes: Number(document.getElementById('mflt-minutes').value) || 90,
@@ -5927,7 +5932,7 @@
     var dis = ss.stripSaving ? ' disabled' : '';
     var custom = t.mode === 'custom';
     return '<h3 style="margin:28px 0 6px;font-size:16px;">Top strip</h3>' +
-      '<div class="field-hint" style="margin-bottom:10px;">The rolling strip at the very top of every main page and the progress tracker (dark there). Show the Mini FLT, or your own announcement. Changes show on the site within about a minute.</div>' +
+      '<div class="field-hint" style="margin-bottom:10px;">The rolling strip at the very top of every main page and the progress tracker (dark there). Show the free test, or your own announcement. Changes show on the site within about a minute.</div>' +
       (ss.stripError ? '<div class="msg msg-error">' + escapeHtml(ss.stripError) + '</div>' : '') +
       (ss.stripMsg ? '<div class="msg msg-ok">' + escapeHtml(ss.stripMsg) + '</div>' : '') +
       '<div class="site-setting-row">' +
@@ -5937,7 +5942,7 @@
       '</div>' +
       '<div class="field" style="margin-top:12px;"><label for="strip-mode">What it shows</label>' +
         '<select id="strip-mode"' + dis + '>' +
-          '<option value="mini_flt"' + (custom ? '' : ' selected') + '>The Mini FLT (from the setting above; a tap opens the Mini FLT card)</option>' +
+          '<option value="mini_flt"' + (custom ? '' : ' selected') + '>The free test (from the setting above; a tap opens its card)</option>' +
           '<option value="custom"' + (custom ? ' selected' : '') + '>My own announcement (a tap goes to the link)</option>' +
         '</select></div>' +
       '<div id="strip-custom-fields"' + (custom ? '' : ' hidden') + '>' +
@@ -5977,7 +5982,7 @@
       render();
     }).catch(function (err) {
       ss.stripSaving = false;
-      ss.stripError = /top_strip/.test(err.message) ? 'The database column for this isn\'t set up yet (run the SQL at the end of supabase/schema.sql). Until then the strip shows the Mini FLT.' : err.message;
+      ss.stripError = /top_strip/.test(err.message) ? 'The database column for this isn\'t set up yet (run the SQL at the end of supabase/schema.sql). Until then the strip shows the free test.' : err.message;
       render();
     });
   }

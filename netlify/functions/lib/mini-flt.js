@@ -1,4 +1,5 @@
-// Free All India Mini FLT promo (2026-11-23). One settings object, stored in
+// Free test promo (2026-11-23 as the Mini FLT; since 2026-12-06 AIMT 1,
+// All India Mock Test 1; the name is a setting). One settings object, stored in
 // site_settings.mini_flt (JSONB) and edited in /team > Site data > Settings.
 // Shown as a banner on the test series page and home page, and as a strip on
 // the progress tracker. DEFAULT is used until the column exists or nothing has
@@ -6,6 +7,7 @@
 // index.html and progress.js.
 export const MINI_FLT_DEFAULT = {
   enabled: true,
+  name: 'AIMT 1',
   topics: ['Linear Algebra', 'Python', 'Machine Learning'],
   url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
   minutes: 90,
@@ -29,7 +31,11 @@ export function cleanMiniFlt(raw) {
   // saved values have none: 90.
   let minutes = raw.minutes == null || raw.minutes === '' ? 90 : Number(raw.minutes);
   if (!Number.isInteger(minutes) || minutes < 10 || minutes > 300) return { error: 'test length must be a whole number of minutes, 10 to 300' };
-  return { value: { enabled, topics, url, minutes } };
+  // Test name (2026-12-06, the free test became AIMT 1, All India Mock Test 1).
+  // Older saved values have none: 'AIMT 1'.
+  const name = String(raw.name == null ? '' : raw.name).replace(/\s+/g, ' ').trim() || 'AIMT 1';
+  if (name.length > 30) return { error: 'the test name must be 30 characters or fewer' };
+  return { value: { enabled, name, topics, url, minutes } };
 }
 
 // What the public endpoint returns, from a site_settings row (or null).

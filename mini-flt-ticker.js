@@ -15,6 +15,7 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
+    name: 'AIMT 1',
     topics: ['Linear Algebra', 'Python', 'Machine Learning'],
     url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
     minutes: 90
@@ -73,9 +74,10 @@
     }
     if (!usable(mf)) return null;
     var mins = (mf.minutes >= 10 && mf.minutes <= 300) ? Math.round(mf.minutes) : 90;
+    var nm = mf.name || 'AIMT 1', x = /^AIMT\s*(\d+)$/i.exec(nm), full = x ? 'All India Mock Test ' + x[1] : nm;
     return {
-      custom: false, url: mf.url, label: 'Free All India Mini FLT is live: ' + mf.topics.join(', ') + '. Take the free test',
-      item: '<span class="mft-item"><b>Free All India Mini FLT</b><span class="mft-sep">·</span>' +
+      custom: false, url: mf.url, label: 'Free ' + full + ' is live: ' + mf.topics.join(', ') + '. Take the free test',
+      item: '<span class="mft-item"><b>Free ' + esc(full) + (full !== nm ? ' (' + esc(nm) + ')' : '') + '</b><span class="mft-sep">·</span>' +
         esc(mf.topics.join(', ')) + '<span class="mft-sep">·</span>' + mins + ' minutes<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
         '<em>Take the free test →</em></span>'
     };
