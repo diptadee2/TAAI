@@ -3391,9 +3391,12 @@ const _mfltFetch = (typeof _siteSettingsFetch !== 'undefined')
   : fetch('/api/site-settings-public').then(r => r.json()).catch(() => ({}));
 const MFLT_TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
 const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
+// ?aimt-preview: the AIMT 1 version to whoever opens the link (see /mini-flt-popup.js).
+const AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
+const mfltPreviewed = m => AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m;
 function MiniFltBanner() {
-  const [m, setM] = React.useState(MINI_FLT_DEFAULT);
-  React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(d.miniFlt); }); }, []);
+  const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
+  React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
   if (!m || !m.enabled || !m.url || !(m.full || (m.topics && m.topics.length))) return null;
   const mins = (m.minutes >= 10 && m.minutes <= 300) ? Math.round(m.minutes) : 90;
   // Wording by test name (2026-12-06): 'Mini FLT' keeps the original copy,

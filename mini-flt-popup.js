@@ -31,6 +31,11 @@
   function chipList(m) { return m.full ? ['Full GATE DA syllabus'] : m.topics; }
   function rowSubjects(m) { return m.full ? FULL_SUBJECTS : m.topics; }
   function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
+  // ?aimt-preview (2026-12-06): shows the AIMT 1 version (full syllabus) to
+  // whoever opens the link, over the saved setting, so it can be checked on
+  // the real site before it's switched on in /team. Nothing is saved.
+  var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
+  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m; }
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -167,8 +172,8 @@
 
   function fetchSettings() {
     return fetch('/api/site-settings-public').then(function (r) { return r.json(); })
-      .then(function (d) { return (d && d.miniFlt) || MINI_FLT_DEFAULT; })
-      .catch(function () { return MINI_FLT_DEFAULT; });
+      .then(function (d) { return previewed((d && d.miniFlt) || MINI_FLT_DEFAULT); })
+      .catch(function () { return previewed(MINI_FLT_DEFAULT); });
   }
 
   // "Seen" is remembered per place AND per test (2026-11-23): the key carries
@@ -182,12 +187,13 @@
   }
   var SEEN = 'taai_mini_flt_popup_seen:';
   function isSeen(place, m) {
+    if (AIMT_PREVIEW) return false;
     try {
       if (localStorage.getItem(SEEN + place + ':' + testId(m)) === '1') return true;
       return m && m.url === MINI_FLT_DEFAULT.url && localStorage.getItem(SEEN + place) === '1';
     } catch (e) { return false; }
   }
-  function markSeen(place, m) { try { localStorage.setItem(SEEN + place + ':' + testId(m), '1'); } catch (e) { /* fine */ } }
+  function markSeen(place, m) { if (AIMT_PREVIEW) return; try { localStorage.setItem(SEEN + place + ':' + testId(m), '1'); } catch (e) { /* fine */ } }
 
   window.TAAIMiniFlt = { show: show, close: close, fetchSettings: fetchSettings, isSeen: isSeen, markSeen: markSeen, DEFAULT: MINI_FLT_DEFAULT };
 

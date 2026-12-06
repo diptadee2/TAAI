@@ -146,14 +146,19 @@
   // and runs edge to edge under the status bar.
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   if (standalone) { document.documentElement.classList.remove('has-mft', 'has-mft-dark'); return; }
-  var lastMf = MINI_FLT_DEFAULT, lastTs = TOP_STRIP_DEFAULT;
+  // ?aimt-preview (2026-12-06): shows the AIMT 1 version (full syllabus) to
+  // whoever opens the link, over the saved setting, so it can be checked on
+  // the real site before it's switched on in /team. Nothing is saved.
+  var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
+  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true }) : m; }
+  var lastMf = previewed(MINI_FLT_DEFAULT), lastTs = TOP_STRIP_DEFAULT;
   var on = true;
   try { on = localStorage.getItem(ON_KEY) !== '0'; } catch (e) { /* fine */ }
   // Draw the last known/default strip straight away only if it was on last
   // time (the <head> already reserved its space), then the real settings.
   if (on) render();
   fetch('/api/site-settings-public').then(function (r) { return r.json(); })
-    .then(function (d) { if (d && d.miniFlt) lastMf = d.miniFlt; if (d && d.topStrip) lastTs = d.topStrip; render(); })
+    .then(function (d) { if (d && d.miniFlt) lastMf = previewed(d.miniFlt); if (d && d.topStrip) lastTs = d.topStrip; render(); })
     .catch(function () { if (on) render(); });
   var rt;
   window.addEventListener('resize', function () {
