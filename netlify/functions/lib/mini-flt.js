@@ -49,14 +49,21 @@ export function cleanMiniFlt(raw) {
   };
   const q = count(raw.questions, 200, 'questions'); if (q.error) return { error: q.error };
   const mk = count(raw.marks, 300, 'marks'); if (mk.error) return { error: mk.error };
-  return { value: { enabled, name, full, topics, url, minutes, questions: q.v, marks: mk.v } };
+  // Last day (2026-12-07, Mini AIMT 1 till Dec 10): optional YYYY-MM-DD (IST).
+  // After that day everything hides by itself.
+  const until = String(raw.until || '').trim() || null;
+  if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return { error: 'the last day must be a date' };
+  return { value: { enabled, name, full, topics, url, minutes, questions: q.v, marks: mk.v, until } };
 }
 
 // What the public endpoint returns, from a site_settings row (or null).
 export function publicMiniFlt(row) {
   if (!row || !Object.prototype.hasOwnProperty.call(row, 'mini_flt') || row.mini_flt == null) return MINI_FLT_DEFAULT;
   const c = cleanMiniFlt(row.mini_flt);
-  return c.value || MINI_FLT_DEFAULT;
+  const v = c.value || MINI_FLT_DEFAULT;
+  // Past its last day (IST): switched off.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  return v.until && today > v.until ? Object.assign({}, v, { enabled: false }) : v;
 }
 
 // The rolling strip at the top of the pages (2026-11-23), stored in

@@ -31,7 +31,9 @@
   function fullName(n) { var x = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India ' + (x[1] ? 'Mini ' : '') + 'Mock Test ' + x[2] : n; }
   function chipList(m) { return m.full ? ['Full GATE DA syllabus'] : m.topics; }
   function rowSubjects(m) { return m.full ? FULL_SUBJECTS : m.topics; }
-  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
+  function mfltTodayIST() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); } catch (e) { return ''; } }
+  function mfltUntil(m) { if (!m || !m.until) return ''; var d = new Date(m.until + 'T00:00:00'); return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; }
+  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)) && !(m.until && mfltTodayIST() > m.until); }
   // ?aimt-preview (2026-12-06): shows the AIMT 1 version (full syllabus) to
   // whoever opens the link, over the saved setting, so it can be checked on
   // the real site before it's switched on in /team. Nothing is saved.
@@ -39,7 +41,7 @@
   // ?mini-aimt-preview (2026-12-07): the same for Mini AIMT 1.
   var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
   function previewed(m) {
-    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 });
+    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' });
     return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
   }
   if (MINI_AIMT_PREVIEW) AIMT_PREVIEW = true;
@@ -109,6 +111,7 @@
     '.mfp-head small{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;color:#555}' +
     '.mfp-qs.mfp-facts{margin:4px 0 2px}.mfp-qs.mfp-facts li{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px dashed #bbb}.mfp-qs.mfp-facts li:last-child{border-bottom:0}' +
     '.mfp-facts b{font-size:34px;font-weight:800;line-height:1;min-width:92px;letter-spacing:-.01em}.mfp-facts span{font-size:16px;font-weight:600}' +
+    '.mfp-until{margin:10px 0 0;font:700 14px Poppins,Arial,sans-serif;color:#D42E22}' +
     '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp,.mfp-btn{transition:none}.mfp-tag i{animation:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -172,6 +175,7 @@
           '<div class="mfp-body">' +
             '<div class="mfp-main">' +
               '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
+              (m.until ? '<p class="mfp-until">Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</p>' : '') +
               '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + (mini || !/\d+$/.test(nm) ? '<span>' + esc(nm) + '</span>' : '<span class="mfp-split"><i>' + esc(nm.replace(/\s*\d+$/, '')) + '</i><b class="mfp-num">' + esc(nm.match(/\d+$/)[0]) + '</b></span>') + ' free, and see where you stand.</h2>' +
               '<p class="mfp-lede">' + (mini
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'

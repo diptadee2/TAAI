@@ -1991,6 +1991,7 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 .mflt .mflt-h:not(#_){font-family:'Poppins',Arial,sans-serif;font-size:clamp(28px,3.6vw,44px);line-height:1.08;margin:14px 0 16px;font-weight:700;color:#111;max-width:17ch;text-wrap:balance;letter-spacing:-.01em}
 .mflt .mflt-h span{background:#fff;border:3px solid #111;padding:0 8px;display:inline-block;transform:rotate(-1.5deg)}
 .mflt .mflt-h span.mflt-split{display:inline-flex;align-items:stretch;padding:0;vertical-align:baseline}
+.mflt .mflt-until:not(#_){color:#D42E22;font-weight:700}
 .mflt .mflt-split i{font-style:normal;padding:0 10px}
 .mflt .mflt-split .mflt-num{display:flex;align-items:center;background:#FF5FA2;border-left:3px solid #111;padding:0 12px}
 .mflt .mflt-lede:not(#_){font-size:16px;line-height:1.55;font-weight:500;max-width:46ch;margin:0 0 24px;color:#111}
@@ -3406,12 +3407,17 @@ const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
 const AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
 const MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
 const mfltPreviewed = m => MINI_AIMT_PREVIEW
-  ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 })
+  ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' })
   : AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
   if (!m || !m.enabled || !m.url || !(m.full || (m.topics && m.topics.length))) return null;
+  // Last day (IST), e.g. Mini AIMT 1 till Dec 10: hidden after it.
+  const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  if (m.until && todayIST > m.until) return null;
+  const untilD = m.until ? new Date(m.until + 'T00:00:00') : null;
+  const untilTxt = untilD ? untilD.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][untilD.getMonth()] : '';
   const mins = (m.minutes >= 10 && m.minutes <= 300) ? Math.round(m.minutes) : 90;
   // Wording by test name (2026-12-06): 'Mini FLT' keeps the original copy,
   // 'AIMT 1' reads as All India Mock Test 1; full = whole GATE DA syllabus.
@@ -3446,7 +3452,7 @@ function MiniFltBanner() {
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url}>{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
-              <span className="mflt-sub">Open to every GATE DA aspirant.</span>
+              <span className="mflt-sub">{untilTxt ? <b className="mflt-until">Open till {untilTxt}, 11:59 PM</b> : 'Open to every GATE DA aspirant.'}</span>
             </div>
           </div>
           <div className="mflt-paper">

@@ -5902,6 +5902,9 @@
         '<div><label for="mflt-marks">Marks (optional)</label>' +
         '<input type="number" id="mflt-marks" min="1" max="300" step="1" value="' + escapeHtml(m.marks ? String(m.marks) : '') + '" style="max-width:120px"' + dis + '></div>' +
         '<div class="field-hint" style="flex-basis:100%">With questions filled in, the card shows questions, marks and minutes.</div></div>' +
+      '<div class="field" style="margin-top:12px;"><label for="mflt-until">Last day (optional)</label>' +
+        '<input type="date" id="mflt-until" value="' + escapeHtml(m.until || '') + '" style="max-width:180px"' + dis + '>' +
+        '<div class="field-hint">Shows "Open till ..." and hides everything after 11:59 PM that day.</div></div>' +
       '<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">' +
         '<button type="button" class="btn btn-primary" id="mflt-save"' + dis + '>' + (ss.mfltSaving ? 'Saving…' : 'Save free test promo') + '</button>' +
         '<a class="btn" id="mflt-open" href="' + escapeHtml(m.url || '#') + '" target="_blank" rel="noopener">Open test link</a>' +
@@ -5919,6 +5922,7 @@
       minutes: Number(document.getElementById('mflt-minutes').value) || 90,
       questions: Number(document.getElementById('mflt-questions').value) || null,
       marks: Number(document.getElementById('mflt-marks').value) || null,
+      until: document.getElementById('mflt-until').value || null,
     };
     ss.miniFlt = val; ss.mfltSaving = true; ss.mfltError = null; ss.mfltMsg = null;
     render();

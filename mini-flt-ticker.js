@@ -59,7 +59,9 @@
   function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
   function testName(m) { return (m && m.name) || 'Mini FLT'; }
   function fullName(n) { var x = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India ' + (x[1] ? 'Mini ' : '') + 'Mock Test ' + x[2] : n; }
-  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
+  function mfltTodayIST() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); } catch (e) { return ''; } }
+  function mfltUntil(m) { if (!m || !m.until) return ''; var d = new Date(m.until + 'T00:00:00'); return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; }
+  function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)) && !(m.until && mfltTodayIST() > m.until); }
   function remember(on, darkStyle) {
     try { localStorage.setItem(ON_KEY, on ? '1' : '0'); localStorage.setItem(STYLE_KEY, darkStyle ? 'dark' : 'light'); } catch (e) { /* fine */ }
   }
@@ -85,7 +87,7 @@
     return {
       custom: false, url: mf.url, label: 'Free ' + (isMini(mf) ? full : nm) + ' is live: ' + subj + '. Take the free test',
       item: '<span class="mft-item"><b>Free ' + esc(isMini(mf) ? full : nm) + '</b><span class="mft-sep">·</span>' +
-        esc(subj) + '<span class="mft-sep">·</span>' + (mf.questions ? mf.questions + ' questions<span class="mft-sep">·</span>' + (mf.marks ? mf.marks + ' marks<span class="mft-sep">·</span>' : '') : '') + (mins % 60 === 0 && !isMini(mf) ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes') + '<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
+        esc(subj) + '<span class="mft-sep">·</span>' + (mf.questions ? mf.questions + ' questions<span class="mft-sep">·</span>' + (mf.marks ? mf.marks + ' marks<span class="mft-sep">·</span>' : '') : '') + (mins % 60 === 0 && !isMini(mf) ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes') + '<span class="mft-sep">·</span>' + (mf.until ? 'Open till ' + esc(mfltUntil(mf)) : 'Open to every GATE DA aspirant') +
         '<em>Take the free test →</em></span>'
     };
   }
@@ -152,7 +154,7 @@
   var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
   var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
   function previewed(m) {
-    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 });
+    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' });
     return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
   }
   var lastMf = previewed(MINI_FLT_DEFAULT), lastTs = TOP_STRIP_DEFAULT;
