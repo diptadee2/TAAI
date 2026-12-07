@@ -7,11 +7,14 @@
 // index.html and progress.js.
 export const MINI_FLT_DEFAULT = {
   enabled: true,
-  name: 'Mini FLT',
+  name: 'Mini AIMT 1',
   full: false,
-  topics: ['Linear Algebra', 'Python', 'Machine Learning'],
-  url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
+  topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'],
+  url: 'https://learn.taai.live/learn/Mini-AIMT---1',
   minutes: 90,
+  questions: 32,
+  marks: 50,
+  until: '2026-12-10'
 };
 
 // Returns { value } or { error }.

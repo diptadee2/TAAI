@@ -16,11 +16,14 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
-    name: 'Mini FLT',
+    name: 'Mini AIMT 1',
     full: false,
-    topics: ['Linear Algebra', 'Python', 'Machine Learning'],
-    url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
-    minutes: 90
+    topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'],
+    url: 'https://learn.taai.live/learn/Mini-AIMT---1',
+    minutes: 90,
+    questions: 32,
+    marks: 50,
+    until: '2026-12-10'
   };
   // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
   // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
@@ -34,17 +37,14 @@
   function mfltTodayIST() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); } catch (e) { return ''; } }
   function mfltUntil(m) { if (!m || !m.until) return ''; var d = new Date(m.until + 'T00:00:00'); return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; }
   function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)) && !(m.until && mfltTodayIST() > m.until); }
-  // ?aimt-preview (2026-12-06): shows the AIMT 1 version (full syllabus) to
-  // whoever opens the link, over the saved setting, so it can be checked on
-  // the real site before it's switched on in /team. Nothing is saved.
-  var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-  // ?mini-aimt-preview (2026-12-07): the same for Mini AIMT 1.
+  // ?mini-aimt-preview (2026-12-07): shows Mini AIMT 1 to whoever opens the
+  // link, over the saved setting. Nothing is saved.
   var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
+  var AIMT_PREVIEW = MINI_AIMT_PREVIEW;
   function previewed(m) {
     if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' });
-    return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
+    return m;
   }
-  if (MINI_AIMT_PREVIEW) AIMT_PREVIEW = true;
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -221,11 +221,13 @@
     return h.toString(36);
   }
   var SEEN = 'taai_mini_flt_popup_seen:';
+  // The first Mini FLT's link: old "seen" flags (no hash) count only for it.
+  var FIRST_TEST_URL = 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true';
   function isSeen(place, m) {
     if (AIMT_PREVIEW) return false;
     try {
       if (localStorage.getItem(SEEN + place + ':' + testId(m)) === '1') return true;
-      return m && m.url === MINI_FLT_DEFAULT.url && localStorage.getItem(SEEN + place) === '1';
+      return m && m.url === FIRST_TEST_URL && localStorage.getItem(SEEN + place) === '1';
     } catch (e) { return false; }
   }
   function markSeen(place, m) { if (AIMT_PREVIEW) return; try { localStorage.setItem(SEEN + place + ':' + testId(m), '1'); } catch (e) { /* fine */ } }

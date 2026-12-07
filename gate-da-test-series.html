@@ -3392,23 +3392,25 @@ class ErrorBoundary extends React.Component {
 // banner doesn't pop in late.
 const MINI_FLT_DEFAULT = {
   enabled: true,
-  name: 'Mini FLT',
+  name: 'Mini AIMT 1',
   full: false,
-  topics: ['Linear Algebra', 'Python', 'Machine Learning'],
-  url: 'https://learn.taai.live/learn/home/Mixed-Subject-Wise-Test/section/766425/lesson/4936517?embedPlayer=1&disableLessonChange=true&visitorFlow=true',
+  topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'],
+  url: 'https://learn.taai.live/learn/Mini-AIMT---1',
   minutes: 90,
+  questions: 32,
+  marks: 50,
+  until: '2026-12-10'
 };
 const _mfltFetch = (typeof _siteSettingsFetch !== 'undefined')
   ? _siteSettingsFetch
   : fetch('/api/site-settings-public').then(r => r.json()).catch(() => ({}));
 const MFLT_TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
 const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
-// ?aimt-preview: the AIMT 1 version to whoever opens the link (see /mini-flt-popup.js).
-const AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
+// ?mini-aimt-preview: Mini AIMT 1 to whoever opens the link (see /mini-flt-popup.js).
 const MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
 const mfltPreviewed = m => MINI_AIMT_PREVIEW
   ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' })
-  : AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
+  : m;
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
