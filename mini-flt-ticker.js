@@ -85,7 +85,7 @@
     return {
       custom: false, url: mf.url, label: 'Free ' + full + ' is live: ' + subj + '. Take the free test',
       item: '<span class="mft-item"><b>Free ' + esc(full) + (!isMini(mf) && full !== nm ? ' (' + esc(nm) + ')' : '') + '</b><span class="mft-sep">·</span>' +
-        esc(subj) + '<span class="mft-sep">·</span>' + (mins % 60 === 0 && !isMini(mf) ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes') + '<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
+        esc(subj) + '<span class="mft-sep">·</span>' + (mf.questions ? mf.questions + ' questions<span class="mft-sep">·</span>' + (mf.marks ? mf.marks + ' marks<span class="mft-sep">·</span>' : '') : '') + (mins % 60 === 0 && !isMini(mf) ? (mins / 60) + (mins === 60 ? ' hour' : ' hours') : mins + ' minutes') + '<span class="mft-sep">·</span>Open to every GATE DA aspirant' +
         '<em>Take the free test →</em></span>'
     };
   }
