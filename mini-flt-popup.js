@@ -27,7 +27,8 @@
   var FULL_SUBJECTS = ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'];
   function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
   function testName(m) { return (m && m.name) || 'Mini FLT'; }
-  function fullName(n) { var x = /^AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India Mock Test ' + x[1] : n; }
+  // 'AIMT 1' -> All India Mock Test 1, 'Mini AIMT 1' -> All India Mini Mock Test 1.
+  function fullName(n) { var x = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India ' + (x[1] ? 'Mini ' : '') + 'Mock Test ' + x[2] : n; }
   function chipList(m) { return m.full ? ['Full GATE DA syllabus'] : m.topics; }
   function rowSubjects(m) { return m.full ? FULL_SUBJECTS : m.topics; }
   function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
@@ -35,7 +36,13 @@
   // whoever opens the link, over the saved setting, so it can be checked on
   // the real site before it's switched on in /team. Nothing is saved.
   var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m; }
+  // ?mini-aimt-preview (2026-12-07): the same for Mini AIMT 1.
+  var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
+  function previewed(m) {
+    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 });
+    return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
+  }
+  if (MINI_AIMT_PREVIEW) AIMT_PREVIEW = true;
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
   var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
   var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
@@ -138,17 +145,22 @@
     // Whole hours read as hours (180 -> "3-hour", "3 hrs").
     var hrs = mins % 60 === 0 ? mins / 60 : 0;
     var lenAdj = hrs ? hrs + '-hour' : mins + '-minute', lenShort = hrs ? hrs + (hrs > 1 ? ' hrs' : ' hr') : mins + ' min';
-    var topics = '<p class="mfp-th">' + (mini ? 'Topics in the live test' : 'Syllabus of the test') + '</p><ul class="mfp-topics">' + chips + '</ul>';
+    var topics = '<p class="mfp-th">' + (mini ? 'Topics in the live test' : 'Topics covered') + '</p><ul class="mfp-topics">' + chips + '</ul>';
     // AIMT on the full syllabus (2026-12-06, "make it minimal"): the paper
     // drawing is just numbered question lines, no subject tags, no LIVE NOW
     // (the tag above says it) and no syllabus chips (the text says it).
-    var plain = !mini && m.full;
+    // Every AIMT (not the Mini FLT) shows facts, not question lines.
+    var plain = !mini;
     if (plain) {
       // Three facts instead of placeholder question lines ("this card feels meaningless").
-      rows = [[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']].map(function (f) {
+      // With questions/marks set (Mini AIMT 1): questions, marks, minutes.
+      var facts = m.questions
+        ? [[String(m.questions), 'questions']].concat(m.marks ? [[String(m.marks), 'marks']] : []).concat([[String(mins), 'minutes']])
+        : [[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']];
+      rows = facts.map(function (f) {
         return '<li><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></li>';
       }).join('');
-      topics = '';
+      if (m.full) topics = '';
     }
     lastFocus = document.activeElement;
     el = document.createElement('div');
@@ -163,7 +175,7 @@
               '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + (mini || !/\d+$/.test(nm) ? '<span>' + esc(nm) + '</span>' : '<span class="mfp-split"><i>' + esc(nm.replace(/\s*\d+$/, '')) + '</i><b class="mfp-num">' + esc(nm.match(/\d+$/)[0]) + '</b></span>') + ' free, and see where you stand.</h2>' +
               '<p class="mfp-lede">' + (mini
                 ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
-                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
+                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
               (topics ? '<div class="mfp-topics-out">' + topics + '</div>' : '') +
               '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">' + (mini ? 'Take the free test' : 'Take the test') + ' <span aria-hidden="true">→</span></a>' +
                 '<button type="button" class="mfp-later">Maybe later</button></div>' +

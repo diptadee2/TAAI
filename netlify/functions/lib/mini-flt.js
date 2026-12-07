@@ -39,7 +39,17 @@ export function cleanMiniFlt(raw) {
   // until the name is changed in /team.
   const name = String(raw.name == null ? '' : raw.name).replace(/\s+/g, ' ').trim() || 'Mini FLT';
   if (name.length > 30) return { error: 'the test name must be 30 characters or fewer' };
-  return { value: { enabled, name, full, topics, url, minutes } };
+  // Questions and marks (2026-12-07, Mini AIMT 1: 32 questions, 50 marks),
+  // optional; shown on the card when set.
+  const count = (v, max, what) => {
+    if (v == null || v === '') return { v: null };
+    const x = Number(v);
+    if (!Number.isInteger(x) || x < 1 || x > max) return { error: what + ' must be a whole number from 1 to ' + max };
+    return { v: x };
+  };
+  const q = count(raw.questions, 200, 'questions'); if (q.error) return { error: q.error };
+  const mk = count(raw.marks, 300, 'marks'); if (mk.error) return { error: mk.error };
+  return { value: { enabled, name, full, topics, url, minutes, questions: q.v, marks: mk.v } };
 }
 
 // What the public endpoint returns, from a site_settings row (or null).

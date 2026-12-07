@@ -58,7 +58,7 @@
   // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
   function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
   function testName(m) { return (m && m.name) || 'Mini FLT'; }
-  function fullName(n) { var x = /^AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India Mock Test ' + x[1] : n; }
+  function fullName(n) { var x = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India ' + (x[1] ? 'Mini ' : '') + 'Mock Test ' + x[2] : n; }
   function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)); }
   function remember(on, darkStyle) {
     try { localStorage.setItem(ON_KEY, on ? '1' : '0'); localStorage.setItem(STYLE_KEY, darkStyle ? 'dark' : 'light'); } catch (e) { /* fine */ }
@@ -150,7 +150,11 @@
   // whoever opens the link, over the saved setting, so it can be checked on
   // the real site before it's switched on in /team. Nothing is saved.
   var AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-  function previewed(m) { return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m; }
+  var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
+  function previewed(m) {
+    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 });
+    return AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
+  }
   var lastMf = previewed(MINI_FLT_DEFAULT), lastTs = TOP_STRIP_DEFAULT;
   var on = true;
   try { on = localStorage.getItem(ON_KEY) !== '0'; } catch (e) { /* fine */ }

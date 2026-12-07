@@ -3404,7 +3404,10 @@ const MFLT_TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
 const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
 // ?aimt-preview: the AIMT 1 version to whoever opens the link (see /mini-flt-popup.js).
 const AIMT_PREVIEW = /[?&]aimt-preview\b/.test(location.search);
-const mfltPreviewed = m => AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
+const MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
+const mfltPreviewed = m => MINI_AIMT_PREVIEW
+  ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50 })
+  : AIMT_PREVIEW ? Object.assign({}, m, { enabled: true, name: 'AIMT 1', full: true, minutes: 180 }) : m;
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
@@ -3414,8 +3417,8 @@ function MiniFltBanner() {
   // 'AIMT 1' reads as All India Mock Test 1; full = whole GATE DA syllabus.
   const nm = m.name || 'Mini FLT';
   const mini = /^mini\s*flt$/i.test(nm);
-  const xm = /^AIMT\s*(\d+)$/i.exec(nm);
-  const full = xm ? 'All India Mock Test ' + xm[1] : nm;
+  const xm = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(nm);
+  const full = xm ? 'All India ' + (xm[1] ? 'Mini ' : '') + 'Mock Test ' + xm[2] : nm;
   const subs = m.full ? ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'] : m.topics;
   const chips = m.full ? ['Full GATE DA syllabus'] : m.topics;
   const n = subs.length;
@@ -3423,7 +3426,11 @@ function MiniFltBanner() {
   const lenAdj = hrs ? hrs + '-hour' : mins + '-minute';
   // Full-syllabus AIMT (2026-12-06, "make it minimal"): plain question lines,
   // no subject tags, no LIVE NOW, no syllabus chips.
-  const plain = !mini && !!m.full;
+  // Every AIMT shows facts; Mini AIMT (questions/marks set) also its topics.
+  const plain = !mini;
+  const facts = m.questions
+    ? [[String(m.questions), 'questions']].concat(m.marks ? [[String(m.marks), 'marks']] : []).concat([[String(mins), 'minutes']])
+    : [[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']];
   const lenShort = hrs ? hrs + (hrs > 1 ? ' hrs' : ' hr') : mins + ' min';
   // Six sample questions with the topics shuffled, so the paper reads as mixed.
   const rows = MFLT_LINES.map((lines, i) => ({ t: m.full ? i % n : (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n, lines }));
@@ -3436,7 +3443,7 @@ function MiniFltBanner() {
             <h2 className="mflt-h">Take {mini ? 'the ' : ''}{mini || !/\d+$/.test(nm) ? <span>{nm}</span> : <span className="mflt-split"><i>{nm.replace(/\s*\d+$/, '')}</i><b className="mflt-num">{nm.match(/\d+$/)[0]}</b></span>} free, and see where you stand.</h2>
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
-              : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
+              : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url}>{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">Open to every GATE DA aspirant.</span>
@@ -3446,7 +3453,7 @@ function MiniFltBanner() {
             <div className="mflt-paper-head"><b>{plain ? full : nm}</b>{!plain && <><span>{mini ? mins + ' min' : lenShort}</span><em>Live now</em></>}</div>
             {plain ? (
               <ul className="mflt-qs mflt-facts" aria-label={nm + ' at a glance'}>
-                {[[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']].map(([a, b2], i) => (
+                {facts.map(([a, b2], i) => (
                   <li key={i}><b>{a}</b><span>{b2}</span></li>
                 ))}
               </ul>
@@ -3460,11 +3467,13 @@ function MiniFltBanner() {
                 </li>
               ))}
             </ol>
-            <p className="mflt-topics-h">{mini ? 'Topics in the live test' : 'Syllabus of the test'}</p>
+            </>)}
+            {!(plain && m.full) && <>
+            <p className="mflt-topics-h">{mini ? 'Topics in the live test' : 'Topics covered'}</p>
             <ul className="mflt-topics">
               {chips.map((t, i) => <li key={i}><i className={'mflt-' + MFLT_TONES[i % MFLT_TONES.length]} aria-hidden="true"></i>{t}</li>)}
             </ul>
-            </>)}
+            </>}
           </div>
           <div className="mflt-free" aria-hidden="true"><span className="mflt-fs"></span><span className="mflt-fb"></span><span className="mflt-fi">FREE</span></div>
         </div>
