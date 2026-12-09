@@ -5729,15 +5729,13 @@ function PriceDrop({ to, from, id }) {
       cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety);
       setVal(b); if (saveEl) saveEl.textContent = fmtPrice(a - b); setSt('done');
     };
-    // Starts when the price is fully inside the top 65% of the screen (same on
-    // phones and laptops; at 60% visibility it fired at the bottom edge, where
-    // on a phone it played behind Safari's toolbar and your thumb), or after
-    // it has been fully on screen anywhere for 1.2s, so a price someone stops
-    // on low down never sits on the MRP alone.
-    let lingerTm = 0, started = false;
+    // Starts the moment the whole price is on screen (phones, iPads and
+    // laptops alike; earlier versions waited for it to reach the top 65% of
+    // the screen, which felt late).
+    let started = false;
     const start = () => {
       if (started) return; started = true;
-      io.disconnect(); io2.disconnect(); clearTimeout(lingerTm);
+      io.disconnect();
       PRICE_DROP_DONE[key] = 1;
       setSt('strike');
       safety = setTimeout(finish, 1000 + 1400 + 800);
@@ -5755,14 +5753,10 @@ function PriceDrop({ to, from, id }) {
         raf = requestAnimationFrame(step);
       }, 1000);
     };
-    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) start(); }, { threshold: 1, rootMargin: '0px 0px -35% 0px' });
-    const io2 = new IntersectionObserver((es) => {
-      clearTimeout(lingerTm);
-      if (es[es.length - 1].isIntersecting) lingerTm = setTimeout(start, 1200);
-    }, { threshold: 1 });
-    io.observe(ref.current); io2.observe(ref.current);
+    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) start(); }, { threshold: 1 });
+    io.observe(ref.current);
     return () => {
-      io.disconnect(); io2.disconnect(); clearTimeout(lingerTm); cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety);
+      io.disconnect(); cancelAnimationFrame(raf); clearTimeout(tm); clearTimeout(safety);
       // Unmounted mid-way (data reload, re-render): next mount shows the final price.
       if (PRICE_DROP_DONE[key] && !finished) { finished = true; }
     };
