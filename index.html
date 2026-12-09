@@ -2469,6 +2469,15 @@ html body #root .testi-exam-tag:not(#_) { white-space: nowrap; }
   html body #root .testi .testi-author:not(#_) { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   html body #root .testi-watch-btn:not(#_) { grid-column: 1 / -1; justify-self: start; margin: 4px 0 0; }
 }
+
+/* Hall of Fame "Watch Interview" hover (2026-12-09): the overlay covered the
+   whole card (the photo box wasn't its positioning parent), darkening the
+   name panel, and its label sat behind the AIR badge that overlaps the
+   photo's bottom edge. Keep it inside the photo and lift it clear. */
+html body #root .topper-img-wrap { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  html body #root .topper-yt-overlay { padding-bottom: 34px; }
+}
 </style>
 </head>
 <body data-float-stack>
