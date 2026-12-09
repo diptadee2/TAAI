@@ -47,8 +47,8 @@ export async function handler(event, context) {
       return json(200, { growth: rows });
     }
     if (q.market) {
-      const { data: tracked } = await s.from('yt_channels').select('channel_id');
-      return json(200, { keyReady: !!ytKey(), tracked: (tracked || []).map(c => c.channel_id), market: await readYtMarket(s) });
+      const { data: tracked } = await s.from('yt_channels').select('channel_id, is_us');
+      return json(200, { keyReady: !!ytKey(), tracked: (tracked || []).map(c => c.channel_id), us: (tracked || []).filter(c => c.is_us).map(c => c.channel_id), market: await readYtMarket(s) });
     }
     // "Through the year" (2026-11-25): every video old enough to have settled
     // (30+ days), as compact rows; the page groups them by month and topic.

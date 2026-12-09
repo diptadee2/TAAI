@@ -42,6 +42,51 @@ export function marketRelevant(title, text) {
   return true;
 }
 
+// Courses on GATE DA subjects (2026-12-09): "watch out for crash courses,
+// one shots, maha revisions; the subjects can be shared with GATE CSE, but
+// only the ones relevant for GATE DA". COURSE_QUERIES search the last
+// COURSE_DAYS days, most viewed first, from every channel (tracked ones
+// included). A video counts as a course only if its title names a course
+// format AND a GATE DA subject, it is at least 20 minutes long, and it is
+// about GATE (CSE-only subjects like OS or CN never qualify on their own).
+// About 1,000 extra API units a day.
+export const COURSE_DAYS = 90;
+export const COURSE_QUERIES = [
+  'GATE DA one shot', 'GATE DA crash course', 'GATE DA marathon revision',
+  'GATE probability statistics one shot', 'GATE linear algebra one shot',
+  'GATE engineering mathematics calculus one shot', 'GATE DBMS one shot marathon',
+  'GATE data structures algorithms one shot', 'GATE machine learning one shot',
+  'GATE artificial intelligence one shot',
+];
+export const COURSE_FORMATS = [
+  ['oneshot', /\b(one|1)[\s-]*shot\b|\boneshot\b|\bin one video\b|\ball in one\b/i],
+  ['marathon', /\bmarathon\b/i],
+  ['crash', /\bcrash[\s-]*course\b/i],
+  ['revision', /\b(maha|rapid|quick|complete|full|final)?\s*revision\b|\brevise\b/i],
+  ['full', /\b(full|complete)\s+(course|syllabus|subject)\b|\bfrom scratch\b|\bzero to hero\b/i],
+];
+// GATE DA subjects. "Data science and AI" (the paper's own name) is blanked
+// first so it doesn't count as the AI subject.
+export const COURSE_SUBJECTS = [
+  ['prob', /probability|statistics|\bP\s*&\s*S\b|\bPnS\b|random variables?|hypothesis testing/i],
+  ['la', /linear algebra|eigen|\bmatri(x|ces)\b|\bLA\b/i],
+  ['calc', /calculus|optimi[sz]ation|maxima|engineering math(s|ematics)?|\bEM\b/i],
+  ['ml', /machine learning|deep learning|neural networks?|regression|classification|\b[Mm][Ll]\b/i],
+  ['ai', /artificial intelligence|\bA\.?I\b|minimax|alpha[\s-]*beta|bayes(ian)? net/i],
+  ['dbms', /\bDBMS\b|database|\bSQL\b|normali[sz]ation|warehous/i],
+  ['dsa', /data structures?|algorithms?|\bDSA\b|sorting|linked list|binary tree|graph traversal/i],
+  ['python', /python/i],
+  ['apt', /aptitude|\bGA\b/],
+];
+export function courseInfo(title) {
+  const t = (title || '').replace(/data\s*science\s*(and|&)\s*(AI|artificial intelligence)|\bDS\s*&?\s*AI\b|\bDSAI\b/gi, ' ');
+  const formats = COURSE_FORMATS.filter(f => f[1].test(t)).map(f => f[0]);
+  const subjects = COURSE_SUBJECTS.filter(x => x[1].test(t)).map(x => x[0]);
+  // A course for the whole GATE DA paper ("GATE DA crash course") names no subject.
+  if (!subjects.length && (/\bDA\b/.test(title || '') || /data\s*science/i.test(title || ''))) subjects.push('all');
+  return { formats, subjects };
+}
+
 function todayIST() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); }
 
 export function examOf(text) {
@@ -63,8 +108,18 @@ export async function runYtMarket(supabase, { days = 30 } = {}) {
       if (id) (hits[id] = hits[id] || []).push(q);
     }
   }
-  const ids = Object.keys(hits);
-  const videos = [];
+  const courseHits = {};
+  const cAfter = new Date(Date.now() - COURSE_DAYS * 86400000).toISOString();
+  for (const q of COURSE_QUERIES) {
+    const d = await api.get('search', { part: 'id', type: 'video', q, order: 'viewCount', publishedAfter: cAfter, regionCode: 'IN', maxResults: 50 })
+      .catch(e => { errors.push(q + ': ' + e.message); return null; });
+    for (const it of (d && d.items) || []) {
+      const id = it.id && it.id.videoId;
+      if (id) (courseHits[id] = courseHits[id] || []).push(q);
+    }
+  }
+  const ids = [...new Set(Object.keys(hits).concat(Object.keys(courseHits)))];
+  const videos = [], courses = [];
   for (let i = 0; i < ids.length; i += 50) {
     const d = await api.get('videos', { part: 'snippet,statistics,contentDetails,liveStreamingDetails', id: ids.slice(i, i + 50).join(','), maxResults: 50 });
     for (const v of d.items || []) {
@@ -75,6 +130,17 @@ export async function runYtMarket(supabase, { days = 30 } = {}) {
       if (!marketRelevant(sn.title, text)) continue;
       const live = !!(v.liveStreamingDetails && v.liveStreamingDetails.actualStartTime);
       const dur = isoDuration(v.contentDetails && v.contentDetails.duration);
+      const ci = courseInfo(sn.title);
+      if (ci.formats.length && ci.subjects.length && dur != null && dur >= 1200 && !OTHER_RE.test(sn.title) && !OTHER_RE_I.test(sn.title)) {
+        courses.push({
+          id: v.id, channel_id: sn.channelId, title: sn.title,
+          published_at: (v.liveStreamingDetails && v.liveStreamingDetails.actualStartTime) || sn.publishedAt,
+          live, duration_s: dur, views: st.viewCount != null ? +st.viewCount : null,
+          comments: st.commentCount != null ? +st.commentCount : null,
+          exam: examOf(text), formats: ci.formats, subjects: ci.subjects,
+        });
+      }
+      if (!hits[v.id]) continue;
       videos.push({
         id: v.id, channel_id: sn.channelId, title: sn.title,
         published_at: (v.liveStreamingDetails && v.liveStreamingDetails.actualStartTime) || sn.publishedAt,
@@ -86,7 +152,7 @@ export async function runYtMarket(supabase, { days = 30 } = {}) {
       });
     }
   }
-  const chIds = [...new Set(videos.map(v => v.channel_id))];
+  const chIds = [...new Set(videos.concat(courses).map(v => v.channel_id))];
   const channels = {};
   for (let i = 0; i < chIds.length; i += 50) {
     const d = await api.get('channels', { part: 'snippet,statistics', id: chIds.slice(i, i + 50).join(','), maxResults: 50 });
@@ -99,13 +165,13 @@ export async function runYtMarket(supabase, { days = 30 } = {}) {
       };
     }
   }
-  const doc = { scannedAt: new Date().toISOString(), days, units: api.units, queries: MARKET_QUERIES, errors, videos, channels };
+  const doc = { scannedAt: new Date().toISOString(), days, units: api.units, queries: MARKET_QUERIES, courseQueries: COURSE_QUERIES, courseDays: COURSE_DAYS, errors, videos, courses, channels };
   await supabase.storage.createBucket(BUCKET, { public: false }).catch(() => {});
   const body = JSON.stringify(doc);
   const up1 = await supabase.storage.from(BUCKET).upload('market/latest.json', body, { contentType: 'application/json', upsert: true });
   if (up1.error) throw up1.error;
   await supabase.storage.from(BUCKET).upload('market/' + todayIST() + '.json', body, { contentType: 'application/json', upsert: true });
-  return { videos: videos.length, channels: chIds.length, units: api.units, errors };
+  return { videos: videos.length, courses: courses.length, channels: chIds.length, units: api.units, errors };
 }
 
 export async function readYtMarket(supabase) {

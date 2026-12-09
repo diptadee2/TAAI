@@ -1416,12 +1416,12 @@
   ];
   function renderCompetitorsTabs() {
     var v = state.comp.view;
-    return '<div class="tabs subtabs">' + [['youtube', 'YouTube'], ['insights', 'Insights'], ['market', 'Whole market'], ['season', 'Through the year'], ['web', 'Websites']].map(function (x) {
+    return '<div class="tabs subtabs">' + [['youtube', 'YouTube'], ['insights', 'Insights'], ['market', 'Whole market'], ['courses', 'Courses'], ['season', 'Through the year'], ['web', 'Websites']].map(function (x) {
       return '<button type="button" class="tab-btn' + (v === x[0] ? ' active' : '') + '" data-cmpview="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div>';
   }
   function renderCompetitors() {
-    return state.comp.view === 'web' ? renderWebWatch() : state.comp.view === 'insights' ? renderCmpInsightsTab() : state.comp.view === 'season' ? renderCmpSeason() : state.comp.view === 'market' ? renderCmpMarket() : renderCmpYoutube();
+    return state.comp.view === 'web' ? renderWebWatch() : state.comp.view === 'insights' ? renderCmpInsightsTab() : state.comp.view === 'season' ? renderCmpSeason() : state.comp.view === 'market' ? renderCmpMarket() : state.comp.view === 'courses' ? renderCmpCourses() : renderCmpYoutube();
   }
   function renderCmpYoutube() {
     var c = state.comp, d = c.data;
@@ -2214,6 +2214,87 @@
       }).join('') + '</tbody></table></div><div class="field-hint" style="margin-top:6px;">+ Track adds the channel to the YouTube tab, so its videos are recorded from the next update and it drops out of this list.</div>';
     return '<div class="card">' + head + filters + topicHtml + topHtml + smallHtml + chHtml + '</div>';
   }
+  // Courses (2026-12-09): one shots, crash courses, marathons, revisions and
+  // full courses on GATE DA subjects from any channel, tracked ones included
+  // (lib/yt-market.js courseInfo(); scanned with the daily market scan).
+  var CRS_SUBJECTS = [['all', 'Whole DA syllabus'], ['prob', 'Probability & Statistics'], ['la', 'Linear Algebra'], ['calc', 'Calculus & Optimization'], ['ml', 'Machine Learning'], ['ai', 'AI'], ['dbms', 'DBMS'], ['dsa', 'DS & Algorithms'], ['python', 'Python'], ['apt', 'Aptitude']];
+  var CRS_FORMATS = [['oneshot', 'One shot'], ['crash', 'Crash course'], ['marathon', 'Marathon'], ['revision', 'Revision'], ['full', 'Full course']];
+  function crsLabel(list, k) { for (var i = 0; i < list.length; i++) if (list[i][0] === k) return list[i][1]; return k; }
+  function crsDur(s) { if (s == null) return ''; var h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return h ? h + 'h ' + (m < 10 ? '0' : '') + m + 'm' : m + 'm'; }
+  function crsRows() {
+    var M = state.comp.market, d = M.data, mk = d.market, now = Date.now();
+    var tracked = {}, us = {}; (d.tracked || []).forEach(function (id) { tracked[id] = 1; }); (d.us || []).forEach(function (id) { us[id] = 1; });
+    var from = now - (M.cPeriod || 90) * 86400000;
+    return (mk.courses || []).filter(function (v) {
+      if (Date.parse(v.published_at) < from) return false;
+      if (M.cSubject && M.cSubject !== 'any' && v.subjects.indexOf(M.cSubject) < 0) return false;
+      if (M.cFormat && M.cFormat !== 'any' && v.formats.indexOf(M.cFormat) < 0) return false;
+      return true;
+    }).map(function (v) {
+      var age = Math.max(1, (now - Date.parse(v.published_at)) / 86400000);
+      return { v: v, ch: mk.channels[v.channel_id] || {}, perDay: (v.views || 0) / age, age: age, us: !!us[v.channel_id], tracked: !!tracked[v.channel_id] };
+    }).sort(function (a, b) { return b.perDay - a.perDay; });
+  }
+  function crsRow(r, i) {
+    var v = r.v;
+    var tags = v.formats.map(function (f) { return '<span class="crs-tag crs-f">' + escapeHtml(crsLabel(CRS_FORMATS, f)) + '</span>'; }).join('') +
+      v.subjects.map(function (x) { return '<span class="crs-tag">' + escapeHtml(crsLabel(CRS_SUBJECTS, x)) + '</span>'; }).join('') +
+      (v.exam === 'cse' ? '<span class="crs-tag crs-cse">GATE CSE</span>' : v.exam === 'both' ? '<span class="crs-tag crs-cse">CSE + DA</span>' : '') +
+      (v.live ? '<span class="crs-tag">Live</span>' : '') + (r.age <= 7 ? '<span class="crs-tag crs-new">New</span>' : '');
+    var who = r.us ? ' <span class="crs-you">You</span>' : r.tracked ? ' <span class="crs-tag">Tracked</span>' : '';
+    return '<a class="cmp-best-row" href="https://www.youtube.com/watch?v=' + escapeHtml(v.id) + '" target="_blank" rel="noopener">' +
+      '<span class="cmp-best-n">' + (i + 1) + '</span>' +
+      '<img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + escapeHtml(v.id) + '/mqdefault.jpg">' +
+      '<span class="cmp-best-body"><b>' + escapeHtml(v.title) + '</b><span class="crs-tags">' + tags + '</span><span class="field-hint">' + escapeHtml(r.ch.title || 'Unknown channel') + who + ' · ' + escapeHtml(cmpAgo(v.published_at)) + ' · ' + crsDur(v.duration_s) + ' · ' + cmpNum(v.views) + ' views</span></span>' +
+      '<span class="cmp-x">' + cmpNum(r.perDay) + '/day</span></a>';
+  }
+  function renderCmpCourses() {
+    var c = state.comp, M = c.market || {}, d = M.data;
+    if (!M.loaded) return '<div class="card"><div class="field-hint">Loading…</div></div>';
+    if (M.error && !d) return '<div class="card"><div class="msg msg-error">' + escapeHtml(M.error) + '</div></div>';
+    var mk = d && d.market;
+    var scanBtn = d && d.keyReady ? '<button type="button" class="btn" id="mkt-scan"' + (M.busy ? ' disabled' : '') + '>' + (M.busy ? 'Scanning… (under a minute)' : '↻ Scan now') + '</button>' : '<span class="field-hint">Needs the YouTube API key.</span>';
+    var msg = M.msg ? '<div class="msg ' + (M.msgType === 'error' ? 'msg-error' : 'msg-ok') + '">' + escapeHtml(M.msg) + '</div>' : '';
+    var intro = 'One shots, crash courses, marathons, revisions and full courses on GATE DA subjects, from every channel (yours and the ones you track included). GATE CSE courses count only when the subject is also in GATE DA, like DBMS, Probability or Algorithms; OS or Networks never do. At least 20 minutes long, from the last 90 days, scanned daily.';
+    if (!mk || !mk.courses) return '<div class="card">' + msg + '<div class="season-load"><span class="field-hint">' + intro + ' The first course scan runs with tomorrow morning\'s market scan, or press Scan now.</span>' + scanBtn + '</div></div>';
+    M.cSubject = M.cSubject || 'any'; M.cFormat = M.cFormat || 'any'; M.cPeriod = M.cPeriod || 90;
+    var rows = crsRows();
+    var head = '<div class="season-load"><span class="field-hint">' + intro + ' Scanned ' + escapeHtml(cmpAgo(mk.scannedAt)) + '.</span>' + scanBtn + '</div>' + msg;
+    var sel = function (id, cur, list, anyLabel) {
+      return '<select id="' + id + '" class="crs-sel"><option value="any">' + anyLabel + '</option>' + list.map(function (x) { return '<option value="' + x[0] + '"' + (cur === x[0] ? ' selected' : '') + '>' + escapeHtml(x[1]) + '</option>'; }).join('') + '</select>';
+    };
+    var filters = '<div class="mkt-filters">' + sel('crs-subject', M.cSubject, CRS_SUBJECTS, 'All subjects') + sel('crs-format', M.cFormat, CRS_FORMATS, 'All formats') +
+      '<div class="tabs subtabs">' + [[30, '30 days'], [90, '90 days']].map(function (x) { return '<button type="button" class="tab-btn' + (M.cPeriod === x[0] ? ' active' : '') + '" data-crsperiod="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    // By subject: how many courses, from how many channels, the best one, and whether TAAI has one.
+    var all = (mk.courses || []).filter(function (v) { return Date.parse(v.published_at) >= Date.now() - M.cPeriod * 86400000; });
+    var usIds = {}; (d.us || []).forEach(function (id) { usIds[id] = 1; });
+    var subjHtml = '<h3 class="cmp-h">By subject <span class="field-hint">last ' + M.cPeriod + ' days</span></h3><table class="web-ptable cmp-topics"><thead><tr><th>Subject</th><th class="web-pr">Courses</th><th class="web-pr">Channels</th><th>Most watched</th><th>TAAI</th></tr></thead><tbody>' +
+      CRS_SUBJECTS.map(function (sj) {
+        var list = all.filter(function (v) { return v.subjects.indexOf(sj[0]) >= 0; });
+        if (!list.length) return '<tr><td><b>' + escapeHtml(sj[1]) + '</b></td><td class="web-pr">0</td><td class="web-pr">0</td><td class="field-hint">None found</td><td></td></tr>';
+        var chs = {}; list.forEach(function (v) { chs[v.channel_id] = 1; });
+        var best = list.slice().sort(function (a, b) { return (b.views || 0) - (a.views || 0); })[0];
+        var ours = list.filter(function (v) { return usIds[v.channel_id]; }).length;
+        return '<tr><td><b>' + escapeHtml(sj[1]) + '</b></td><td class="web-pr">' + list.length + '</td><td class="web-pr">' + Object.keys(chs).length + '</td>' +
+          '<td class="cmp-topic-best"><a href="https://www.youtube.com/watch?v=' + escapeHtml(best.id) + '" target="_blank" rel="noopener">' + escapeHtml(best.title) + '</a><span class="field-hint"> · ' + escapeHtml((mk.channels[best.channel_id] || {}).title || '') + ' · ' + cmpNum(best.views) + ' views</span></td>' +
+          '<td>' + (ours ? '<span class="crs-tag crs-new">' + ours + '</span>' : '<span class="crs-tag crs-cse">None</span>') + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    var fresh = rows.filter(function (r) { return r.age <= 7; });
+    var freshHtml = '<h3 class="cmp-h">New this week <span class="field-hint">published in the last 7 days</span></h3>' +
+      (fresh.length ? '<div class="cmp-best-list">' + fresh.slice(0, 10).map(crsRow).join('') + '</div>' : '<div class="field-hint">Nothing new this week for this filter.</div>');
+    var listHtml = '<h3 class="cmp-h">All courses <span class="field-hint">' + rows.length + ', by views per day</span></h3>' +
+      (rows.length ? '<div class="cmp-best-list">' + rows.slice(0, M.cShow || 30).map(crsRow).join('') + '</div>' + (rows.length > (M.cShow || 30) ? '<button type="button" class="btn btn-sm" id="crs-more" style="margin-top:8px;">Show 30 more</button>' : '') : '<div class="field-hint">Nothing found for this filter.</div>');
+    return '<div class="card">' + head + filters + subjHtml + freshHtml + listHtml + '</div>';
+  }
+  function bindCmpCourses() {
+    var M = state.comp.market;
+    var scan = document.getElementById('mkt-scan'); if (scan) scan.addEventListener('click', mktScan);
+    if (!M) return;
+    var s1 = document.getElementById('crs-subject'); if (s1) s1.addEventListener('change', function () { M.cSubject = s1.value; M.cShow = 30; render(); });
+    var s2 = document.getElementById('crs-format'); if (s2) s2.addEventListener('change', function () { M.cFormat = s2.value; M.cShow = 30; render(); });
+    document.querySelectorAll('[data-crsperiod]').forEach(function (b) { b.addEventListener('click', function () { M.cPeriod = +b.getAttribute('data-crsperiod'); render(); }); });
+    var more = document.getElementById('crs-more'); if (more) more.addEventListener('click', function () { M.cShow = (M.cShow || 30) + 30; render(); });
+  }
   function mktScan() {
     var M = state.comp.market;
     M.busy = true; M.msg = null; render();
@@ -2225,7 +2306,7 @@
         api('/team-competitors?market=1').then(function (d) {
           if (d.market && Date.parse(d.market.scannedAt) > before) {
             M.data = d; M.busy = false; M.msgType = 'ok';
-            M.msg = 'Scanned: ' + d.market.videos.length + ' videos from ' + Object.keys(d.market.channels).length + ' channels (' + d.market.units + ' API units).';
+            M.msg = 'Scanned: ' + d.market.videos.length + ' videos' + (d.market.courses ? ' and ' + d.market.courses.length + ' courses' : '') + ' from ' + Object.keys(d.market.channels).length + ' channels (' + d.market.units + ' API units).';
             render(); return;
           }
           if (tries >= 40) { M.busy = false; M.msgType = 'error'; M.msg = 'Still scanning after 2 minutes. Reload the page in a bit.'; render(); return; }
@@ -2273,13 +2354,14 @@
         c.view = b.getAttribute('data-cmpview');
         if (c.view === 'web' && !state.web.loaded && !state.web.loading) { loadWebWatch(); return; }
         if (c.view === 'season' && !(c.season && (c.season.loaded || c.season.loading))) { loadCmpSeason(); return; }
-        if (c.view === 'market' && !(c.market && (c.market.loaded || c.market.loading))) { loadCmpMarket(); return; }
+        if ((c.view === 'market' || c.view === 'courses') && !(c.market && (c.market.loaded || c.market.loading))) { loadCmpMarket(); return; }
         if (c.view === 'insights') { loadCmpInsights(); render(); return; }
         render();
       });
     });
     if (c.view === 'web') { bindWebWatch(); return; }
     if (c.view === 'insights') { bindCmpInsights(); return; }
+    if (c.view === 'courses') { bindCmpCourses(); return; }
     if (c.view === 'market') {
       var M = c.market;
       document.querySelectorAll('[data-mktexam]').forEach(function (b) { b.addEventListener('click', function () { M.exam = b.getAttribute('data-mktexam'); render(); }); });
