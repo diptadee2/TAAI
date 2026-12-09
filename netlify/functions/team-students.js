@@ -26,6 +26,7 @@
 // slice of the real data, with no error — it just looked like a normal
 // response.
 import { getSupabase, json, requireAdmin, todayForStreak, weekStartIST, fetchAllRows } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -34,7 +35,7 @@ function median(values) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'students');
   if (!auth.authorized) return auth.response;
 
   const supabase = getSupabase();

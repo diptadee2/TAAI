@@ -4,6 +4,7 @@
 // Admin only. The same sync also runs every 15 minutes inside
 // discord-dispatch.js; see lib/lms-price-sync.js for the rules.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { syncLmsPrices, RUN_ROW_ID } from './lib/lms-price-sync.js';
 
 async function readState(supabase) {
@@ -17,7 +18,7 @@ async function readState(supabase) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'pricing');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 

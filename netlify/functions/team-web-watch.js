@@ -5,13 +5,14 @@
 // POST {action:'add', url, competitor, label, extractor, match}
 // POST {action:'remove'|'restore', id}  -> stop / restart watching (history kept)
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { runWebMonitor, isNoiseChange, isMinorText, isTrivialLine, offerCurrency } from './lib/web-monitor.js';
 import { startCompetitorsRefresh } from './competitors-refresh-background.js';
 
 const EXTRACTORS = ['text', 'gfg', 'pw', 'sitemap'];
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'competitors');
   if (!auth.authorized) return auth.response;
   const s = getSupabase();
 

@@ -1109,6 +1109,16 @@
 .crs-new { background: rgba(74,222,128,.14); color: #86efac; border-color: rgba(74,222,128,.3); }
 .crs-you { color: #c4b5fd; font-weight: 700; }
 .crs-sel { height: 34px; padding: 0 10px; border-radius: 8px; max-width: 100%; }
+/* Team access (2026-12-09) */
+.acc-add { display: flex; gap: 8px; margin: 12px 0 16px; flex-wrap: wrap; }
+.acc-add input { flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+.acc-person { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.acc-head { margin-bottom: 8px; overflow-wrap: anywhere; }
+.acc-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.acc-glabel { width: 86px; font-size: 12px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+.acc-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
+.acc-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+@media (max-width: 600px) { .acc-glabel { width: 100%; } }
 </style>
 </head>
 <body>

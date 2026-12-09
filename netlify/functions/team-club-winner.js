@@ -4,11 +4,12 @@
 // Admin only (/team > Marketing > 2 AM winner). The public side is
 // club-winner-public.js.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { cleanWinner, cleanRunners } from './lib/club-winner.js';
 import { archiveClubRow } from './lib/club-archive.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'club-winner');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
   const runners = (event.queryStringParameters || {}).slot === 'runners';

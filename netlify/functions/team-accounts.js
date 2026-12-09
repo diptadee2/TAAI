@@ -5,6 +5,7 @@
 // Approving moves the newer account's progress into the older one
 // (lib/account-merge.js). Nothing is deleted.
 import { getSupabase, json, requireAdmin, fetchAllRows } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { mergeAccounts, matchReason } from './lib/account-merge.js';
 
 const ACC = 'email, display_name, batch, all_time_minutes, current_streak, created_at, merged_into, google_email';
@@ -28,7 +29,7 @@ async function accountInfo(supabase, emails) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'students');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 

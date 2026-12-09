@@ -10,6 +10,7 @@
 // the published Google Sheet CSV directly, by explicit instruction, until a
 // later, separate cutover. See CLAUDE.md's "Site data corner" section.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 const VALID_TYPES = ['combo', 'individual', 'test-series'];
 
@@ -61,7 +62,7 @@ function rowFromBody(body) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'pricing');
   if (!auth.authorized) return auth.response;
 
   const supabase = getSupabase();

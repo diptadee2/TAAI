@@ -8,13 +8,27 @@
 // one fixed settings row (id='main', see schema.sql), read publicly (no
 // auth) via the separate site-settings-public.js for the live page.
 import { getSupabase, json, requireAdmin, fetchScheduleRunout } from './lib/supabase.js';
+import { requireSection, SECTION_KEYS } from './lib/team-access.js';
 import { getBatchConfig, batchTitles } from './lib/batches.js';
 import { cleanMiniFlt, cleanTopStrip } from './lib/mini-flt.js';
 
 const ROW_ID = 'main';
 
+// Which /team section a settings save belongs to (2026-12-09 permissions):
+// prompt templates to their poster, the challenge date to Challenge, the
+// piracy signature/terms to Piracy, everything else to Site settings.
+function settingsSections(event) {
+  let b = {}; try { b = JSON.parse(event.body || '{}'); } catch {}
+  const k = Object.keys(b || {});
+  if (!k.length) return 'settings';
+  const need = new Set(k.map(x => x === 'daycard_prompt_template' ? 'day-card'
+    : (x === 'offer_prompt_template' || x === 'challenge_prompt_template') ? 'offer-poster'
+    : x === 'challenge_cutoff' ? 'challenge' : /^piracy_/.test(x) ? 'piracy' : 'settings'));
+  return need.size === 1 ? [...need][0] : 'owner';
+}
+
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, event.httpMethod === 'GET' ? SECTION_KEYS : settingsSections(event));
   if (!auth.authorized) return auth.response;
 
   const supabase = getSupabase();
@@ -31,7 +45,9 @@ export async function handler(event, context) {
     // switched off, for the Settings panel (best-effort).
     let scheduleRunout = [];
     try { scheduleRunout = await fetchScheduleRunout(supabase); } catch (e) { /* panel just omits it */ }
-    return json(200, { row: data || { id: ROW_ID, hide_financial_assistance: false, updated_at: null }, scheduleRunout });
+    const row = data ? Object.assign({}, data) : { id: ROW_ID, hide_financial_assistance: false, updated_at: null };
+    delete row.team_access;   // who may see what: only via /api/team-access
+    return json(200, { row, scheduleRunout });
   }
 
   if (event.httpMethod === 'PUT') {

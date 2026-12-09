@@ -9,6 +9,7 @@
 // already in the evidence set ("piracy-evidence" manifest) point at that copy. These records name individuals and carry payment IDs: never public.
 // Links handed out here are signed and stop working after an hour.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { evidenceFileUrl, EVIDENCE_PREVIEW_MAX } from './lib/piracy-evidence.js';
 
 const BUCKET = 'piracy-records';
@@ -16,7 +17,7 @@ const EV_BUCKET = 'piracy-evidence';
 const LINK_SECONDS = 60 * 60;
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'piracy');
   if (!auth.authorized) return auth.response;
   if (event.httpMethod !== 'GET') return json(405, { error: 'GET only' });
   const s = getSupabase();

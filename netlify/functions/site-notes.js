@@ -8,6 +8,7 @@
 // (downloadable PDF notes per subject, read live by
 // gate-da-free-notes.html through site-resources-public.js since 2026-10-15).
 import { getSupabase, json, requireAdmin, SITE_DATA_SUBJECT_IDS } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 function sanitizeDate(v) {
   if (typeof v !== 'string') return null;
@@ -36,7 +37,7 @@ const NEEDS_SQL = 'Hiding the date needs a one-time database update first (show_
 function withoutShowDate(row) { const r = { ...row }; delete r.show_date; return r; }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'resources');
   if (!auth.authorized) return auth.response;
 
   const supabase = getSupabase();

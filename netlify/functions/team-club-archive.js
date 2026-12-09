@@ -15,13 +15,14 @@
 // POST { action:'attach', key, files:[{path,kind,name}] }
 //                                       -> records uploaded files on the entry
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { ARCHIVE_BUCKET, ensureBucket, readIndex, writeIndex, savePerson, writePersonFiles, archiveClubRow, slug, importLinkedInPost } from './lib/club-archive.js';
 
 const KINDS = ['profile', 'photo', 'screenshot', 'other'];
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'club-winner');
   if (!auth.authorized) return auth.response;
   const s = getSupabase();
   await ensureBucket(s);

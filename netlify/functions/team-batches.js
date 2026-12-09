@@ -1,10 +1,11 @@
 // /team > Students > Batches (2026-12-04): the batch list as a setting
 // (lib/batches.js). GET -> { config, saved, setupError, stats }; PUT { config }.
 import { getSupabase, json, requireAdmin, fetchAllRows } from './lib/supabase.js';
+import { requireSection, SECTION_KEYS } from './lib/team-access.js';
 import { BUILTIN_BATCHES, cleanBatchConfig, forgetBatchConfig } from './lib/batches.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, event.httpMethod === 'GET' ? SECTION_KEYS : 'batches');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 

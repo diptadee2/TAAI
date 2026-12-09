@@ -305,6 +305,8 @@
 
   var state = {
     authorized: false,
+    access: null, // /team permissions (team-access.js): { me, sections, ready, people }
+    accessUi: { email: '', msg: null, msgType: null, busy: false },
     posts: [],
     editing: null, // the post object being edited, or {} for a new one, or null when the form is closed
     preview: null, // { loading } | { embed } | { embed: null, reason } | { error } | null (not yet previewed)
@@ -1032,9 +1034,10 @@
     // every loader/renderer below is unchanged; TAB_GROUPS only decides which
     // main tab is lit and which sub-tabs show under it.
     var curGroup = tabGroupOf(state.tab);
-    var groupTabs = TAB_GROUPS[curGroup].tabs.length > 1
+    var curTabs = groupTabsAllowed(curGroup);
+    var groupTabs = curTabs.length > 1
       ? '<nav class="tabs subtabs group-tabs" aria-label="' + escapeHtml(TAB_GROUPS[curGroup].label) + '">' +
-          TAB_GROUPS[curGroup].tabs.map(function (t) {
+          curTabs.map(function (t) {
             return '<button class="tab-btn' + (state.tab === t ? ' active' : '') + '" data-tab="' + t + '">' + escapeHtml(TAB_LABELS[t]) + '</button>';
           }).join('') +
         '</nav>'
@@ -1054,7 +1057,7 @@
     };
     var tabsHtml =
       '<nav class="tabs tabs-main" aria-label="Sections">' +
-        Object.keys(TAB_GROUPS).map(function (g) { return mainTab(g, TAB_GROUPS[g].label, g === curGroup); }).join('') +
+        Object.keys(TAB_GROUPS).filter(function (g) { return groupTabsAllowed(g).length; }).map(function (g) { return mainTab(g, TAB_GROUPS[g].label, g === curGroup); }).join('') +
       '</nav>';
 
     var actionsHtml = isAnnouncements
@@ -1075,7 +1078,11 @@
         // the three "+ New" should apply to.
         : '';
 
-    var bodyHtml = isAnnouncements
+    var noAccess = state.access && state.access.me && !firstAllowedTab();
+    var bodyHtml = !state.access ? '<div class="card"><div class="field-hint">Loading…</div></div>'
+      : noAccess ? '<div class="card"><div class="field-hint">You don\'t have access to any part of the team page yet. Ask the owner to give it to you.</div></div>'
+      : state.tab === 'access' ? renderAccessPanel()
+      : isAnnouncements
       ? ((state.showReference ? renderReference() : '') +
          msgHtml +
          (state.editing ? renderForm(state.editing) : '') +
@@ -1116,12 +1123,10 @@
       '<div class="wrap">' +
         '<header>' +
           '<div><h1>Team Console</h1><div class="sub">' + (DEV_BYPASS ? 'Local dev mode: sign-in skipped' : 'Signed in as ' + escapeHtml(user.email)) + '</div></div>' +
-          '<div class="header-actions">' + bellHtml() +
+          '<div class="header-actions">' + (canSection('students') ? bellHtml() : '') +
           (DEV_BYPASS ? '' : '<button class="btn" id="logout-btn">Log out</button>') + '</div>' +
         '</header>' +
-        tabsHtml +
-        groupTabs +
-        barHtml +
+        (state.access && !noAccess ? tabsHtml + groupTabs + barHtml : '') +
         bodyHtml +
       '</div>';
 
@@ -1146,7 +1151,7 @@
 
   // Main tabs are groups (2026-12-02); each section's own key stays in state.tab.
   var TAB_GROUPS = {
-    students: { label: 'Students', tabs: ['students', 'schedule', 'batches', 'challenge'] },
+    students: { label: 'Students', tabs: ['students', 'schedule', 'batches', 'challenge', 'access'] },
     website: { label: 'Website', tabs: ['site-data'] },
     marketing: { label: 'Marketing', tabs: ['announcements', 'day-card', 'offer-poster', 'club-winner'] },
     watch: { label: 'Watch', tabs: ['competitors', 'piracy'] },
@@ -1154,15 +1159,64 @@
   var TAB_LABELS = {
     students: 'Students', schedule: 'Schedule', batches: 'Batches', challenge: 'Challenge', 'site-data': 'Site data',
     announcements: 'Announcements', 'day-card': 'Day card', 'offer-poster': 'Offer poster', 'club-winner': '2 AM winner',
-    competitors: 'Competitors', piracy: 'Piracy',
+    competitors: 'Competitors', piracy: 'Piracy', access: 'Team access',
   };
+  // Permissions (2026-12-09): which sections each tab needs. Owners see
+  // everything; anyone the owner has narrowed sees only their sections; the
+  // server checks the same thing on every request (lib/team-access.js).
+  var TAB_NEEDS = {
+    students: ['students'], schedule: ['schedule'], batches: ['batches'], challenge: ['challenge'],
+    'site-data': ['pricing', 'resources', 'settings'], announcements: ['announcements'], 'day-card': ['day-card'],
+    'offer-poster': ['offer-poster'], 'club-winner': ['club-winner'], competitors: ['competitors'], piracy: ['piracy'],
+  };
+  var SITE_SUB_NEEDS = { pricing: 'pricing', notes: 'resources', lectures: 'resources', settings: 'settings' };
+  function canSection(sec) {
+    var a = state.access;
+    if (!a || !a.me) return true;
+    return a.me.owner || a.me.sections.indexOf(sec) !== -1;
+  }
+  function tabAllowed(tab) {
+    if (tab === 'access') return !!(state.access && state.access.me && state.access.me.owner);
+    return (TAB_NEEDS[tab] || []).some(canSection);
+  }
+  function groupTabsAllowed(g) { return TAB_GROUPS[g].tabs.filter(tabAllowed); }
+  function firstAllowedTab() {
+    for (var g in TAB_GROUPS) { var t = groupTabsAllowed(g); if (t.length) return t[0]; }
+    return null;
+  }
+  function loadAccess() {
+    return api('/team-access').then(function (d) { state.access = d; })
+      .catch(function () { state.access = { me: null, sections: [], ready: false }; })
+      .then(function () {
+        if (!tabAllowed(state.tab)) state.tab = firstAllowedTab() || state.tab;
+        if (state.tab === 'site-data' && !canSection(SITE_SUB_NEEDS[state.siteData.subTab])) {
+          state.siteData.subTab = Object.keys(SITE_SUB_NEEDS).filter(function (k) { return canSection(SITE_SUB_NEEDS[k]); })[0] || 'pricing';
+        }
+      });
+  }
+  // First load after sign-in: permissions first, then what the visible tab needs.
+  function startTeam() {
+    if (state.teamStarted) return;
+    state.teamStarted = true;
+    render();
+    loadAccess().then(function () {
+      var t = state.tab; state.tab = null; switchTab(t || 'announcements');
+      if (canSection('announcements')) loadPosts();
+      refreshBell(); loadBatches(true);
+    });
+  }
   function tabGroupOf(tab) {
     for (var g in TAB_GROUPS) if (TAB_GROUPS[g].tabs.indexOf(tab) !== -1) return g;
     return 'marketing';
   }
   function switchTab(tab) {
     if (tab === state.tab) return;
+    if (!tabAllowed(tab)) return;
     state.tab = tab;
+    if (tab === 'site-data' && !canSection(SITE_SUB_NEEDS[state.siteData.subTab])) {
+      state.siteData.subTab = Object.keys(SITE_SUB_NEEDS).filter(function (k) { return canSection(SITE_SUB_NEEDS[k]); })[0] || 'pricing';
+    }
+    if (tab === 'access') { render(); loadAccess().then(render); return; }
     state.lastInGroup[tabGroupOf(tab)] = tab;
     if (tab === 'students' && state.students === null) { loadStudents(); return; }
     if (tab === 'site-data' && ensureSiteDataLoaded(state.siteData.subTab)) return;
@@ -1175,6 +1229,76 @@
     if (tab === 'piracy') { if (!state.piracy.loaded && !state.piracy.loading) { loadPiracy(); return; } render(); return; }
     if (tab === 'competitors') { if (!state.comp.loaded && !state.comp.loading) { loadCompetitors(); return; } render(); return; }
     render();
+  }
+
+
+  // ── Team access (2026-12-09, owners only) ───────────────────────────
+  var ACCESS_GROUPS = [
+    ['Students', ['students', 'schedule', 'batches', 'challenge']],
+    ['Website', ['pricing', 'resources', 'settings']],
+    ['Marketing', ['announcements', 'day-card', 'offer-poster', 'club-winner']],
+    ['Watch', ['competitors', 'piracy']],
+  ];
+  function accessLabel(k) {
+    var l = (state.access && state.access.sections) || [];
+    for (var i = 0; i < l.length; i++) if (l[i][0] === k) return l[i][1];
+    return k;
+  }
+  function accessPersonHtml(email, secs, isNew) {
+    return '<div class="acc-person" data-acc-email="' + escapeHtml(email) + '">' +
+      '<div class="acc-head"><b>' + escapeHtml(email) + '</b>' + (isNew ? '<span class="field-hint"> new</span>' : '') + '</div>' +
+      ACCESS_GROUPS.map(function (g) {
+        return '<div class="acc-group"><span class="acc-glabel">' + g[0] + '</span>' + g[1].map(function (k) {
+          return '<label class="acc-check"><input type="checkbox" value="' + k + '"' + (secs.indexOf(k) !== -1 ? ' checked' : '') + '> ' + escapeHtml(accessLabel(k)) + '</label>';
+        }).join('') + '</div>';
+      }).join('') +
+      '<div class="acc-actions"><button type="button" class="btn btn-primary btn-sm js-acc-save">Save</button>' +
+      (isNew ? '<button type="button" class="btn btn-sm js-acc-cancel">Cancel</button>' : '<button type="button" class="btn btn-sm js-acc-remove">Remove limits (full access)</button>') + '</div></div>';
+  }
+  function renderAccessPanel() {
+    var a = state.access || {}, ui = state.accessUi;
+    if (!a.me || !a.me.owner) return '<div class="card"><div class="field-hint">Only the owner can change who sees what.</div></div>';
+    var msg = ui.msg ? '<div class="msg ' + (ui.msgType === 'error' ? 'msg-error' : 'msg-ok') + '">' + escapeHtml(ui.msg) + '</div>' : '';
+    if (!a.ready) msg += '<div class="msg msg-error">Team access isn\'t set up yet: run the SQL at the end of supabase/schema.sql. Until then everyone keeps full access.</div>';
+    var people = a.people || {};
+    var emails = Object.keys(people).sort();
+    var list = emails.map(function (e) { return accessPersonHtml(e, people[e] || [], false); }).join('');
+    if (ui.adding) list = accessPersonHtml(ui.adding, [], true) + list;
+    return '<div class="card">' + msg +
+      '<p class="field-hint" style="margin-top:0;">Choose what each person sees on this page, by the email they sign in with. Anyone not listed here sees everything, as before. You (the owner) always see everything. Changes apply within about a minute.</p>' +
+      '<div class="acc-add"><input type="email" id="acc-email" placeholder="their sign-in email" value="' + escapeHtml(ui.email || '') + '"><button type="button" class="btn" id="acc-add-btn">Add person</button></div>' +
+      (list || '<div class="field-hint">Nobody is limited yet.</div>') + '</div>';
+  }
+  function bindAccessPanel() {
+    var ui = state.accessUi;
+    var add = document.getElementById('acc-add-btn');
+    if (add) add.addEventListener('click', function () {
+      var e = (document.getElementById('acc-email').value || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { ui.msg = 'Enter a valid email address.'; ui.msgType = 'error'; render(); return; }
+      if (state.access.people && state.access.people[e]) { ui.msg = e + ' is already in the list below.'; ui.msgType = 'error'; render(); return; }
+      ui.adding = e; ui.email = ''; ui.msg = null; render();
+    });
+    document.querySelectorAll('.acc-person').forEach(function (box) {
+      var email = box.getAttribute('data-acc-email');
+      var send = function (sections, okMsg) {
+        box.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+        api('/team-access', { method: 'PUT', body: JSON.stringify({ email: email, sections: sections }) }).then(function (d) {
+          state.access.people = d.people; ui.adding = null; ui.msg = okMsg; ui.msgType = 'ok'; render();
+        }).catch(function (e) { ui.msg = e.message; ui.msgType = 'error'; render(); });
+      };
+      var save = box.querySelector('.js-acc-save');
+      if (save) save.addEventListener('click', function () {
+        var secs = [].slice.call(box.querySelectorAll('input[type=checkbox]:checked')).map(function (c) { return c.value; });
+        send(secs, 'Saved. ' + email + ' now sees ' + (secs.length ? secs.map(accessLabel).join(', ') : 'nothing') + '.');
+      });
+      var rm = box.querySelector('.js-acc-remove');
+      if (rm) rm.addEventListener('click', function () {
+        if (!confirm('Give ' + email + ' full access again?')) return;
+        send(null, email + ' has full access again.');
+      });
+      var cancel = box.querySelector('.js-acc-cancel');
+      if (cancel) cancel.addEventListener('click', function () { ui.adding = null; render(); });
+    });
   }
 
   // ── Schedule (2026-12-02) ────────────────────────────────────────────
@@ -4816,7 +4940,7 @@
       (n ? '<span class="bell-count">' + n + '</span>' : '') + '</button>';
   }
   function refreshBell() {
-    if (!state.authorized) return;
+    if (!state.authorized || !state.access || !canSection('students')) return;
     api('/team-accounts?count=1').then(function (d) {
       var n = d && typeof d.pending === 'number' ? d.pending : 0;
       if (n !== state.accountPending) { state.accountPending = n; render(); }
@@ -5547,15 +5671,15 @@
     return '<button class="btn btn-primary" id="sitedata-new">' + SITE_DATA_NEW_LABEL[type] + '</button>';
   }
   function renderSiteDataTabs() {
-    var html = Object.keys(SITE_DATA_RESOURCES).map(function (type) {
+    var html = Object.keys(SITE_DATA_RESOURCES).filter(function (type) { return canSection(SITE_SUB_NEEDS[type]); }).map(function (type) {
       var cfg = SITE_DATA_RESOURCES[type];
       var active = state.siteData.subTab === type;
       var rows = state.siteData.rows[type];
       var countLabel = rows ? ' <span class="tab-count">' + rows.length + '</span>' : '';
       return '<button class="tab-btn' + (active ? ' active' : '') + '" data-sitetab="' + type + '">' + cfg.label + countLabel + '</button>';
     }).join('');
-    var settingsActive = state.siteData.subTab === 'settings';
-    html += '<button class="tab-btn' + (settingsActive ? ' active' : '') + '" data-sitetab="settings">Settings</button>';
+ var settingsActive = state.siteData.subTab === 'settings';
+    if (canSection('settings')) html += '<button class="tab-btn' + (settingsActive ? ' active' : '') + '" data-sitetab="settings">Settings</button>';
     return html;
   }
 
@@ -7661,6 +7785,7 @@
       btn.addEventListener('click', function () { switchTab(tab); });
     });
 
+    if (state.tab === 'access') bindAccessPanel();
     document.querySelectorAll('[data-sitetab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var type = btn.getAttribute('data-sitetab');
@@ -7697,7 +7822,8 @@
       btn.addEventListener('click', function () {
         var g = btn.getAttribute('data-group');
         if (g === tabGroupOf(state.tab)) return;
-        switchTab(state.lastInGroup[g] || TAB_GROUPS[g].tabs[0]);
+        var allowed = groupTabsAllowed(g);
+        switchTab(state.lastInGroup[g] && allowed.indexOf(state.lastInGroup[g]) !== -1 ? state.lastInGroup[g] : allowed[0]);
       });
     });
 
@@ -8425,10 +8551,7 @@
   function init() {
     if (DEV_BYPASS) {
       state.authorized = true;
-      render();
-      loadPosts();
-      refreshBell();
-      loadBatches(true);
+      startTeam();
       return;
     }
     if (!window.netlifyIdentity) {
@@ -8439,7 +8562,7 @@
       var roles = (user && user.app_metadata && user.app_metadata.roles) || [];
       state.authorized = roles.indexOf('admin') !== -1;
       render();
-      if (state.authorized) { loadPosts(); refreshBell(); loadBatches(true); }
+      if (state.authorized) startTeam();
     }
 
     // A real, reported bug: signing in with a genuinely-authorized admin
@@ -8470,6 +8593,7 @@
     window.netlifyIdentity.on('logout', function () {
       state.authorized = false;
       state.posts = [];
+      state.access = null; state.teamStarted = false;
       render();
     });
     window.netlifyIdentity.init();

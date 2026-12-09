@@ -16,6 +16,7 @@
 // POST {action:'add', input, label}        -> adds a channel (link, @handle or UC id)
 // POST {action:'remove'|'restore', channel_id} -> stop / restart monitoring (data kept)
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { resolveChannel, ytKey, YT_TRACK_DAYS } from './lib/yt-monitor.js';
 import { startCompetitorsRefresh } from './competitors-refresh-background.js';
 import { readVideoIdeas } from './lib/video-ideas.js';
@@ -24,7 +25,7 @@ import { readAlerts } from './lib/yt-alerts.js';
 import { readCommentInsights } from './lib/yt-comments.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'competitors');
   if (!auth.authorized) return auth.response;
   const s = getSupabase();
 

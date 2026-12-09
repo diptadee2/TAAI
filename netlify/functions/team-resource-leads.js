@@ -3,9 +3,10 @@
 // GET -> { ready, leads: [{email, year, prep, source, created_at, sent_at}] }
 // POST { email, sent: true|false } -> marks a code as sent (or not)
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'resources');
   if (!auth.authorized) return auth.response;
   const s = getSupabase();
   if (event.httpMethod === 'GET') {

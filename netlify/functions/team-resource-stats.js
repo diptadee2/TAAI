@@ -9,6 +9,7 @@
 // resource-event.js), shown in /team Site data > Notes and Lectures.
 // Days are IST dates. daily covers the last 30 days, oldest first, zero-filled.
 import { getSupabase, json, requireAdmin, todayIST, fetchAllRows } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 function addDays(iso, n) {
   const d = new Date(iso + 'T00:00:00Z');
@@ -17,7 +18,7 @@ function addDays(iso, n) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'resources');
   if (!auth.authorized) return auth.response;
   if (event.httpMethod !== 'GET') return json(405, { error: 'method not allowed' });
   const supabase = getSupabase();

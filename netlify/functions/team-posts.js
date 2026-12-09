@@ -22,6 +22,7 @@
 // destination) so you can see the real rendered message in an actual
 // client, not this page's approximation.
 import { getSupabase, json, requireAdmin, computeNextFireAt, resolveScheduledPostEmbed, resolveScheduledPostText, buildMentionContent, postToDiscordWebhook, postToTelegram } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 const VALID_SOURCES = ['custom', 'daily_leader', 'daily_leaderboard', 'weekly_leaderboard', 'weekly_batch_trend', 'monthly_consistency', 'schedule_runout', 'weekly_schedule_post', 'piracy_status'];
 const VALID_SCHEDULE_TYPES = ['once', 'daily', 'weekly', 'monthly'];
@@ -81,7 +82,7 @@ function validatePlatformFields(body) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'announcements');
   if (!auth.authorized) return auth.response;
 
   const supabase = getSupabase();

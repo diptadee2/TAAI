@@ -17,9 +17,10 @@
 //   after actually talking to the student) — also clears needs_rename
 //   itself, resolving the gate outright, not just unblocking it.
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'students');
   if (!auth.authorized) return auth.response;
 
   if (event.httpMethod !== 'POST') return json(405, { error: 'method not allowed' });

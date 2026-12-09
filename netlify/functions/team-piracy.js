@@ -9,6 +9,7 @@
 // PATCH  /api/team-piracy {id, status?, notes?}  -> manual status / notes
 // DELETE /api/team-piracy?id=<uuid>
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { PIRACY_TABLE, checkPiracyLinks, addPiracyItems, piracyIngestKey } from './lib/piracy.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
@@ -19,7 +20,7 @@ function todayIST() {
 const clip = (v, n) => (v == null ? null : String(v).trim().slice(0, n) || null);
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'piracy');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 

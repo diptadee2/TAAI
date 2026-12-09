@@ -5,10 +5,11 @@
 // Admin-only view of "100 pe 100% off" registrations for /team. The cutoff
 // itself is saved through site-settings.js (challenge_cutoff).
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { fetchChallengeCutoff, isChallengeOpen } from './lib/challenge.js';
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'challenge');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
 

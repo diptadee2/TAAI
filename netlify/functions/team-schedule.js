@@ -12,6 +12,7 @@
 // that batch (so a cell cleared in a corrected table really disappears) and
 // no other date or batch is touched. Admin only.
 import { getSupabase, json, requireAdmin, fetchAllRows, todayIST } from './lib/supabase.js';
+import { requireSection } from './lib/team-access.js';
 import { getBatchConfig, batchTitles } from './lib/batches.js';
 import { parseCsv } from './lib/csv.js';
 
@@ -165,7 +166,7 @@ async function publish(supabase, batch, days) {
 }
 
 export async function handler(event, context) {
-  const auth = requireAdmin(context);
+  const auth = await requireSection(context, 'schedule');
   if (!auth.authorized) return auth.response;
   const supabase = getSupabase();
   const TITLES = batchTitles(await getBatchConfig(supabase));
