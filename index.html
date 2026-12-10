@@ -2614,6 +2614,25 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-over .desk-link { background: #FDE047; border: 2px solid #111; padding: 4px 10px; text-decoration: none; color: #111; box-shadow: 2px 2px 0 #111; }
     html body #root .desk-card:hover .desk-link { background: #fff; color: #111; }
   </style>
+
+  <style>
+    /* ===== Polaroids: symmetric column tilt + coloured shadows (branch desk-stories, 2026-12-10) =====
+       Every card in a column shares that column's tilt, mirrored around the
+       middle (3 cols: left, straight, right; 2 cols: left, right; 1 col:
+       straight). Shadow colours cycle through the page palette. */
+    html body #root .desk-wall .desk-col:nth-child(n) .desk-card:nth-child(n) { transform: none; }
+    html body #root .desk-wall.desk-n3 .desk-col:nth-child(1) .desk-card:nth-child(n),
+    html body #root .desk-wall.desk-n2 .desk-col:nth-child(1) .desk-card:nth-child(n) { transform: rotate(-1.5deg); }
+    html body #root .desk-wall.desk-n3 .desk-col:nth-child(3) .desk-card:nth-child(n),
+    html body #root .desk-wall.desk-n2 .desk-col:nth-child(2) .desk-card:nth-child(n) { transform: rotate(1.5deg); }
+    html body #root .desk-card.sh-0 { box-shadow: 6px 6px 0 #FDE047 !important; }
+    html body #root .desk-card.sh-1 { box-shadow: 6px 6px 0 #C4B5FD !important; }
+    html body #root .desk-card.sh-2 { box-shadow: 6px 6px 0 #F9A8D4 !important; }
+    html body #root .desk-card.sh-3 { box-shadow: 6px 6px 0 #7DD3FC !important; }
+    html body #root .desk-card.sh-4 { box-shadow: 6px 6px 0 #BEF264 !important; }
+    html body #root .desk-card.sh-5 { box-shadow: 6px 6px 0 #FDBA74 !important; }
+    html body #root .desk-card.sh-6 { box-shadow: 6px 6px 0 #86EFAC !important; }
+  </style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3758,7 +3777,7 @@ function DeskAvatar({ d, cls }) {
 
 function DeskCard({ d, copy, onOpen }) {
   return (
-    <article className={'desk-card desk-card-' + (d.shape || 'square')} aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
+    <article className={'desk-card desk-card-' + (d.shape || 'square') + ' sh-' + (DESKS.indexOf(d) % 7)} aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
       <img className="desk-img" src={'/2am-club/' + d.slug + '-1.jpg'} style={d.pos ? { objectPosition: d.pos } : undefined} alt={copy ? '' : d.name + "'s study desk"} loading="lazy" draggable="false" />
       <div className="desk-over">
         <p className="desk-quote">“{d.quote}”</p>
@@ -3827,7 +3846,7 @@ function DeskStories() {
           </div>
           <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
         </div>
-        <div ref={ref} className={'desk-wall' + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
+        <div ref={ref} className={'desk-wall desk-n' + n + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
           {groups.map((g, c) => (
             <div key={c} className="desk-col">
               <div className="desk-track" style={{ animationDelay: (c * -7) + 's' }}>
