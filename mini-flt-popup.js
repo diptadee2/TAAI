@@ -16,14 +16,14 @@
   'use strict';
   var MINI_FLT_DEFAULT = {
     enabled: true,
-    name: 'Mini AIMT 1',
+    name: 'Mini AIMT 2',
     full: false,
-    topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'],
-    url: 'https://learn.taai.live/learn/Mini-AIMT---1',
+    topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'],
+    url: 'https://learn.taai.live/learn/Mini-AIMT---2',
     minutes: 90,
     questions: 32,
     marks: 50,
-    until: '2026-12-10'
+    until: '2026-12-15'
   };
   // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
   // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
@@ -42,7 +42,7 @@
   var MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
   var AIMT_PREVIEW = MINI_AIMT_PREVIEW;
   function previewed(m) {
-    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' });
+    if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 2', full: false, topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-15' });
     return m;
   }
   var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];

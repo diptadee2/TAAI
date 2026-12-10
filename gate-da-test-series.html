@@ -3386,14 +3386,14 @@ class ErrorBoundary extends React.Component {
 // banner doesn't pop in late.
 const MINI_FLT_DEFAULT = {
   enabled: true,
-  name: 'Mini AIMT 1',
+  name: 'Mini AIMT 2',
   full: false,
-  topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'],
-  url: 'https://learn.taai.live/learn/Mini-AIMT---1',
+  topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'],
+  url: 'https://learn.taai.live/learn/Mini-AIMT---2',
   minutes: 90,
   questions: 32,
   marks: 50,
-  until: '2026-12-10'
+  until: '2026-12-15'
 };
 const _mfltFetch = (typeof _siteSettingsFetch !== 'undefined')
   ? _siteSettingsFetch
@@ -3403,7 +3403,7 @@ const MFLT_LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
 // ?mini-aimt-preview: Mini AIMT 1 to whoever opens the link (see /mini-flt-popup.js).
 const MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
 const mfltPreviewed = m => MINI_AIMT_PREVIEW
-  ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 1', full: false, topics: ['Linear Algebra', 'Prob & Stats', 'Python', 'DBMS', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-10' })
+  ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 2', full: false, topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-15' })
   : m;
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
