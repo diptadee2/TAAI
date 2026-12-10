@@ -3681,6 +3681,26 @@
       (key && f.url && caIsImage(f.path) && (f.kind === 'photo' || f.kind === 'screenshot') ? '<button type="button" class="btn btn-sm" data-ca-blur="' + escapeHtml(key) + '" data-ca-blur-path="' + escapeHtml(f.path) + '">Make blurred copy</button>' : '') +
       '</div></div>';
   }
+  // What an entry still lacks (2026-12-10). Permission comes first: without
+  // it nothing of theirs goes on the site.
+  function caMissing(p) {
+    var cur = (p.files || []).filter(function (f) { return f.current !== false; });
+    var has = function (kind) { return cur.some(function (f) { return f.kind === kind; }); };
+    var out = [];
+    if (!p.consent) out.push('permission to use');
+    if (!has('profile')) out.push('profile picture');
+    if (!String(p.headline || '').trim()) out.push('headline');
+    if (!p.linkedin_url) out.push('LinkedIn link');
+    if (!String(p.linkedin_text || '').trim()) out.push('post text');
+    if (!has('photo')) out.push('photos');
+    if (!has('screenshot')) out.push('full-post screenshot');
+    return out;
+  }
+  function caMissingHtml(p) {
+    var m = caMissing(p);
+    return m.length ? '<div class="ca-missing"><b>Missing:</b> ' + m.map(function (x, i) { return '<span' + (i === 0 && x === 'permission to use' ? ' class="ca-missing-key"' : '') + '>' + escapeHtml(x) + '</span>'; }).join('') + '</div>'
+      : '<div class="ca-missing ca-missing-none">All details in</div>';
+  }
   function caPersonHtml(p) {
     var ca = state.clubArchive;
     var cur = (p.files || []).filter(function (f) { return f.current !== false; });
@@ -3695,6 +3715,7 @@
           (p.headline ? '<div class="ca-headline">' + escapeHtml(p.headline) + '</div>' : '') +
           '<div class="ca-tags"><span class="ca-consent ' + (p.consent ? 'ok' : 'no') + '">' + (p.consent ? 'Permission to use: yes' : 'Permission to use: not recorded') + '</span>' +
           (p.linkedin_url ? '<a href="' + escapeHtml(p.linkedin_url) + '" target="_blank" rel="noopener">LinkedIn post ↗</a>' : '') + '</div>' +
+          caMissingHtml(p) +
         '</div>' +
         '<div class="ca-actions"><button type="button" class="btn btn-sm" data-ca-edit="' + escapeHtml(p.key) + '">Edit details</button>' +
           '<label class="btn btn-sm' + (busy ? ' is-disabled' : '') + '">' + (busy ? 'Uploading…' : 'Add files') + '<input type="file" multiple accept="image/*,application/pdf,video/mp4,video/quicktime" data-ca-add="' + escapeHtml(p.key) + '" hidden' + (busy ? ' disabled' : '') + '></label></div>' +
@@ -3751,6 +3772,12 @@
         (ca.importLog.length ? '<ul class="ca-log">' + ca.importLog.map(function (l) { return '<li class="' + (l.ok ? 'ok' : l.ok === false ? 'bad' : '') + '">' + escapeHtml(l.text) + '</li>'; }).join('') + '</ul>' : '') +
       '</div>' +
       (ca.form ? caFormHtml(ca.form) : '<div><button type="button" class="btn" id="ca-new">+ Add an entry by hand</button></div>') +
+      (ca.loaded && ca.people.length ? (function () {
+        var tally = {}, n = 0;
+        ca.people.forEach(function (p) { var m = caMissing(p); if (m.length) n++; m.forEach(function (x) { tally[x] = (tally[x] || 0) + 1; }); });
+        var keys = Object.keys(tally);
+        return '<div class="ca-gaps">' + (n ? '<b>' + n + ' of ' + ca.people.length + ' entries have gaps:</b> ' + keys.map(function (k) { return escapeHtml(k) + ' (' + tally[k] + ')'; }).join(', ') : '<b>Every entry has all its details.</b>') + '</div>';
+      })() : '') +
       (!ca.loaded ? '<p class="hint">Loading…</p>' : !ca.people.length ? '<p class="hint">Nobody in the archive yet.</p>' :
         order.map(function (g) { return '<div class="ca-group"><div class="ca-group-head">' + escapeHtml(g) + ' · ' + groups[g].length + '</div>' + groups[g].map(caPersonHtml).join('') + '</div>'; }).join('')) +
     '</div>';
