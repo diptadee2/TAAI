@@ -2598,6 +2598,22 @@ html body #root .topper-img-wrap { position: relative; }
       html body #root .desk-col .desk-card:nth-child(even) { transform: rotate(0.8deg); }
     }
   </style>
+
+  <style>
+    /* ===== Polaroids, neo-brutalist (branch desk-stories, 2026-12-10) =====
+       Same polaroid shape and handwriting, with the page's hard black
+       outline and offset shadow. */
+    html body #root .desk-track { padding: 12px 16px 0 10px; }
+    html body #root .desk-card, html body #root .desk-col .desk-card:nth-child(n) {
+      border: 3px solid #111; box-shadow: 6px 6px 0 #111;
+    }
+    html body #root .desk-img { border: 2.5px solid #111; box-shadow: none; }
+    html body #root .desk-over .desk-quote { color: #111 !important; }
+    html body #root .desk-over .desk-av { border: 2px solid #111; }
+    html body #root .desk-over .desk-name { color: #111 !important; font-weight: 700; }
+    html body #root .desk-over .desk-link { background: #FDE047; border: 2px solid #111; padding: 4px 10px; text-decoration: none; color: #111; box-shadow: 2px 2px 0 #111; }
+    html body #root .desk-card:hover .desk-link { background: #fff; color: #111; }
+  </style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
