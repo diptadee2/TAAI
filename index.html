@@ -2506,6 +2506,12 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding-top: 10px; border-top: 2px dashed rgba(17,17,17,.25); }
     html body #root .desk-name { font-size: 15px; }
     html body #root .desk-card { cursor: pointer; }
+    html body #root .desk-who { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+    html body .desk-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #111; object-fit: cover; background: #FDE047; display: inline-grid; place-items: center; font-weight: 700; font-size: 14px; color: #111; }
+    html body .desk-av-ini { background: #C4B5FD; }
+    html body .story-who { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px !important; }
+    html body .story-who > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    html body .story-av { width: 48px; height: 48px; font-size: 16px; }
     html body #root .desk-link { font: inherit; font-size: 13.5px; font-weight: 700; color: var(--nb-ink); background: var(--nb-yellow); border: 2px solid var(--nb-ink); padding: 5px 10px; cursor: pointer; white-space: nowrap; }
     html body #root .desk-link:hover { background: #fff; }
     html body #root .desk-link:focus-visible { outline: 3px solid var(--nb-ink); outline-offset: 2px; }
@@ -3593,19 +3599,19 @@ function Testimonials() {
 // deleted). Photos have the video DRM watermark (email/phone) blurred.
 // Branch desk-stories, 2026-12-10: not live until each student says yes.
 const DESKS = [
-  { slug: 'yuvraj-makwana', pos: 'center 62%', name: 'Yuvraj Makwana',
+  { slug: 'yuvraj-makwana', dp: true, pos: 'center 62%', name: 'Yuvraj Makwana',
     quote: "If you're awake too: a 7/25 isn't a verdict, it's data. Keep going.",
     story: 'Six days into Linear Algebra, my first module test: 7/25. I honestly wondered if I belonged here.' },
-  { slug: 'shruti-kawale', pos: 'center 22%', name: 'Shruti Kawale',
+  { slug: 'shruti-kawale', dp: true, pos: 'center 22%', name: 'Shruti Kawale',
     quote: "It's not over until I win.",
     story: "Some concepts take minutes, some take hours. Some days feel overwhelming. But I'm learning that struggling with something doesn't mean you're incapable; sometimes, it simply means you're growing." },
-  { slug: 'meet-joshi', name: 'Meet Joshi',
+  { slug: 'meet-joshi', dp: true, name: 'Meet Joshi',
     quote: "I enrolled in TAAI to prepare for GATE DA. Little did I know, I'd end up preparing for life.",
     story: "GATE DA has been a catalyst, but the things I've learnt along the way go far beyond the syllabus." },
-  { slug: 'sandip-behera', pos: 'center 12%', name: 'Sandip Behera',
+  { slug: 'sandip-behera', dp: true, pos: 'center 12%', name: 'Sandip Behera',
     quote: "A struggle in a test is practice. A struggle in the exam is a loss. I'd rather struggle now.",
     story: "I'm scratching my head over Probability questions, analysing my previous test papers, rewatching lectures and working through the TAAI handbook." },
-  { slug: 'mahek-morzaria', name: 'Mahek Morzaria',
+  { slug: 'mahek-morzaria', dp: true, name: 'Mahek Morzaria',
     quote: "Understanding a solution isn't the same as being able to find one yourself.",
     story: "I'm not a 2 AM person. I'm a morning person. My quiet hours begin at 6 AM, with my notes and another set of questions waiting to humble me." },
   { slug: 'uday-thakur', name: 'Uday Thakur',
@@ -3649,7 +3655,7 @@ function StoryModal({ slug, onClose }) {
     <div className="story-ov" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="story-box" role="dialog" aria-modal="true" aria-label={(desk.name || 'Student') + "'s story"}>
         <div className="story-head">
-          <div><span className="story-kicker">TAAI at every desk</span><b className="story-name">{desk.name}</b></div>
+          <div className="story-who">{desk.name && <DeskAvatar d={desk} cls="story-av" />}<div><span className="story-kicker">TAAI at every desk</span><b className="story-name">{desk.name}</b></div></div>
           <button type="button" ref={closeRef} className="story-x" onClick={onClose} aria-label="Close story">
             <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
           </button>
@@ -3675,6 +3681,13 @@ function StoryModal({ slug, onClose }) {
   );
 }
 
+function DeskAvatar({ d, cls }) {
+  const ini = d.name.replace(/^A /, '').split(' ').map(w => w[0]).slice(0, 2).join('');
+  return d.dp
+    ? <img className={'desk-av ' + (cls || '')} src={'/2am-club/' + d.slug + '-dp.jpg'} alt="" width="40" height="40" loading="lazy" />
+    : <span className={'desk-av desk-av-ini ' + (cls || '')} aria-hidden="true">{ini}</span>;
+}
+
 function DeskCard({ d, copy, onOpen }) {
   return (
     <article className="desk-card" aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
@@ -3683,7 +3696,7 @@ function DeskCard({ d, copy, onOpen }) {
         <p className="desk-quote">"{d.quote}"</p>
         <p className="desk-story">{d.story}</p>
         <div className="desk-foot">
-          <b className="desk-name">{d.name}</b>
+          <span className="desk-who"><DeskAvatar d={d} /><b className="desk-name">{d.name}</b></span>
           <button type="button" className="desk-link" tabIndex={copy ? -1 : undefined} onClick={e => { e.stopPropagation(); onOpen(d.slug); }}>Read the story <span aria-hidden="true">→</span></button>
         </div>
       </div>
