@@ -18,7 +18,7 @@ import { getSupabase, json, requireAdmin } from './lib/supabase.js';
 import { requireSection } from './lib/team-access.js';
 import { ARCHIVE_BUCKET, ensureBucket, readIndex, writeIndex, savePerson, writePersonFiles, archiveClubRow, slug, importLinkedInPost } from './lib/club-archive.js';
 
-const KINDS = ['profile', 'photo', 'screenshot', 'other'];
+const KINDS = ['profile', 'photo', 'screenshot', 'safe', 'other']; // safe: a blurred copy made in /team
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 export async function handler(event, context) {
@@ -104,7 +104,7 @@ export async function handler(event, context) {
       if (!f || typeof f.path !== 'string' || !f.path.startsWith(p.key + '/originals/')) continue;
       if (!(f.path in sizes)) continue; // upload didn't arrive
       if (p.files.some(x => x.path === f.path)) continue;
-      p.files.push({ path: f.path, kind: KINDS.includes(f.kind) ? f.kind : 'other', bytes: sizes[f.path], from: 'original upload' + (f.name ? ': ' + String(f.name).slice(0, 120) : ''), added_at: new Date().toISOString() });
+      p.files.push({ path: f.path, kind: KINDS.includes(f.kind) ? f.kind : 'other', bytes: sizes[f.path], from: (f.kind === 'safe' ? 'blurred copy' : 'original upload') + (f.name ? ': ' + String(f.name).slice(0, 120) : ''), added_at: new Date().toISOString() });
       added++;
     }
     p.updated_at = new Date().toISOString();

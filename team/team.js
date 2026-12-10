@@ -2880,6 +2880,7 @@
         (p.src ? '<img class="cw-thumb" src="' + escapeHtml(p.src) + '" alt="">' : '<div class="cw-thumb cw-thumb-empty">No photo</div>') +
         '<div class="cw-photo-actions">' +
           '<label class="btn btn-sm">' + (p.src ? 'Replace' : 'Upload') + '<input type="file" accept="image/*" data-cw-photo="' + i + '" hidden></label>' +
+          (p.src ? '<button type="button" class="btn btn-sm" data-cw-blur="' + i + '">Blur parts</button>' : '') +
           (p.src ? '<button type="button" class="btn btn-sm" data-cw-remove="' + i + '">Remove</button>' : '') +
         '</div>' +
         '<div class="field"><input type="text" class="cw-cap" data-cw-cap="' + i + '" maxlength="80" placeholder="Caption (optional)" value="' + escapeHtml(p.caption || '') + '"></div>' +
@@ -2931,6 +2932,101 @@
   }
   // Shrinks an uploaded image to a JPEG data URL of at most 1400px on its
   // longest side, lowering quality if it's still too big to store.
+  // Blur tool (2026-12-10): drag boxes over anything readable on a laptop or
+  // phone screen in a 2 AM Club photo (our video DRM watermark shows the
+  // student's email/phone) and those areas are pixelated with big blocks
+  // (plain blur can sometimes be undone; big blocks can't). What you see is
+  // what gets saved. Resolves with a canvas, or null if cancelled.
+  function blurEditor(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = function () { reject(new Error('Could not open that picture for blurring.')); };
+      img.onload = function () {
+        var W = img.naturalWidth, H = img.naturalHeight, boxes = [], drag = null;
+        var block = Math.max(12, Math.round(Math.max(W, H) / 70));
+        var ov = document.createElement('div');
+        ov.className = 'blur-ov';
+        ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Blur parts of the photo');
+        ov.innerHTML = '<div class="blur-box">' +
+          '<div class="blur-head"><b>Blur parts of the photo</b><span>Drag a box over every screen, email, phone number, name or watermark that could identify someone. Check the whole photo, the watermark can sit anywhere on the video.</span></div>' +
+          '<div class="blur-stage"><canvas class="blur-canvas"></canvas></div>' +
+          '<div class="blur-foot"><span class="blur-count"></span>' +
+            '<button type="button" class="btn btn-sm" data-b="undo">Undo</button>' +
+            '<button type="button" class="btn btn-sm" data-b="clear">Clear</button>' +
+            '<span class="blur-gap"></span>' +
+            '<button type="button" class="btn btn-sm" data-b="cancel">Cancel</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" data-b="save">Save blurred photo</button></div></div>';
+        document.body.appendChild(ov);
+        var cv = ov.querySelector('canvas'), ctx = cv.getContext('2d');
+        cv.width = W; cv.height = H;
+        function pixelate(b) {
+          var x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y));
+          var w = Math.min(W - x, Math.round(b.w)), h = Math.min(H - y, Math.round(b.h));
+          if (w < 2 || h < 2) return;
+          var sw = Math.max(1, Math.ceil(w / block)), sh = Math.max(1, Math.ceil(h / block));
+          var t = document.createElement('canvas'); t.width = sw; t.height = sh;
+          var tx = t.getContext('2d'); tx.imageSmoothingEnabled = true;
+          tx.drawImage(cv, x, y, w, h, 0, 0, sw, sh);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(t, 0, 0, sw, sh, x, y, w, h);
+          ctx.imageSmoothingEnabled = true;
+        }
+        function draw() {
+          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+          ctx.drawImage(img, 0, 0, W, H);
+          boxes.forEach(pixelate);
+          if (drag && drag.w > 0 && drag.h > 0) {
+            ctx.save(); ctx.lineWidth = Math.max(2, W / 400); ctx.setLineDash([ctx.lineWidth * 4, ctx.lineWidth * 3]);
+            ctx.strokeStyle = '#ffd400'; ctx.strokeRect(drag.x, drag.y, drag.w, drag.h); ctx.restore();
+          }
+          ov.querySelector('.blur-count').textContent = boxes.length ? boxes.length + ' area' + (boxes.length === 1 ? '' : 's') + ' blurred' : 'Nothing blurred yet';
+        }
+        function pt(e) {
+          var r = cv.getBoundingClientRect();
+          return { x: Math.min(W, Math.max(0, (e.clientX - r.left) * W / r.width)), y: Math.min(H, Math.max(0, (e.clientY - r.top) * H / r.height)) };
+        }
+        cv.addEventListener('pointerdown', function (e) {
+          e.preventDefault(); cv.setPointerCapture(e.pointerId);
+          var p = pt(e); drag = { x0: p.x, y0: p.y, x: p.x, y: p.y, w: 0, h: 0 };
+        });
+        cv.addEventListener('pointermove', function (e) {
+          if (!drag) return;
+          var p = pt(e);
+          drag.x = Math.min(drag.x0, p.x); drag.y = Math.min(drag.y0, p.y);
+          drag.w = Math.abs(p.x - drag.x0); drag.h = Math.abs(p.y - drag.y0);
+          draw();
+        });
+        function end() {
+          if (!drag) return;
+          // a tiny drag (a tap) isn't a box
+          if (drag.w > W / 100 && drag.h > H / 100) boxes.push({ x: drag.x, y: drag.y, w: drag.w, h: drag.h });
+          drag = null; draw();
+        }
+        cv.addEventListener('pointerup', end);
+        cv.addEventListener('pointercancel', end);
+        function close(out) { document.removeEventListener('keydown', onKey); ov.remove(); resolve(out); }
+        function onKey(e) { if (e.key === 'Escape') close(null); }
+        document.addEventListener('keydown', onKey);
+        ov.querySelector('[data-b="undo"]').addEventListener('click', function () { boxes.pop(); draw(); });
+        ov.querySelector('[data-b="clear"]').addEventListener('click', function () { boxes = []; draw(); });
+        ov.querySelector('[data-b="cancel"]').addEventListener('click', function () { close(null); });
+        ov.querySelector('[data-b="save"]').addEventListener('click', function () {
+          if (!boxes.length) { ov.querySelector('.blur-count').textContent = 'Drag over a part first'; return; }
+          drag = null; draw(); close(cv);
+        });
+        draw();
+      };
+      img.src = src;
+    });
+  }
+  // Blurred photo as a data URL that fits the winner card's size limit.
+  function blurToDataUrl(cv) {
+    var q = 0.88, out = cv.toDataURL('image/jpeg', q);
+    while (out.length > 1300000 && q > 0.4) { q -= 0.1; out = cv.toDataURL('image/jpeg', q); }
+    if (out.length > 1300000) throw new Error('The blurred photo is too large; upload a smaller one.');
+    return out;
+  }
   function cwShrink(file, maxSide) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file), img = new Image();
@@ -2980,6 +3076,17 @@
     });
     var avRm = document.getElementById('cw-avatar-remove');
     if (avRm) avRm.addEventListener('click', function () { cwReadBoth(); cw.form.avatar = null; render(); });
+    document.querySelectorAll('[data-cw-blur]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var i = +btn.getAttribute('data-cw-blur');
+        cwReadBoth();
+        blurEditor(cw.form.photos[i].src).then(function (cv) {
+          if (!cv) return;
+          cw.form.photos[i].src = blurToDataUrl(cv);
+          cw.msg = 'Blurred. Press Save to keep it.'; cw.msgType = 'ok'; render();
+        }).catch(function (e) { cw.msg = e.message; cw.msgType = 'error'; render(); });
+      });
+    });
     document.querySelectorAll('[data-cw-remove]').forEach(function (btn) {
       btn.addEventListener('click', function () { cwReadBoth(); cw.form.photos[+btn.getAttribute('data-cw-remove')].src = ''; render(); });
     });
@@ -3385,6 +3492,7 @@
           return '<div class="cr-photo">' +
             (ph.src ? '<img class="cw-thumb" src="' + escapeHtml(ph.src) + '" alt="">' : '<div class="cw-thumb cw-thumb-empty">Photo ' + (j + 1) + '</div>') +
             '<div class="cw-photo-actions"><label class="btn btn-sm">' + (ph.src ? 'Replace' : 'Upload') + '<input type="file" accept="image/*" data-cr-photo="' + i + ':' + j + '" hidden></label>' +
+            (ph.src ? '<button type="button" class="btn btn-sm" data-cr-blur="' + i + ':' + j + '">Blur</button>' : '') +
             (ph.src ? '<button type="button" class="btn btn-sm" data-cr-remove="' + i + ':' + j + '">Remove</button>' : '') + '</div>' +
           '</div>';
         }).join('') + '</div>' +
@@ -3484,6 +3592,17 @@
         cwShrink(file, 400).then(function (src) { cr.form.people[i].avatar = { src: src }; cr.msg = null; render(); }).catch(fail);
       });
     });
+    document.querySelectorAll('[data-cr-blur]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var ij = btn.getAttribute('data-cr-blur').split(':'), ph = cr.form.people[+ij[0]].photos[+ij[1]];
+        cwReadBoth();
+        blurEditor(ph.src).then(function (cv) {
+          if (!cv) return;
+          ph.src = blurToDataUrl(cv);
+          cr.msg = 'Blurred. Press Save to keep it.'; cr.msgType = 'ok'; render();
+        }).catch(fail);
+      });
+    });
     document.querySelectorAll('[data-cr-remove]').forEach(function (btn) {
       btn.addEventListener('click', function () { var ij = btn.getAttribute('data-cr-remove').split(':'); cwReadBoth(); cr.form.people[+ij[0]].photos[+ij[1]] = { src: '' }; render(); });
     });
@@ -3545,14 +3664,16 @@
       headline: p.headline || '', linkedin_url: p.linkedin_url || '', linkedin_text: p.linkedin_text || '', notes: p.notes || '', consent: !!p.consent };
   }
   function caIsImage(path) { return /\.(jpe?g|png|webp|gif)$/i.test(path); }
-  function caFileHtml(f) {
+  function caFileHtml(f, key) {
     var nm = f.path.split('/').pop();
-    var label = f.kind === 'profile' ? 'Profile picture' : f.kind === 'photo' ? 'Photo' : f.kind === 'screenshot' ? 'Screenshot' : 'File';
+    var label = f.kind === 'profile' ? 'Profile picture' : f.kind === 'photo' ? 'Photo' : f.kind === 'screenshot' ? 'Screenshot' : f.kind === 'safe' ? 'Blurred, safe to publish' : 'File';
     var sz = f.bytes ? (f.bytes > 1048576 ? (f.bytes / 1048576).toFixed(1) + ' MB' : Math.round(f.bytes / 1024) + ' KB') : '';
-    return '<div class="ca-file">' +
+    return '<div class="ca-file' + (f.kind === 'safe' ? ' ca-file-safe' : '') + '">' +
       (caIsImage(f.path) && f.url ? '<a href="' + escapeHtml(f.url) + '" target="_blank" rel="noopener"><img src="' + escapeHtml(f.url) + '" alt="" loading="lazy"></a>' : '<div class="ca-file-icon">' + escapeHtml((nm.split('.').pop() || '').toUpperCase()) + '</div>') +
       '<div class="ca-file-meta"><b>' + label + '</b><span>' + escapeHtml((f.from || '') + (sz ? ' · ' + sz : '')) + '</span>' +
-      (f.download ? '<a class="btn btn-sm" href="' + escapeHtml(f.download) + '">Download</a>' : '') + '</div></div>';
+      (f.download ? '<a class="btn btn-sm" href="' + escapeHtml(f.download) + '">Download</a>' : '') +
+      (key && f.url && caIsImage(f.path) && (f.kind === 'photo' || f.kind === 'screenshot') ? '<button type="button" class="btn btn-sm" data-ca-blur="' + escapeHtml(key) + '" data-ca-blur-path="' + escapeHtml(f.path) + '">Make blurred copy</button>' : '') +
+      '</div></div>';
   }
   function caPersonHtml(p) {
     var ca = state.clubArchive;
@@ -3580,7 +3701,7 @@
       (p.linkedin_text ? '<details class="ca-post"><summary>Post text (' + p.linkedin_text.length + ' characters)</summary><pre>' + escapeHtml(p.linkedin_text) + '</pre><button type="button" class="btn btn-sm" data-ca-copy="' + escapeHtml(p.key) + '">Copy text</button></details>' : '') +
       (p.text_history && p.text_history.length ? '<details class="ca-post"><summary>Earlier post text (' + p.text_history.length + ')</summary>' + p.text_history.slice().reverse().map(function (h) { return '<pre>' + escapeHtml(h.text) + '</pre>'; }).join('') + '</details>' : '') +
       (p.notes ? '<div class="ca-notes">' + escapeHtml(p.notes) + '</div>' : '') +
-      (cur.length ? '<div class="ca-files">' + cur.map(caFileHtml).join('') + '</div>' : '<p class="hint">No pictures yet.</p>') +
+      (cur.length ? '<div class="ca-files">' + cur.map(function (f) { return caFileHtml(f, p.key); }).join('') + '</div>' : '<p class="hint">No pictures yet.</p>') +
       (old.length ? '<details class="ca-old"><summary>Earlier versions (' + old.length + ')</summary><div class="ca-files">' + old.map(caFileHtml).join('') + '</div></details>' : '') +
     '</div>';
   }
@@ -3709,6 +3830,26 @@
       b.addEventListener('click', function () {
         var p = ca.people.filter(function (x) { return x.key === b.getAttribute('data-ca-copy'); })[0];
         if (p && navigator.clipboard) navigator.clipboard.writeText(p.linkedin_text).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy text'; }, 1500); });
+      });
+    });
+    // Blurred copy: the original stays untouched; the copy is added next to
+    // it as "Blurred, safe to publish".
+    document.querySelectorAll('[data-ca-blur]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var key = b.getAttribute('data-ca-blur'), path = b.getAttribute('data-ca-blur-path');
+        var p = ca.people.filter(function (x) { return x.key === key; })[0];
+        var f = p && (p.files || []).filter(function (x) { return x.path === path; })[0];
+        if (!f || !f.url || ca.busy) return;
+        blurEditor(f.url).then(function (cv) {
+          if (!cv) return null;
+          return new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.9); }).then(function (blob) {
+            if (!blob) throw new Error('Could not make the blurred picture.');
+            var base = path.split('/').pop().replace(/\.[^.]*$/, '').replace(/^\d{8}T\d{6}-\d+-/, '');
+            var file = new File([blob], base + '-blurred.jpg', { type: 'image/jpeg' });
+            ca.busy = key; cwReadBoth(); render();
+            return caUpload(key, [{ file: file, kind: 'safe' }]).then(function () { caReload('Blurred copy saved next to the original.', 'ok'); });
+          });
+        }).catch(function (e) { ca.busy = false; ca.msg = e.message; ca.msgType = 'error'; cwReadBoth(); render(); });
       });
     });
     document.querySelectorAll('[data-ca-add]').forEach(function (inp) {

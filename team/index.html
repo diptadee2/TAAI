@@ -1026,6 +1026,18 @@
 .ca-file-meta { padding: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .ca-file-meta span { color: var(--ink-dim); overflow-wrap: anywhere; }
 .ca-file-meta .btn { align-self: flex-start; }
+.ca-file-safe { border-color: var(--green); }
+.ca-file-safe .ca-file-meta b { color: var(--green); }
+/* Blur tool for 2 AM Club photos (2026-12-10) */
+.blur-ov { position: fixed; inset: 0; z-index: 10000; background: rgba(0,0,0,.82); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.blur-box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px; box-sizing: border-box; }
+.blur-head { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.blur-head span { color: var(--ink-dim); }
+.blur-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.blur-canvas { max-width: 100%; max-height: calc(100vh - 200px); max-height: calc(100dvh - 200px); touch-action: none; cursor: crosshair; display: block; }
+.blur-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.blur-count { font-size: 12px; color: var(--ink-dim); margin-right: 4px; }
+.blur-gap { flex: 1; }
 .ca-form { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
 .ca-form h4 { margin: 0; }
 .ca-form select { width: 100%; }
