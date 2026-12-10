@@ -33,6 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet"></noscript>
 <style>
 /* TAAI Landing Page, Pink / Purple / Blue on white */
@@ -2479,6 +2480,171 @@ html body #root .topper-img-wrap { position: relative; }
   html body #root .topper-yt-overlay { padding-bottom: 34px; }
 }
 </style>
+
+  <style>
+    /* ===== 2 AM Club desks (branch desk-stories, 2026-12-10) =====
+       Columns drift upwards; only the track (no shadow, no radius) moves. */
+    html body #root .desks { background: var(--nb-paper) !important; border-top: 3px solid var(--nb-ink); }
+    html body #root .desk-wall {
+      display: flex; gap: 22px; height: 720px; overflow: hidden; margin-top: 8px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 90px), transparent 100%);
+              mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 90px), transparent 100%);
+    }
+    html body #root .desk-col { flex: 1 1 0; min-width: 0; }
+    html body #root .desk-track { display: flex; flex-direction: column; gap: 22px; padding: 0 8px 0 2px; animation: desk-up var(--desk-dur, 60s) linear infinite; will-change: transform; }
+    @keyframes desk-up { from { transform: translateY(0); } to { transform: translateY(calc(-50% - 11px)); } }
+    html body #root .desk-wall:hover .desk-track, html body #root .desk-wall:focus-within .desk-track,
+    html body #root .desk-wall.is-held .desk-track, html body #root .desk-wall.is-off .desk-track { animation-play-state: paused; }
+    html body #root .desk-wall.is-still { height: auto; -webkit-mask-image: none; mask-image: none; flex-wrap: wrap; }
+    html body #root .desk-wall.is-still .desk-track { animation: none; }
+    html body #root .desk-card { background: #fff; border: 3px solid var(--nb-ink); box-shadow: var(--nb-shadow-sm); color: var(--nb-ink); }
+    html body #root .desk-col:nth-child(3n+2) .desk-card:nth-child(odd), html body #root .desk-col:nth-child(3n+1) .desk-card:nth-child(even) { background: var(--nb-paper-2); }
+    html body #root .desk-photo { border-bottom: 3px solid var(--nb-ink); background: #111; }
+    html body #root .desk-photo img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: cover; object-position: center 40%; -webkit-user-drag: none; }
+    html body #root .desk-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+    html body #root .desk-quote { margin: 2px 0 0; font-family: var(--font-display); font-size: 19px; font-weight: 700; line-height: 1.28; letter-spacing: -0.01em; }
+    html body #root .desk-story { margin: 0; font-size: 14.5px; line-height: 1.55; color: #2B2B2B; }
+    html body #root .desk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding-top: 10px; border-top: 2px dashed rgba(17,17,17,.25); }
+    html body #root .desk-name { font-size: 15px; }
+    html body #root .desk-card { cursor: pointer; }
+    html body #root .desk-who { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+    html body .desk-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #111; object-fit: cover; background: #FDE047; display: inline-grid; place-items: center; font-weight: 700; font-size: 14px; color: #111; }
+    html body .desk-av-ini { background: #C4B5FD; }
+    html body .story-who { display: flex !important; flex-direction: row !important; align-items: center; gap: 12px !important; }
+    html body .story-who > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    html body .story-av { width: 48px; height: 48px; font-size: 16px; }
+    html body #root .desk-link { font: inherit; font-size: 13.5px; font-weight: 700; color: var(--nb-ink); background: var(--nb-yellow); border: 2px solid var(--nb-ink); padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+    html body #root .desk-link:hover { background: #fff; }
+    html body #root .desk-link:focus-visible { outline: 3px solid var(--nb-ink); outline-offset: 2px; }
+    /* Story view */
+    html body .story-ov { --nb-ink: #111111; --nb-paper-2: #FFFBEF; --nb-yellow: #FDE047; --nb-mono: 'DM Mono', ui-monospace, Menlo, monospace; position: fixed; inset: 0; z-index: 2147483647; background: rgba(17,17,17,.74); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    html body .story-box { background: var(--nb-paper-2); border: 3px solid var(--nb-ink); box-shadow: 8px 8px 0 var(--nb-ink); width: min(1060px, 100%); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); display: flex; flex-direction: column; color: var(--nb-ink); }
+    html body .story-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 3px solid var(--nb-ink); background: var(--nb-yellow); }
+    html body .story-head > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    html body .story-kicker { font-family: var(--nb-mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; }
+    html body .story-name { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+    html body .story-x { flex: 0 0 auto; width: 42px; height: 42px; display: grid; place-items: center; background: #fff; border: 3px solid var(--nb-ink); color: var(--nb-ink); cursor: pointer; box-shadow: 3px 3px 0 var(--nb-ink); }
+    html body .story-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    html body .story-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; padding: 22px; align-items: start; }
+    html body .story-photos { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; }
+    html body .story-photos img { display: block; width: 100%; height: auto; border: 3px solid var(--nb-ink); background: #111; }
+    html body .story-text p { margin: 0 0 12px; font-size: 16px; line-height: 1.65; color: #1f1f1f; overflow-wrap: anywhere; }
+    html body .story-text .story-pull { font-family: var(--font-display); font-weight: 700; font-size: 22px; line-height: 1.3; color: var(--nb-ink); margin-bottom: 18px; padding-left: 12px; border-left: 6px solid var(--nb-yellow); }
+    html body .story-article { margin-top: 22px; padding-top: 18px; border-top: 2px dashed rgba(17,17,17,.3); }
+    html body .story-article h3 { margin: 0 0 12px; font-family: var(--font-display); font-size: 20px; line-height: 1.3; }
+    html body .story-orig { display: inline-block; margin-top: 10px; font-size: 13.5px; color: #444; text-decoration: underline; text-underline-offset: 3px; }
+    html body .story-wait { padding: 30px 22px; margin: 0; }
+    @media (max-width: 760px) {
+      html body .story-ov { padding: 0; align-items: stretch; }
+      html body .story-box { max-height: none; height: 100%; border: 0; box-shadow: none; }
+      html body .story-grid { grid-template-columns: 1fr; padding: 16px; gap: 18px; }
+      html body .story-photos { position: static; flex-direction: row; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin: 0 -16px; padding: 0 16px; }
+      html body .story-photos img { flex: 0 0 auto; width: auto; height: 46vh; max-width: 86%; object-fit: cover; scroll-snap-align: center; }
+      html body .story-photos img:only-child { width: 100%; max-width: 100%; height: auto; max-height: 52vh; }
+      html body .story-name { font-size: 19px; }
+      html body .story-text .story-pull { font-size: 19px; }
+    }
+    @media (max-width: 999px) { html body #root .desk-wall { height: 680px; gap: 16px; } html body #root .desk-track { gap: 16px; } @keyframes desk-up { to { transform: translateY(calc(-50% - 8px)); } } }
+    @media (max-width: 639px) { html body #root .desk-wall { height: 620px; } html body #root .desk-quote { font-size: 17.5px; } html body #root .desk-photo img { max-height: 360px; } }
+  </style>
+
+  <style>
+    /* ===== TAAI at every desk: photo-first cards (branch desk-stories, 2026-12-10) =====
+       The desk photo is the card; quote, picture and name sit on a dark
+       band at the bottom. Portrait photos get a 4:5 frame, landscape ones
+       a square. Only the track moves. */
+    html body #root .desk-card { position: relative; padding: 0; overflow: hidden; background: #111 !important; border: 3px solid var(--nb-ink); box-shadow: var(--nb-shadow-sm); }
+    html body #root .desk-col .desk-card:nth-child(n) { background: #111 !important; }
+    html body #root .desk-img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; -webkit-user-drag: none; }
+    html body #root .desk-card-tall .desk-img { aspect-ratio: 4 / 5; }
+    html body #root .desk-over {
+      position: relative; padding: 14px 16px 14px; border-top: 3px solid var(--nb-ink);
+      background: #15131d; color: #fff; display: flex; flex-direction: column; gap: 12px;
+    }
+    html body #root .desk-over .desk-quote { margin: 0; color: #fff !important; font-family: var(--font-display); font-size: 17.5px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    html body #root .desk-over .desk-foot { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 0; border-top: 0; }
+    html body #root .desk-over .desk-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    html body #root .desk-over .desk-av { width: 32px; height: 32px; border: 2px solid #fff; font-size: 12px; }
+    html body #root .desk-over .desk-name { color: #fff !important; font-size: 14.5px; line-height: 1.2; }
+    html body #root .desk-over .desk-link { flex: 0 0 auto; font-size: 13px; padding: 5px 11px; background: var(--nb-yellow); color: var(--nb-ink); border: 2px solid var(--nb-ink); }
+    html body #root .desk-card:hover .desk-link { background: #fff; }
+    @media (max-width: 639px) { html body #root .desk-over .desk-quote { font-size: 17px; } }
+  </style>
+
+  <style>
+    /* ===== TAAI at every desk: polaroid cards (branch desk-stories, 2026-12-10) =====
+       White frame, thick bottom edge, handwritten quote (Caveat), slight
+       tilt and a soft shadow. The tilt is static: only the track moves. */
+    html body #root .desk-track { padding: 12px 14px 0 10px; }
+    html body #root .desk-card, html body #root .desk-col .desk-card:nth-child(n) {
+      background: #fff !important; border: 0; padding: 12px 12px 0; overflow: visible;
+      box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 10px 24px rgba(20,16,43,.16);
+      transform: rotate(-1.2deg);
+    }
+    html body #root .desk-col .desk-card:nth-child(3n+2) { transform: rotate(1deg); }
+    html body #root .desk-col .desk-card:nth-child(3n+3) { transform: rotate(-0.4deg); }
+    html body #root .desk-col:nth-child(2) .desk-card:nth-child(3n+1) { transform: rotate(0.8deg); }
+    html body #root .desk-img { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); background: #222; }
+    html body #root .desk-over { background: #fff; border-top: 0; color: #1d1d1f; padding: 14px 4px 14px; gap: 10px; }
+    html body #root .desk-over .desk-quote { color: #1d1d1f !important; font-family: 'Caveat', 'Segoe Print', cursive; font-weight: 700; font-size: 25px; line-height: 1.12; letter-spacing: 0; text-shadow: none; }
+    html body #root .desk-over .desk-who { gap: 8px; }
+    html body #root .desk-over .desk-av { width: 30px; height: 30px; border: 1.5px solid #1d1d1f; }
+    html body #root .desk-over .desk-name { color: #3a3a3a !important; font-size: 13.5px; font-weight: 600; }
+    html body #root .desk-over .desk-link { background: transparent; border: 0; padding: 4px 2px; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; color: #1d1d1f; }
+    html body #root .desk-card:hover .desk-link { background: transparent; color: #6D28D9; }
+    @media (max-width: 639px) {
+      html body #root .desk-over .desk-quote { font-size: 23px; }
+      html body #root .desk-col .desk-card:nth-child(odd) { transform: rotate(-0.8deg); }
+      html body #root .desk-col .desk-card:nth-child(even) { transform: rotate(0.8deg); }
+    }
+  </style>
+
+  <style>
+    /* ===== Polaroids, neo-brutalist (branch desk-stories, 2026-12-10) =====
+       Same polaroid shape and handwriting, with the page's hard black
+       outline and offset shadow. */
+    html body #root .desk-track { padding: 12px 16px 0 10px; }
+    html body #root .desk-card, html body #root .desk-col .desk-card:nth-child(n) {
+      border: 3px solid #111; box-shadow: 6px 6px 0 #111;
+    }
+    html body #root .desk-img { border: 2.5px solid #111; box-shadow: none; }
+    html body #root .desk-over .desk-quote { color: #111 !important; }
+    html body #root .desk-over .desk-av { border: 2px solid #111; }
+    html body #root .desk-over .desk-name { color: #111 !important; font-weight: 700; }
+    html body #root .desk-over .desk-link { background: #FDE047; border: 2px solid #111; padding: 4px 10px; text-decoration: none; color: #111; box-shadow: 2px 2px 0 #111; }
+    html body #root .desk-card:hover .desk-link { background: #fff; color: #111; }
+  </style>
+
+  <style>
+    /* ===== Polaroids: symmetric column tilt + coloured shadows (branch desk-stories, 2026-12-10) =====
+       Every card in a column shares that column's tilt, mirrored around the
+       middle (3 cols: left, straight, right; 2 cols: left, right; 1 col:
+       straight). Shadow colours cycle through the page palette. */
+    html body #root .desk-wall .desk-col:nth-child(n) .desk-card:nth-child(n) { transform: none; }
+    html body #root .desk-wall.desk-n3 .desk-col:nth-child(1) .desk-card:nth-child(n),
+    html body #root .desk-wall.desk-n2 .desk-col:nth-child(1) .desk-card:nth-child(n) { transform: rotate(-1.5deg); }
+    html body #root .desk-wall.desk-n3 .desk-col:nth-child(3) .desk-card:nth-child(n),
+    html body #root .desk-wall.desk-n2 .desk-col:nth-child(2) .desk-card:nth-child(n) { transform: rotate(1.5deg); }
+    html body #root .desk-card.sh-0 { box-shadow: 6px 6px 0 #FDE047 !important; }
+    html body #root .desk-card.sh-1 { box-shadow: 6px 6px 0 #C4B5FD !important; }
+    html body #root .desk-card.sh-2 { box-shadow: 6px 6px 0 #F9A8D4 !important; }
+    html body #root .desk-card.sh-3 { box-shadow: 6px 6px 0 #7DD3FC !important; }
+    html body #root .desk-card.sh-4 { box-shadow: 6px 6px 0 #BEF264 !important; }
+    html body #root .desk-card.sh-5 { box-shadow: 6px 6px 0 #FDBA74 !important; }
+    html body #root .desk-card.sh-6 { box-shadow: 6px 6px 0 #86EFAC !important; }
+  </style>
+  <style>
+    /* Stories wall: the floating buttons step aside while it is on screen, so they don't cover the polaroids' right edge. */
+    @media (max-width: 1300px) {
+      html body.desks-in-view .mobile-contact-bar a, html body.desks-in-view .back-to-top { opacity: 0 !important; pointer-events: none !important; }
+      html body.desks-in-view .mobile-contact-bar { pointer-events: none !important; }
+    }
+    /* Tilted polaroids: draw each card as one layer so Chrome rotates it whole (otherwise the bottom border kinks and the Read chip's shadow doubles). Nothing here animates. */
+    html body #root .desk-wall .desk-card { will-change: transform; }
+    /* The Read chip changes colour only when it is hovered itself, not the whole card. */
+    html body #root .desk-card:hover .desk-link { background: #FDE047; color: #111; }
+    html body #root .desk-card .desk-link:hover { background: #fff; color: #111; }
+  </style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3524,6 +3690,197 @@ function Testimonials() {
   );
 }
 
+// ============ TAAI AT EVERY DESK (2 AM Club stories) ============
+// Study desks and stories TAAI students shared on LinkedIn (#The2AMClub),
+// in columns that drift upwards. Card lines are verbatim from each post.
+// "Read the story" opens the whole post on this site (photos + text from
+// /2am-club/stories.json, our own copy, so it stays even if a post is
+// deleted). Photos have the video DRM watermark (email/phone) blurred.
+// Branch desk-stories, 2026-12-10: not live until each student says yes.
+const DESKS = [
+  { slug: 'yuvraj-makwana', dp: true, shape: 'tall', pos: 'center 62%', name: 'Yuvraj Makwana',
+    quote: "For years I asked myself, why didn't I give IIT one more chance? Now I'm giving it one, at 2 AM, one problem at a time.",
+    story: 'Six days into Linear Algebra, my first module test: 7/25. By May, I took the SVD test after learning it for just one week and got 21/30.' },
+  { slug: 'shruti-kawale', dp: true, shape: 'tall', pos: 'center 18%', name: 'Shruti Kawale',
+    quote: "It's not over until I win.",
+    story: "Some concepts take minutes, some take hours. Some days feel overwhelming. But I'm learning that struggling with something doesn't mean you're incapable; sometimes, it simply means you're growing." },
+  { slug: 'meet-joshi', dp: true, name: 'Meet Joshi',
+    quote: "I enrolled in TAAI to prepare for GATE DA. Little did I know, I'd end up preparing for life.",
+    story: "GATE DA has been a catalyst, but the things I've learnt along the way go far beyond the syllabus." },
+  { slug: 'sandip-behera', dp: true, shape: 'tall', pos: 'center 6%', name: 'Sandip Behera',
+    quote: "A struggle in a test is practice. A struggle in the exam is a loss. I'd rather struggle now.",
+    story: "I'm scratching my head over Probability questions, analysing my previous test papers, rewatching lectures and working through the TAAI handbook." },
+  { slug: 'mahek-morzaria', dp: true, name: 'Mahek Morzaria',
+    quote: "Understanding a solution isn't the same as being able to find one yourself.",
+    story: "I'm not a 2 AM person. I'm a morning person. My quiet hours begin at 6 AM, with my notes and another set of questions waiting to humble me." },
+  { slug: 'uday-thakur', name: 'Uday Thakur',
+    quote: 'The result is still ahead. The work continues.',
+    story: "Now, I've completed my syllabus, and it's time for the next phase. Revision. Mock tests. Practice. Analysis. Repeat." },
+  { slug: 'gate-da-aspirant', name: 'A GATE DA aspirant',
+    quote: "One thing that really helped me throughout my preparation was TAAI's progress tracker.",
+    story: 'Even after a tiring day at college, it pushes me to show up and study for at least 4–5 hours every day.' },
+];
+
+let deskStoriesData = null;
+function loadDeskStories() {
+  if (!deskStoriesData) deskStoriesData = fetch('/2am-club/stories.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { deskStoriesData = null; throw e; });
+  return deskStoriesData;
+}
+function StoryParas({ text }) {
+  return String(text || '').split(/\n+/).map(t => t.trim()).filter(Boolean).map((t, i) => <p key={i}>{t}</p>);
+}
+
+function StoryModal({ slug, onClose }) {
+  const [data, setData] = React.useState(null);
+  const [err, setErr] = React.useState(false);
+  const closeRef = React.useRef(null);
+  const desk = DESKS.find(d => d.slug === slug) || {};
+  React.useEffect(() => {
+    let live = true;
+    loadDeskStories().then(all => { if (live) setData(all[slug] || null); }).catch(() => { if (live) setErr(true); });
+    const prev = document.activeElement;
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const html = document.documentElement, oh = html.style.overflow, ob = document.body.style.overflow;
+    html.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    if (closeRef.current) closeRef.current.focus({ preventScroll: true });
+    return () => {
+      live = false; document.removeEventListener('keydown', onKey);
+      html.style.overflow = oh; document.body.style.overflow = ob;
+      if (prev && prev.focus) prev.focus({ preventScroll: true });
+    };
+  }, [slug]);
+  return ReactDOM.createPortal(
+    <div className="story-ov" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="story-box" role="dialog" aria-modal="true" aria-label={(desk.name || 'Student') + "'s story"}>
+        <div className="story-head">
+          <div className="story-who">{desk.name && <DeskAvatar d={desk} cls="story-av" />}<div><span className="story-kicker">TAAI at every desk</span><b className="story-name">{desk.name}</b></div></div>
+          <button type="button" ref={closeRef} className="story-x" onClick={onClose} aria-label="Close story">
+            <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+          </button>
+        </div>
+        <div className="story-scroll">
+          {err ? <p className="story-wait">The story didn't load. Check your connection and try again.</p>
+            : !data ? <p className="story-wait">Loading…</p>
+            : <div className="story-grid">
+                <div className="story-photos">
+                  {data.photos.map((ph, i) => <img key={i} src={ph.src} width={ph.w} height={ph.h} alt={data.name + "'s desk, photo " + (i + 1)} loading={i ? 'lazy' : undefined} />)}
+                </div>
+                <div className="story-text">
+                  <p className="story-pull">"{desk.quote}"</p>
+                  <StoryParas text={data.text} />
+                  {data.article && <div className="story-article"><h3>{data.article.title}</h3><StoryParas text={data.article.text} /></div>}
+                  <a className="story-orig" href={data.url} target="_blank" rel="noopener noreferrer">Originally shared on LinkedIn <span aria-hidden="true">↗</span></a>
+                </div>
+              </div>}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function DeskAvatar({ d, cls }) {
+  const ini = d.name.replace(/^A /, '').split(' ').map(w => w[0]).slice(0, 2).join('');
+  return d.dp
+    ? <img className={'desk-av ' + (cls || '')} src={'/2am-club/' + d.slug + '-dp.jpg'} alt="" width="40" height="40" loading="lazy" />
+    : <span className={'desk-av desk-av-ini ' + (cls || '')} aria-hidden="true">{ini}</span>;
+}
+
+function DeskCard({ d, copy, onOpen }) {
+  return (
+    <article className={'desk-card desk-card-' + (d.shape || 'square') + ' sh-' + (DESKS.indexOf(d) % 7)} aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
+      <img className="desk-img" src={'/2am-club/' + d.slug + '-1.jpg'} style={d.pos ? { objectPosition: d.pos } : undefined} alt={copy ? '' : d.name + "'s study desk"} loading="lazy" draggable="false" />
+      <div className="desk-over">
+        <p className="desk-quote">“{d.quote}”</p>
+        <div className="desk-foot">
+          <span className="desk-who"><DeskAvatar d={d} /><b className="desk-name">{d.name}</b></span>
+          <button type="button" className="desk-link" tabIndex={copy ? -1 : undefined} aria-label={'Read ' + d.name + "'s story"} onClick={e => { e.stopPropagation(); onOpen(d.slug); }}>Read <span aria-hidden="true">→</span></button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function DeskStories() {
+  const ref = React.useRef(null);
+  const colsFor = w => (w < 640 ? 1 : w < 1000 ? 2 : 3);
+  const [n, setN] = React.useState(() => colsFor(typeof window !== 'undefined' ? window.innerWidth : 1200));
+  const [still] = React.useState(() => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [open, setOpen] = React.useState(null);
+  React.useEffect(() => {
+    const on = () => setN(colsFor(window.innerWidth));
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  // A story is a history entry (#story-<slug>): the phone's back gesture
+  // closes it, and a shared link opens it.
+  React.useEffect(() => {
+    const fromHash = () => { const m = /^#story-([a-z-]+)$/.exec(location.hash); setOpen(m && DESKS.some(d => d.slug === m[1]) ? m[1] : null); };
+    fromHash();
+    window.addEventListener('popstate', fromHash);
+    window.addEventListener('hashchange', fromHash);
+    return () => { window.removeEventListener('popstate', fromHash); window.removeEventListener('hashchange', fromHash); };
+  }, []);
+  const openStory = slug => { loadDeskStories().catch(() => {}); history.pushState({ story: slug }, '', '#story-' + slug); setOpen(slug); };
+  const closeStory = () => {
+    if (history.state && history.state.story) history.back();
+    else { history.replaceState(null, '', location.pathname + location.search); setOpen(null); }
+  };
+  // Columns run only while on screen and no story is open; the same speed
+  // in every column (duration follows each column's height).
+  React.useEffect(() => {
+    const el = ref.current; if (!el || still) return;
+    const tracks = Array.from(el.querySelectorAll('.desk-track'));
+    const size = () => tracks.forEach((t, i) => { const h = t.scrollHeight / 2; t.style.setProperty('--desk-dur', Math.max(20, h / (i % 2 ? 26 : 32)) + 's'); });
+    size();
+    const imgs = Array.from(el.querySelectorAll('img'));
+    imgs.forEach(im => { if (!im.complete) im.addEventListener('load', size); });
+    let io;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(([e]) => el.classList.toggle('is-off', !e.isIntersecting), { rootMargin: '100px' });
+      io.observe(el);
+    }
+    return () => { if (io) io.disconnect(); imgs.forEach(im => im.removeEventListener('load', size)); };
+  }, [n, still]);
+  // The floating mail/Discord/top buttons sit over the cards' right edge on phones and tablets: step them aside while the wall is on screen.
+  React.useEffect(() => {
+    const el = ref.current; if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => document.body.classList.toggle('desks-in-view', e.isIntersecting), { rootMargin: '-12% 0px -12% 0px' });
+    io.observe(el);
+    return () => { io.disconnect(); document.body.classList.remove('desks-in-view'); };
+  }, []);
+  // Touch: a tap holds the columns still for a few seconds.
+  const holdTm = React.useRef(0);
+  const hold = () => { const el = ref.current; if (!el) return; el.classList.add('is-held'); clearTimeout(holdTm.current); holdTm.current = setTimeout(() => el.classList.remove('is-held'), 4000); };
+  const groups = Array.from({ length: n }, (_, c) => DESKS.filter((_, i) => i % n === c));
+  return (
+    <section className="section desks" id="every-desk">
+      <div className="container">
+        <div className="section-head fade-in">
+          <div className="section-head-left">
+            <span className="section-eyebrow">Stories</span>
+            <h2>TAAI at<br /><em>every desk.</em></h2>
+            <p className="section-sub">Late nights, early mornings, cold coffee and a lecture paused mid-sentence. Real desks and real stories from TAAI students, in their own words.</p>
+          </div>
+          <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
+        </div>
+        <div ref={ref} className={'desk-wall desk-n' + n + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
+          {groups.map((g, c) => (
+            <div key={c} className="desk-col">
+              <div className="desk-track" style={{ animationDelay: (c * -7) + 's' }}>
+                {g.map(d => <DeskCard key={d.slug} d={d} onOpen={openStory} />)}
+                {!still && g.map(d => <DeskCard key={d.slug + '-2'} d={d} copy onOpen={openStory} />)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {open && <StoryModal slug={open} onClose={closeStory} />}
+    </section>
+  );
+}
+
 // ============ FAQ ============
 // Every mention of "Discord" links to /discord, the site's single Discord
 // redirect (the invite itself lives only in netlify.toml), 2026-10-08.
@@ -3889,6 +4246,7 @@ function App() {
         <Stats />
       </div>
       <WhyIndia />
+      <DeskStories />
       <WhyStrip />
       <Instructor />
       <WhoItsFor />
