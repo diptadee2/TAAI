@@ -33,6 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
 <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600&family=Poppins:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet"></noscript>
 <style>
 /* TAAI Landing Page, Pink / Purple / Blue on white */
@@ -2568,6 +2569,34 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-over .desk-link { flex: 0 0 auto; font-size: 13px; padding: 5px 11px; background: var(--nb-yellow); color: var(--nb-ink); border: 2px solid var(--nb-ink); }
     html body #root .desk-card:hover .desk-link { background: #fff; }
     @media (max-width: 639px) { html body #root .desk-over .desk-quote { font-size: 17px; } }
+  </style>
+
+  <style>
+    /* ===== TAAI at every desk: polaroid cards (branch desk-stories, 2026-12-10) =====
+       White frame, thick bottom edge, handwritten quote (Caveat), slight
+       tilt and a soft shadow. The tilt is static: only the track moves. */
+    html body #root .desk-track { padding: 12px 14px 0 10px; }
+    html body #root .desk-card, html body #root .desk-col .desk-card:nth-child(n) {
+      background: #fff !important; border: 0; padding: 12px 12px 0; overflow: visible;
+      box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 10px 24px rgba(20,16,43,.16);
+      transform: rotate(-1.2deg);
+    }
+    html body #root .desk-col .desk-card:nth-child(3n+2) { transform: rotate(1deg); }
+    html body #root .desk-col .desk-card:nth-child(3n+3) { transform: rotate(-0.4deg); }
+    html body #root .desk-col:nth-child(2) .desk-card:nth-child(3n+1) { transform: rotate(0.8deg); }
+    html body #root .desk-img { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); background: #222; }
+    html body #root .desk-over { background: #fff; border-top: 0; color: #1d1d1f; padding: 14px 4px 14px; gap: 10px; }
+    html body #root .desk-over .desk-quote { color: #1d1d1f !important; font-family: 'Caveat', 'Segoe Print', cursive; font-weight: 700; font-size: 25px; line-height: 1.12; letter-spacing: 0; text-shadow: none; }
+    html body #root .desk-over .desk-who { gap: 8px; }
+    html body #root .desk-over .desk-av { width: 30px; height: 30px; border: 1.5px solid #1d1d1f; }
+    html body #root .desk-over .desk-name { color: #3a3a3a !important; font-size: 13.5px; font-weight: 600; }
+    html body #root .desk-over .desk-link { background: transparent; border: 0; padding: 4px 2px; font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; color: #1d1d1f; }
+    html body #root .desk-card:hover .desk-link { background: transparent; color: #6D28D9; }
+    @media (max-width: 639px) {
+      html body #root .desk-over .desk-quote { font-size: 23px; }
+      html body #root .desk-col .desk-card:nth-child(odd) { transform: rotate(-0.8deg); }
+      html body #root .desk-col .desk-card:nth-child(even) { transform: rotate(0.8deg); }
+    }
   </style>
 </head>
 <body data-float-stack>
