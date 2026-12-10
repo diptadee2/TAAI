@@ -2506,6 +2506,39 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding-top: 10px; border-top: 2px dashed rgba(17,17,17,.25); }
     html body #root .desk-name { font-size: 15px; }
     html body #root .desk-card { cursor: pointer; }
+    html body #root .desk-all { text-align: center; margin-top: 30px; }
+    /* All stories board */
+    html body .board-ov { --nb-ink: #111111; --nb-paper: #FFF4D6; --nb-paper-2: #FFFBEF; --nb-yellow: #FDE047; --nb-mono: 'DM Mono', ui-monospace, Menlo, monospace;
+      position: fixed; inset: 0; z-index: 2147483646; background: var(--nb-paper); display: flex; flex-direction: column; color: var(--nb-ink); }
+    html body .board-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px max(18px, calc((100vw - 680px) / 2)); background: var(--nb-yellow); border-bottom: 3px solid var(--nb-ink); }
+    html body .board-bar > div { display: flex; flex-direction: column; gap: 2px; }
+    html body .board-bar b { font-family: var(--font-display); font-size: 22px; line-height: 1.15; }
+    html body .board-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+    html body .board-feed { max-width: 640px; margin: 0 auto; padding: 24px 16px 60px; display: flex; flex-direction: column; gap: 22px; }
+    html body .board-post { background: #fff; border: 3px solid var(--nb-ink); box-shadow: 5px 5px 0 var(--nb-ink); padding: 16px 16px 14px; }
+    html body .board-post-head { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }
+    html body .board-post-head > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    html body .board-post-head b { font-size: 16px; }
+    html body .board-post-head span { font-size: 12.5px; color: #555; }
+    html body .board-av { width: 46px; height: 46px; }
+    html body .board-text p { margin: 0 0 10px; font-size: 15.5px; line-height: 1.6; color: #1f1f1f; overflow-wrap: anywhere; }
+    html body .board-text.is-folded { max-height: 8.2em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+    html body .board-more { margin: 2px 0 12px; padding: 0; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: var(--nb-ink); cursor: pointer; }
+    html body .board-photos { display: grid; gap: 4px; overflow: hidden; margin: 6px -16px 0; border-top: 3px solid var(--nb-ink); border-bottom: 3px solid var(--nb-ink); background: #111; }
+    html body .board-photos img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; }
+    html body .board-photos-1 img { height: auto; max-height: 620px; object-fit: cover; }
+    html body .board-photos-2 { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); height: 380px; }
+    html body .board-photos-3 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: repeat(2, minmax(0, 1fr)); height: 440px; }
+    html body .board-photos-3 img:first-child { grid-row: 1 / span 2; }
+    html body .board-orig { margin-top: 12px; }
+    @media (max-width: 520px) {
+      html body .board-bar b { font-size: 19px; }
+      html body .board-feed { padding: 14px 10px 50px; gap: 16px; }
+      html body .board-post { padding: 14px 12px 12px; box-shadow: 4px 4px 0 var(--nb-ink); }
+      html body .board-photos { margin: 6px -12px 0; }
+      html body .board-photos-2 { height: 260px; }
+      html body .board-photos-3 { height: 320px; }
+    }
     html body #root .desk-who { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
     html body .desk-av { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; border: 2px solid #111; object-fit: cover; background: #FDE047; display: inline-grid; place-items: center; font-weight: 700; font-size: 14px; color: #111; }
     html body .desk-av-ini { background: #C4B5FD; }
@@ -3681,6 +3714,74 @@ function StoryModal({ slug, onClose }) {
   );
 }
 
+// "See all stories": every story in one feed, like a social wall. Long
+// posts fold after a few lines ("See more"). Opened at #stories.
+function BoardPhotos({ photos, name }) {
+  const n = photos.length;
+  return (
+    <div className={'board-photos board-photos-' + Math.min(n, 3)}>
+      {photos.slice(0, 3).map((ph, i) => <img key={i} src={ph.src} alt={name + "'s desk, photo " + (i + 1)} loading="lazy" />)}
+    </div>
+  );
+}
+function BoardPost({ d, data }) {
+  const [open, setOpen] = React.useState(false);
+  const long = (data.text.length + (data.article ? data.article.text.length : 0)) > 420;
+  return (
+    <article className="board-post" id={'board-' + d.slug}>
+      <header className="board-post-head">
+        <DeskAvatar d={d} cls="board-av" />
+        <div><b>{d.name}</b><span>TAAI at every desk</span></div>
+      </header>
+      <div className={'board-text' + (long && !open ? ' is-folded' : '')}>
+        <StoryParas text={data.text} />
+        {data.article && <div className="story-article"><h3>{data.article.title}</h3><StoryParas text={data.article.text} /></div>}
+      </div>
+      {long && <button type="button" className="board-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>{open ? 'See less' : 'See more'}</button>}
+      <BoardPhotos photos={data.photos} name={d.name} />
+      <a className="story-orig board-orig" href={data.url} target="_blank" rel="noopener noreferrer">Originally shared on LinkedIn <span aria-hidden="true">↗</span></a>
+    </article>
+  );
+}
+function StoriesBoard({ onClose }) {
+  const [all, setAll] = React.useState(null);
+  const [err, setErr] = React.useState(false);
+  const closeRef = React.useRef(null);
+  React.useEffect(() => {
+    let live = true;
+    loadDeskStories().then(a => { if (live) setAll(a); }).catch(() => { if (live) setErr(true); });
+    const prev = document.activeElement;
+    const onKey = e => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    const html = document.documentElement, oh = html.style.overflow, ob = document.body.style.overflow;
+    html.style.overflow = 'hidden'; document.body.style.overflow = 'hidden';
+    if (closeRef.current) closeRef.current.focus({ preventScroll: true });
+    return () => {
+      live = false; document.removeEventListener('keydown', onKey);
+      html.style.overflow = oh; document.body.style.overflow = ob;
+      if (prev && prev.focus) prev.focus({ preventScroll: true });
+    };
+  }, []);
+  return ReactDOM.createPortal(
+    <div className="board-ov" role="dialog" aria-modal="true" aria-label="All stories">
+      <div className="board-bar">
+        <div><span className="story-kicker">Stories</span><b>TAAI at every desk</b></div>
+        <button type="button" ref={closeRef} className="story-x" onClick={onClose} aria-label="Close stories">
+          <svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
+        </button>
+      </div>
+      <div className="board-scroll">
+        <div className="board-feed">
+          {err ? <p className="story-wait">The stories didn't load. Check your connection and try again.</p>
+            : !all ? <p className="story-wait">Loading…</p>
+            : DESKS.filter(d => all[d.slug]).map(d => <BoardPost key={d.slug} d={d} data={all[d.slug]} />)}
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function DeskAvatar({ d, cls }) {
   const ini = d.name.replace(/^A /, '').split(' ').map(w => w[0]).slice(0, 2).join('');
   return d.dp
@@ -3710,6 +3811,7 @@ function DeskStories() {
   const [n, setN] = React.useState(() => colsFor(typeof window !== 'undefined' ? window.innerWidth : 1200));
   const [still] = React.useState(() => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [open, setOpen] = React.useState(null);
+  const [board, setBoard] = React.useState(false);
   React.useEffect(() => {
     const on = () => setN(colsFor(window.innerWidth));
     window.addEventListener('resize', on);
@@ -3718,16 +3820,21 @@ function DeskStories() {
   // A story is a history entry (#story-<slug>): the phone's back gesture
   // closes it, and a shared link opens it.
   React.useEffect(() => {
-    const fromHash = () => { const m = /^#story-([a-z-]+)$/.exec(location.hash); setOpen(m && DESKS.some(d => d.slug === m[1]) ? m[1] : null); };
+    const fromHash = () => {
+      const m = /^#story-([a-z-]+)$/.exec(location.hash);
+      setOpen(m && DESKS.some(d => d.slug === m[1]) ? m[1] : null);
+      setBoard(location.hash === '#stories');
+    };
     fromHash();
     window.addEventListener('popstate', fromHash);
     window.addEventListener('hashchange', fromHash);
     return () => { window.removeEventListener('popstate', fromHash); window.removeEventListener('hashchange', fromHash); };
   }, []);
   const openStory = slug => { loadDeskStories().catch(() => {}); history.pushState({ story: slug }, '', '#story-' + slug); setOpen(slug); };
+  const openBoard = () => { loadDeskStories().catch(() => {}); history.pushState({ story: 'all' }, '', '#stories'); setBoard(true); };
   const closeStory = () => {
     if (history.state && history.state.story) history.back();
-    else { history.replaceState(null, '', location.pathname + location.search); setOpen(null); }
+    else { history.replaceState(null, '', location.pathname + location.search); setOpen(null); setBoard(false); }
   };
   // Columns run only while on screen and no story is open; the same speed
   // in every column (duration follows each column's height).
@@ -3770,8 +3877,12 @@ function DeskStories() {
             </div>
           ))}
         </div>
+        <div className="desk-all">
+          <button type="button" className="btn btn-ghost" onClick={openBoard}>See all stories <Icon.ArrowRight /></button>
+        </div>
       </div>
       {open && <StoryModal slug={open} onClose={closeStory} />}
+      {board && <StoriesBoard onClose={closeStory} />}
     </section>
   );
 }
