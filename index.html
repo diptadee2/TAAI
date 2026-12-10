@@ -2639,6 +2639,11 @@ html body #root .topper-img-wrap { position: relative; }
       html body.desks-in-view .mobile-contact-bar a, html body.desks-in-view .back-to-top { opacity: 0 !important; pointer-events: none !important; }
       html body.desks-in-view .mobile-contact-bar { pointer-events: none !important; }
     }
+    /* Tilted polaroids: draw each card as one layer so Chrome rotates it whole (otherwise the bottom border kinks and the Read chip's shadow doubles). Nothing here animates. */
+    html body #root .desk-wall .desk-card { will-change: transform; }
+    /* The Read chip changes colour only when it is hovered itself, not the whole card. */
+    html body #root .desk-card:hover .desk-link { background: #FDE047; color: #111; }
+    html body #root .desk-card .desk-link:hover { background: #fff; color: #111; }
   </style>
 </head>
 <body data-float-stack>
