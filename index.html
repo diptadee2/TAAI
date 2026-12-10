@@ -2546,6 +2546,29 @@ html body #root .topper-img-wrap { position: relative; }
     @media (max-width: 999px) { html body #root .desk-wall { height: 680px; gap: 16px; } html body #root .desk-track { gap: 16px; } @keyframes desk-up { to { transform: translateY(calc(-50% - 8px)); } } }
     @media (max-width: 639px) { html body #root .desk-wall { height: 620px; } html body #root .desk-quote { font-size: 17.5px; } html body #root .desk-photo img { max-height: 360px; } }
   </style>
+
+  <style>
+    /* ===== TAAI at every desk: photo-first cards (branch desk-stories, 2026-12-10) =====
+       The desk photo is the card; quote, picture and name sit on a dark
+       band at the bottom. Portrait photos get a 4:5 frame, landscape ones
+       a square. Only the track moves. */
+    html body #root .desk-card { position: relative; padding: 0; overflow: hidden; background: #111 !important; border: 3px solid var(--nb-ink); box-shadow: var(--nb-shadow-sm); }
+    html body #root .desk-col .desk-card:nth-child(n) { background: #111 !important; }
+    html body #root .desk-img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; -webkit-user-drag: none; }
+    html body #root .desk-card-tall .desk-img { aspect-ratio: 4 / 5; }
+    html body #root .desk-over {
+      position: relative; padding: 14px 16px 14px; border-top: 3px solid var(--nb-ink);
+      background: #15131d; color: #fff; display: flex; flex-direction: column; gap: 12px;
+    }
+    html body #root .desk-over .desk-quote { margin: 0; color: #fff !important; font-family: var(--font-display); font-size: 17.5px; font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+    html body #root .desk-over .desk-foot { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 0; border-top: 0; }
+    html body #root .desk-over .desk-who { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+    html body #root .desk-over .desk-av { width: 32px; height: 32px; border: 2px solid #fff; font-size: 12px; }
+    html body #root .desk-over .desk-name { color: #fff !important; font-size: 14.5px; line-height: 1.2; }
+    html body #root .desk-over .desk-link { flex: 0 0 auto; font-size: 13px; padding: 5px 11px; background: var(--nb-yellow); color: var(--nb-ink); border: 2px solid var(--nb-ink); }
+    html body #root .desk-card:hover .desk-link { background: #fff; }
+    @media (max-width: 639px) { html body #root .desk-over .desk-quote { font-size: 17px; } }
+  </style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3599,16 +3622,16 @@ function Testimonials() {
 // deleted). Photos have the video DRM watermark (email/phone) blurred.
 // Branch desk-stories, 2026-12-10: not live until each student says yes.
 const DESKS = [
-  { slug: 'yuvraj-makwana', dp: true, pos: 'center 62%', name: 'Yuvraj Makwana',
+  { slug: 'yuvraj-makwana', dp: true, shape: 'tall', pos: 'center 62%', name: 'Yuvraj Makwana',
     quote: "For years I asked myself, why didn't I give IIT one more chance? Now I'm giving it one, at 2 AM, one problem at a time.",
     story: 'Six days into Linear Algebra, my first module test: 7/25. By May, I took the SVD test after learning it for just one week and got 21/30.' },
-  { slug: 'shruti-kawale', dp: true, pos: 'center 22%', name: 'Shruti Kawale',
+  { slug: 'shruti-kawale', dp: true, shape: 'tall', pos: 'center 18%', name: 'Shruti Kawale',
     quote: "It's not over until I win.",
     story: "Some concepts take minutes, some take hours. Some days feel overwhelming. But I'm learning that struggling with something doesn't mean you're incapable; sometimes, it simply means you're growing." },
   { slug: 'meet-joshi', dp: true, name: 'Meet Joshi',
     quote: "I enrolled in TAAI to prepare for GATE DA. Little did I know, I'd end up preparing for life.",
     story: "GATE DA has been a catalyst, but the things I've learnt along the way go far beyond the syllabus." },
-  { slug: 'sandip-behera', dp: true, pos: 'center 12%', name: 'Sandip Behera',
+  { slug: 'sandip-behera', dp: true, shape: 'tall', pos: 'center 6%', name: 'Sandip Behera',
     quote: "A struggle in a test is practice. A struggle in the exam is a loss. I'd rather struggle now.",
     story: "I'm scratching my head over Probability questions, analysing my previous test papers, rewatching lectures and working through the TAAI handbook." },
   { slug: 'mahek-morzaria', dp: true, name: 'Mahek Morzaria',
@@ -3690,14 +3713,13 @@ function DeskAvatar({ d, cls }) {
 
 function DeskCard({ d, copy, onOpen }) {
   return (
-    <article className="desk-card" aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
-      <div className="desk-photo"><img src={'/2am-club/' + d.slug + '-1.jpg'} style={d.pos ? { objectPosition: d.pos } : undefined} alt={copy ? '' : d.name + "'s study desk"} loading="lazy" draggable="false" /></div>
-      <div className="desk-body">
-        <p className="desk-quote">"{d.quote}"</p>
-        <p className="desk-story">{d.story}</p>
+    <article className={'desk-card desk-card-' + (d.shape || 'square')} aria-hidden={copy ? 'true' : undefined} onClick={() => onOpen(d.slug)}>
+      <img className="desk-img" src={'/2am-club/' + d.slug + '-1.jpg'} style={d.pos ? { objectPosition: d.pos } : undefined} alt={copy ? '' : d.name + "'s study desk"} loading="lazy" draggable="false" />
+      <div className="desk-over">
+        <p className="desk-quote">“{d.quote}”</p>
         <div className="desk-foot">
           <span className="desk-who"><DeskAvatar d={d} /><b className="desk-name">{d.name}</b></span>
-          <button type="button" className="desk-link" tabIndex={copy ? -1 : undefined} onClick={e => { e.stopPropagation(); onOpen(d.slug); }}>Read the story <span aria-hidden="true">→</span></button>
+          <button type="button" className="desk-link" tabIndex={copy ? -1 : undefined} aria-label={'Read ' + d.name + "'s story"} onClick={e => { e.stopPropagation(); onOpen(d.slug); }}>Read <span aria-hidden="true">→</span></button>
         </div>
       </div>
     </article>
