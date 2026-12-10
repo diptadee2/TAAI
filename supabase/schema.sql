@@ -1678,3 +1678,27 @@ ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS club_banner_on BOOLEAN NOT NU
 -- /team permissions by login email (2026-12-09): {email: [section, ...]}.
 -- Anyone not listed keeps full access; owners always see everything.
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS team_access JSONB;
+
+-- Team to-dos (2026-12-10): one to-do calendar per /team member, see
+-- netlify/functions/lib/team-todos.js for who sees and changes what.
+-- team_people: {email: {name, reports_to}}, set by owners in /team > To-dos.
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS team_people JSONB;
+CREATE TABLE IF NOT EXISTS team_todos (
+  id          BIGSERIAL PRIMARY KEY,
+  owner_email TEXT NOT NULL,            -- whose calendar it is on
+  created_by  TEXT NOT NULL,            -- who added it
+  title       TEXT NOT NULL,
+  notes       TEXT,
+  due_date    DATE NOT NULL,
+  done        BOOLEAN NOT NULL DEFAULT false,
+  done_at     TIMESTAMPTZ,
+  done_by     TEXT,
+  visibility  TEXT NOT NULL DEFAULT 'up' CHECK (visibility IN ('private', 'up', 'team')),
+  created_at  TIMESTAMPTZ DEFAULT now(),
+  updated_at  TIMESTAMPTZ DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS team_todos_owner_due ON team_todos (owner_email, due_date);
+CREATE INDEX IF NOT EXISTS team_todos_due ON team_todos (due_date);
+ALTER TABLE team_todos ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON team_todos TO service_role;
+GRANT USAGE, SELECT ON SEQUENCE team_todos_id_seq TO service_role;

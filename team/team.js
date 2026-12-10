@@ -328,6 +328,7 @@
     studentSummary: null,
     studentFilters: { search: '', inactive: '', active: '', minScore: '', joinedFrom: '', joinedTo: '', rankers: '', minStreak: '', flaggedOnly: false, batch: '' }, // active: '' | '7' | '14' | '30' (active within the last N days) // batch: '' | 'C' | 'D'; inactive: '' | '3' | '7' | '14' | '30' | 'never'
     noteSaving: {}, // email -> 'saving' | 'saved' | 'error', transient per-row save feedback
+    todo: { month: null, who: 'me', data: null, loaded: false, loading: false, error: null, msg: null, msgType: null, form: null, dayOpen: null, busy: false, peopleOpen: false }, // To-dos (2026-12-10)
     studentsShown: 50, // how many rows of the filtered list are rendered (see STUDENTS_PAGE)
     studentsViewKey: '', // filters+sort last rendered; a change resets studentsShown
     clearBlockStatus: {}, // email -> 'saving' | 'error', transient status for the gate_escalated Clear block/Rename actions
@@ -1082,6 +1083,7 @@
     var bodyHtml = !state.access ? '<div class="card"><div class="field-hint">Loading…</div></div>'
       : noAccess ? '<div class="card"><div class="field-hint">You don\'t have access to any part of the team page yet. Ask the owner to give it to you.</div></div>'
       : state.tab === 'access' ? renderAccessPanel()
+      : state.tab === 'todos' ? renderTodos()
       : isAnnouncements
       ? ((state.showReference ? renderReference() : '') +
          msgHtml +
@@ -1151,6 +1153,7 @@
 
   // Main tabs are groups (2026-12-02); each section's own key stays in state.tab.
   var TAB_GROUPS = {
+    todos: { label: 'To-dos', tabs: ['todos'] },
     students: { label: 'Students', tabs: ['students', 'schedule', 'batches', 'challenge', 'access'] },
     website: { label: 'Website', tabs: ['site-data'] },
     marketing: { label: 'Marketing', tabs: ['announcements', 'day-card', 'offer-poster', 'club-winner'] },
@@ -1159,7 +1162,7 @@
   var TAB_LABELS = {
     students: 'Students', schedule: 'Schedule', batches: 'Batches', challenge: 'Challenge', 'site-data': 'Site data',
     announcements: 'Announcements', 'day-card': 'Day card', 'offer-poster': 'Offer poster', 'club-winner': '2 AM winner',
-    competitors: 'Competitors', piracy: 'Piracy', access: 'Team access',
+    competitors: 'Competitors', piracy: 'Piracy', access: 'Team access', todos: 'To-dos',
   };
   // Permissions (2026-12-09): which sections each tab needs. Owners see
   // everything; anyone the owner has narrowed sees only their sections; the
@@ -1177,6 +1180,7 @@
   }
   function tabAllowed(tab) {
     if (tab === 'access') return !!(state.access && state.access.me && state.access.me.owner);
+    if (tab === 'todos') return true; // everyone on the team has their own to-do calendar
     return (TAB_NEEDS[tab] || []).some(canSection);
   }
   function groupTabsAllowed(g) { return TAB_GROUPS[g].tabs.filter(tabAllowed); }
@@ -1217,6 +1221,7 @@
       state.siteData.subTab = Object.keys(SITE_SUB_NEEDS).filter(function (k) { return canSection(SITE_SUB_NEEDS[k]); })[0] || 'pricing';
     }
     if (tab === 'access') { render(); loadAccess().then(render); return; }
+    if (tab === 'todos') { state.lastInGroup.todos = 'todos'; loadTodos(); return; }
     state.lastInGroup[tabGroupOf(tab)] = tab;
     if (tab === 'students' && state.students === null) { loadStudents(); return; }
     if (tab === 'site-data' && ensureSiteDataLoaded(state.siteData.subTab)) return;
@@ -1231,6 +1236,250 @@
     render();
   }
 
+
+  // ── To-dos (2026-12-10): one to-do calendar per team member ─────────
+  // Rules live on the server (netlify/functions/lib/team-todos.js); the page
+  // only shows what /team-todos returns and the can_edit flag on each item.
+  var TODO_VIS = { private: 'Only me', up: 'Me and people above me', team: 'Whole team' };
+  var TODO_VIS_SHORT = { private: 'Only me', up: 'Me + above', team: 'Team' };
+  var TODO_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function todoIstToday() {
+    return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+  }
+  function todoYmd(y, m, d) { var dt = new Date(Date.UTC(y, m, d)); return dt.toISOString().slice(0, 10); }
+  function todoMonthRange(month) { // month 'YYYY-MM' -> Monday-first grid of dates
+    var y = +month.slice(0, 4), m = +month.slice(5, 7) - 1;
+    var first = new Date(Date.UTC(y, m, 1)), lead = (first.getUTCDay() + 6) % 7;
+    var days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    var cells = Math.ceil((lead + days) / 7) * 7, out = [];
+    for (var i = 0; i < cells; i++) out.push(todoYmd(y, m, 1 - lead + i));
+    return out;
+  }
+  function todoName(email) {
+    var t = state.todo, d = t.data || {};
+    if (d.me && email === d.me.email) return 'Me';
+    var p = (d.people || {})[email];
+    return (p && p.name) || String(email || '').split('@')[0];
+  }
+  function loadTodos() {
+    var t = state.todo;
+    if (!t.month) t.month = todoIstToday().slice(0, 7);
+    var grid = todoMonthRange(t.month);
+    t.loading = true; render();
+    var who = t.who || 'me';
+    return api('/team-todos?from=' + grid[0] + '&to=' + grid[grid.length - 1] + (who === 'me' ? '' : '&who=' + encodeURIComponent(who)))
+      .then(function (d) { t.data = d; t.loaded = true; t.error = null; })
+      .catch(function (e) { t.error = e.message; })
+      .then(function () { t.loading = false; render(); });
+  }
+  function todoItemHtml(x, opts) {
+    var d = state.todo.data || {};
+    var me = d.me ? d.me.email : '';
+    var bits = [];
+    if (state.todo.who === 'all' || (opts && opts.showOwner)) bits.push('<span class="td-badge td-who">' + escapeHtml(todoName(x.owner_email)) + '</span>');
+    bits.push('<span class="td-badge td-vis-' + x.visibility + '" title="' + escapeHtml(TODO_VIS[x.visibility] || '') + '">' + escapeHtml(TODO_VIS_SHORT[x.visibility] || x.visibility) + '</span>');
+    if (x.created_by !== x.owner_email) bits.push('<span class="td-badge td-from">from ' + escapeHtml(x.created_by === me ? 'me' : todoName(x.created_by)) + '</span>');
+    if (opts && opts.date) bits.push('<span class="td-badge">' + escapeHtml(x.due_date) + '</span>');
+    return '<div class="td-item' + (x.done ? ' is-done' : '') + '" data-td-id="' + x.id + '">' +
+      '<label class="td-check"><input type="checkbox" data-td-done="' + x.id + '"' + (x.done ? ' checked' : '') + ' aria-label="Done"></label>' +
+      '<div class="td-body"><div class="td-title">' + escapeHtml(x.title) + '</div>' +
+      (x.notes ? '<div class="td-notes">' + escapeHtml(x.notes) + '</div>' : '') +
+      '<div class="td-meta">' + bits.join('') + (x.done && x.done_by && x.done_by !== x.owner_email ? '<span class="td-badge">ticked by ' + escapeHtml(todoName(x.done_by)) + '</span>' : '') + '</div></div>' +
+      (x.can_edit ? '<div class="td-acts"><button type="button" class="btn btn-sm" data-td-edit="' + x.id + '">Edit</button><button type="button" class="btn btn-sm" data-td-del="' + x.id + '">Delete</button></div>' : '') +
+    '</div>';
+  }
+  function todoFormHtml() {
+    var t = state.todo, f = t.form, d = t.data || {};
+    var me = d.me ? d.me.email : '';
+    var people = (d.openable || [me]);
+    var forWho = f.owner_email || me;
+    var editing = !!f.id;
+    var visOpts = ['private', 'up', 'team'].filter(function (v) { return v !== 'private' || (forWho === me && (!editing || f.created_by === me)); });
+    return '<div class="td-form card">' +
+      '<h3 style="margin:0 0 10px;">' + (editing ? 'Edit to-do' : 'Add a to-do') + '</h3>' +
+      '<label class="td-field"><span>What needs doing</span><input type="text" id="td-title" maxlength="200" value="' + escapeHtml(f.title || '') + '"></label>' +
+      '<label class="td-field"><span>Notes (optional)</span><textarea id="td-notes" rows="2" maxlength="2000">' + escapeHtml(f.notes || '') + '</textarea></label>' +
+      '<div class="td-row">' +
+        '<label class="td-field"><span>Date</span><input type="date" id="td-date" value="' + escapeHtml(f.due_date || '') + '"></label>' +
+        '<label class="td-field"><span>On whose calendar</span><select id="td-for"' + (editing ? ' disabled' : '') + '>' + people.map(function (e) { return '<option value="' + escapeHtml(e) + '"' + (e === forWho ? ' selected' : '') + '>' + escapeHtml(e === me ? 'Me' : todoName(e) + ' (' + e + ')') + '</option>'; }).join('') + '</select></label>' +
+        '<label class="td-field"><span>Who can see it</span><select id="td-vis">' + visOpts.map(function (v) { return '<option value="' + v + '"' + ((f.visibility || 'up') === v ? ' selected' : '') + '>' + escapeHtml(TODO_VIS[v]) + '</option>'; }).join('') + '</select></label>' +
+      '</div>' +
+      '<div class="td-form-acts"><button type="button" class="btn btn-primary" id="td-save"' + (t.busy ? ' disabled' : '') + '>' + (editing ? 'Save' : 'Add') + '</button><button type="button" class="btn" id="td-cancel">Cancel</button></div>' +
+    '</div>';
+  }
+  function todoPeopleHtml() {
+    var d = state.todo.data || {}, people = d.people || {}, ui = state.todo;
+    var emails = Object.keys(people).sort();
+    var opt = function (sel, self) {
+      return '<option value="">Nobody (top)</option>' + emails.filter(function (e) { return e !== self; }).map(function (e) {
+        return '<option value="' + escapeHtml(e) + '"' + (e === sel ? ' selected' : '') + '>' + escapeHtml((people[e] && people[e].name) || e) + '</option>';
+      }).join('');
+    };
+    var rows = emails.map(function (e) {
+      var p = people[e] || {};
+      return '<div class="td-person" data-tdp="' + escapeHtml(e) + '">' +
+        '<input type="text" class="td-p-name" placeholder="Name" value="' + escapeHtml(p.name || '') + '" maxlength="60">' +
+        '<span class="td-p-email">' + escapeHtml(e) + '</span>' +
+        '<label class="td-p-rep">reports to <select class="td-p-to">' + opt(p.reports_to || '', e) + '</select></label>' +
+        '<button type="button" class="btn btn-sm js-tdp-save">Save</button><button type="button" class="btn btn-sm js-tdp-rm">Remove</button></div>';
+    }).join('');
+    return '<details class="card td-people"' + (ui.peopleOpen ? ' open' : '') + '><summary><b>People and who reports to whom</b> <span class="field-hint">(only you, the owner, see this)</span></summary>' +
+      '<p class="field-hint">Someone sees and can add to-dos for everyone below them. Owners are above everyone. Anyone not listed here still has their own calendar.</p>' +
+      '<div class="td-person td-person-new"><input type="text" id="tdp-name" placeholder="Name" maxlength="60"><input type="email" id="tdp-email" placeholder="their /team sign-in email">' +
+      '<label class="td-p-rep">reports to <select id="tdp-to">' + opt('', '') + '</select></label><button type="button" class="btn btn-sm btn-primary" id="tdp-add">Add</button></div>' +
+      (rows || '<div class="field-hint">Nobody added yet.</div>') + '</details>';
+  }
+  function renderTodos() {
+    readTodoForm(); // keep typed text when something else re-renders
+    var t = state.todo, d = t.data;
+    var msg = t.msg ? '<div class="msg ' + (t.msgType === 'error' ? 'msg-error' : 'msg-ok') + '">' + escapeHtml(t.msg) + '</div>' : '';
+    if (t.error) return '<div class="card"><div class="msg msg-error">' + escapeHtml(t.error) + '</div></div>';
+    if (!d) return '<div class="card"><div class="field-hint">Loading…</div></div>';
+    var today = d.today || todoIstToday();
+    var grid = todoMonthRange(t.month);
+    var byDay = {};
+    (d.todos || []).forEach(function (x) { (byDay[x.due_date] = byDay[x.due_date] || []).push(x); });
+    var me = d.me.email;
+    var whoSel = '<select id="td-who" aria-label="Whose calendar">' +
+      '<option value="me"' + (!t.who || t.who === 'me' ? ' selected' : '') + '>My calendar</option>' +
+      (d.openable || []).filter(function (e) { return e !== me; }).map(function (e) { return '<option value="' + escapeHtml(e) + '"' + (t.who === e ? ' selected' : '') + '>' + escapeHtml(todoName(e)) + '</option>'; }).join('') +
+      '<option value="all"' + (t.who === 'all' ? ' selected' : '') + '>Everyone I can see</option></select>';
+    var y = +t.month.slice(0, 4), m = +t.month.slice(5, 7) - 1;
+    var head = '<div class="td-head">' + whoSel +
+      '<div class="td-nav"><button type="button" class="btn btn-sm" data-td-month="-1" aria-label="Previous month">‹</button><b>' + TODO_MONTHS[m] + ' ' + y + '</b><button type="button" class="btn btn-sm" data-td-month="1" aria-label="Next month">›</button>' +
+      '<button type="button" class="btn btn-sm" data-td-month="0">Today</button></div>' +
+      '<button type="button" class="btn btn-primary" id="td-new">+ Add to-do</button>' + (t.loading ? '<span class="field-hint">Loading…</span>' : '') + '</div>';
+    var overdue = (d.overdue || []).filter(function (x) { return x.due_date < today; });
+    var overdueHtml = overdue.length ? '<div class="td-overdue"><b>Overdue (' + overdue.length + ')</b>' + overdue.map(function (x) { return todoItemHtml(x, { date: true }); }).join('') + '</div>' : '';
+    var cells = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(function (w) { return '<div class="td-wd">' + w + '</div>'; }).join('') +
+      grid.map(function (day) {
+        var items = byDay[day] || [];
+        var open = items.filter(function (x) { return !x.done; }).length;
+        var cls = 'td-day' + (day.slice(0, 7) !== t.month ? ' is-out' : '') + (day === today ? ' is-today' : '') + (day === t.dayOpen ? ' is-sel' : '') + (day < today && open ? ' is-late' : '');
+        return '<button type="button" class="' + cls + '" data-td-day="' + day + '" aria-label="' + day + ', ' + items.length + ' to-dos">' +
+          '<span class="td-dn">' + (+day.slice(8)) + '</span>' +
+          '<span class="td-chips">' + items.slice(0, 3).map(function (x) { return '<span class="td-chip' + (x.done ? ' is-done' : '') + ' td-vis-' + x.visibility + '">' + escapeHtml(x.title) + '</span>'; }).join('') +
+          (items.length > 3 ? '<span class="td-more">+' + (items.length - 3) + ' more</span>' : '') + '</span>' +
+          (items.length ? '<span class="td-dot">' + (open || '✓') + '</span>' : '') + '</button>';
+      }).join('');
+    var dayPanel = '';
+    if (t.dayOpen) {
+      var list = byDay[t.dayOpen] || [];
+      var dd = new Date(t.dayOpen + 'T00:00:00Z');
+      dayPanel = '<div class="card td-daypanel"><div class="td-dp-head"><b>' + dd.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + '</b>' +
+        '<button type="button" class="btn btn-sm" data-td-add-on="' + t.dayOpen + '">+ Add on this day</button></div>' +
+        (list.length ? list.map(function (x) { return todoItemHtml(x); }).join('') : '<div class="field-hint">Nothing on this day.</div>') + '</div>';
+    }
+    var rules = '<details class="td-rules"><summary>Who sees what</summary><ul>' +
+      '<li><b>Only me</b>: just the person whose calendar it is. Only they can add one.</li>' +
+      '<li><b>Me and people above me</b> (the default): that person, whoever added it, and everyone above them up to the owner.</li>' +
+      '<li><b>Whole team</b>: everyone who can open this page.</li>' +
+      '<li>You can add to-dos to your own calendar and to anyone below you. Anyone who can see a to-do can tick it done.</li>' +
+      '<li>Only whoever added a to-do, or someone above them, can edit or delete it, so a task from your manager stays until they change it.</li></ul></details>';
+    return msg + (t.form ? todoFormHtml() : '') +
+      '<div class="card td-card">' + head + overdueHtml + '<div class="td-grid">' + cells + '</div>' + rules + '</div>' +
+      dayPanel + (d.me.owner ? todoPeopleHtml() : '');
+  }
+  function todoFind(id) {
+    var d = state.todo.data || {};
+    return (d.todos || []).concat(d.overdue || []).filter(function (x) { return String(x.id) === String(id); })[0];
+  }
+  function todoSay(m, type) { state.todo.msg = m; state.todo.msgType = type || 'ok'; }
+  function bindTodos() {
+    var t = state.todo;
+    var who = document.getElementById('td-who');
+    if (who) who.addEventListener('change', function () { t.who = who.value; t.dayOpen = null; t.form = null; t.msg = null; loadTodos(); });
+    document.querySelectorAll('[data-td-month]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var step = +b.getAttribute('data-td-month');
+        if (!step) t.month = todoIstToday().slice(0, 7);
+        else { var y = +t.month.slice(0, 4), m = +t.month.slice(5, 7) - 1 + step; t.month = todoYmd(y, m, 1).slice(0, 7); }
+        t.dayOpen = null; loadTodos();
+      });
+    });
+    document.querySelectorAll('[data-td-day]').forEach(function (b) {
+      b.addEventListener('click', function () { var d = b.getAttribute('data-td-day'); t.dayOpen = t.dayOpen === d ? null : d; render(); });
+    });
+    var openForm = function (date) {
+      var d = t.data || {}, me = d.me ? d.me.email : '';
+      var forWho = t.who && t.who !== 'me' && t.who !== 'all' ? t.who : me;
+      t.form = { title: '', notes: '', due_date: date || t.dayOpen || d.today || todoIstToday(), owner_email: forWho, visibility: 'up' };
+      t.msg = null; render();
+      var el = document.getElementById('td-title'); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); }
+    };
+    var nb = document.getElementById('td-new'); if (nb) nb.addEventListener('click', function () { openForm(); });
+    document.querySelectorAll('[data-td-add-on]').forEach(function (b) { b.addEventListener('click', function () { openForm(b.getAttribute('data-td-add-on')); }); });
+    var forSel = document.getElementById('td-for');
+    if (forSel) forSel.addEventListener('change', function () { t.form.owner_email = forSel.value; readTodoForm(); render(); });
+    var cancel = document.getElementById('td-cancel'); if (cancel) cancel.addEventListener('click', function () { t.form = null; render(); });
+    var save = document.getElementById('td-save');
+    if (save) save.addEventListener('click', function () {
+      readTodoForm();
+      var f = t.form; t.busy = true; render();
+      var req = f.id
+        ? api('/team-todos', { method: 'PATCH', body: JSON.stringify({ id: f.id, title: f.title, notes: f.notes, due_date: f.due_date, visibility: f.visibility }) })
+        : api('/team-todos', { method: 'POST', body: JSON.stringify({ owner_email: f.owner_email, title: f.title, notes: f.notes, due_date: f.due_date, visibility: f.visibility }) });
+      req.then(function () { todoSay(f.id ? 'Saved.' : 'Added to ' + (f.owner_email === t.data.me.email ? 'your' : todoName(f.owner_email) + '\'s') + ' calendar.'); t.form = null; t.dayOpen = f.due_date; if (f.due_date.slice(0, 7) !== t.month) t.month = f.due_date.slice(0, 7); })
+        .catch(function (e) { todoSay(e.message, 'error'); })
+        .then(function () { t.busy = false; loadTodos(); });
+    });
+    document.querySelectorAll('[data-td-done]').forEach(function (c) {
+      c.addEventListener('change', function () {
+        var x = todoFind(c.getAttribute('data-td-done')); if (!x) return;
+        x.done = c.checked; render();
+        api('/team-todos', { method: 'PATCH', body: JSON.stringify({ id: x.id, done: c.checked }) })
+          .then(function (r) { Object.assign(x, r.todo); render(); })
+          .catch(function (e) { x.done = !c.checked; todoSay(e.message, 'error'); render(); });
+      });
+    });
+    document.querySelectorAll('[data-td-edit]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var x = todoFind(b.getAttribute('data-td-edit')); if (!x) return;
+        t.form = { id: x.id, title: x.title, notes: x.notes || '', due_date: x.due_date, owner_email: x.owner_email, created_by: x.created_by, visibility: x.visibility };
+        t.msg = null; render();
+        var el = document.getElementById('td-title'); if (el) el.scrollIntoView({ block: 'center' });
+      });
+    });
+    document.querySelectorAll('[data-td-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var x = todoFind(b.getAttribute('data-td-del')); if (!x) return;
+        if (!confirm('Delete "' + x.title + '"?')) return;
+        api('/team-todos?id=' + x.id, { method: 'DELETE' }).then(function () { todoSay('Deleted.'); }).catch(function (e) { todoSay(e.message, 'error'); }).then(loadTodos);
+      });
+    });
+    var pp = document.querySelector('.td-people');
+    if (pp) pp.addEventListener('toggle', function () { t.peopleOpen = pp.open; });
+    var putPerson = function (body, okMsg) {
+      api('/team-todos', { method: 'PUT', body: JSON.stringify(body) })
+        .then(function (r) { t.data.people = r.people; todoSay(okMsg); return loadTodos(); })
+        .catch(function (e) { todoSay(e.message, 'error'); render(); });
+    };
+    var add = document.getElementById('tdp-add');
+    if (add) add.addEventListener('click', function () {
+      var email = (document.getElementById('tdp-email').value || '').trim().toLowerCase();
+      putPerson({ email: email, name: document.getElementById('tdp-name').value, reports_to: document.getElementById('tdp-to').value || null }, 'Added ' + email + '.');
+    });
+    document.querySelectorAll('.td-person[data-tdp]').forEach(function (row) {
+      var email = row.getAttribute('data-tdp');
+      row.querySelector('.js-tdp-save').addEventListener('click', function () {
+        putPerson({ email: email, name: row.querySelector('.td-p-name').value, reports_to: row.querySelector('.td-p-to').value || null }, 'Saved ' + email + '.');
+      });
+      row.querySelector('.js-tdp-rm').addEventListener('click', function () {
+        if (!confirm('Remove ' + email + ' from the list? Their to-dos stay; anyone reporting to them moves to the top.')) return;
+        putPerson({ email: email, remove: true }, 'Removed ' + email + '.');
+      });
+    });
+  }
+  function readTodoForm() {
+    var f = state.todo.form; if (!f) return;
+    var g = function (id) { var el = document.getElementById(id); return el ? el.value : undefined; };
+    if (g('td-title') !== undefined) f.title = g('td-title');
+    if (g('td-notes') !== undefined) f.notes = g('td-notes');
+    if (g('td-date') !== undefined) f.due_date = g('td-date');
+    if (g('td-vis') !== undefined) f.visibility = g('td-vis');
+    var d = state.todo.data || {};
+    if (f.visibility === 'private' && f.owner_email !== (d.me && d.me.email)) f.visibility = 'up';
+  }
 
   // ── Team access (2026-12-09, owners only) ───────────────────────────
   var ACCESS_GROUPS = [
@@ -7960,6 +8209,7 @@
     });
 
     if (state.tab === 'access') bindAccessPanel();
+    if (state.tab === 'todos') bindTodos();
     document.querySelectorAll('[data-sitetab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var type = btn.getAttribute('data-sitetab');
