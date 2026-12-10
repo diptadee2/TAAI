@@ -2479,6 +2479,39 @@ html body #root .topper-img-wrap { position: relative; }
   html body #root .topper-yt-overlay { padding-bottom: 34px; }
 }
 </style>
+
+  <style>
+    /* ===== 2 AM Club desks (branch desk-stories, 2026-12-10) =====
+       Columns drift upwards; only the track (no shadow, no radius) moves. */
+    html body #root .desks { background: var(--nb-paper) !important; border-top: 3px solid var(--nb-ink); }
+    html body #root .desk-wall {
+      display: flex; gap: 22px; height: 720px; overflow: hidden; margin-top: 8px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 90px), transparent 100%);
+              mask-image: linear-gradient(to bottom, transparent 0, #000 70px, #000 calc(100% - 90px), transparent 100%);
+    }
+    html body #root .desk-col { flex: 1 1 0; min-width: 0; }
+    html body #root .desk-track { display: flex; flex-direction: column; gap: 22px; padding: 0 8px 0 2px; animation: desk-up var(--desk-dur, 60s) linear infinite; will-change: transform; }
+    @keyframes desk-up { from { transform: translateY(0); } to { transform: translateY(calc(-50% - 11px)); } }
+    html body #root .desk-wall:hover .desk-track, html body #root .desk-wall:focus-within .desk-track,
+    html body #root .desk-wall.is-held .desk-track, html body #root .desk-wall.is-off .desk-track { animation-play-state: paused; }
+    html body #root .desk-wall.is-still { height: auto; -webkit-mask-image: none; mask-image: none; flex-wrap: wrap; }
+    html body #root .desk-wall.is-still .desk-track { animation: none; }
+    html body #root .desk-card { background: #fff; border: 3px solid var(--nb-ink); box-shadow: var(--nb-shadow-sm); color: var(--nb-ink); }
+    html body #root .desk-col:nth-child(3n+2) .desk-card:nth-child(odd), html body #root .desk-col:nth-child(3n+1) .desk-card:nth-child(even) { background: var(--nb-paper-2); }
+    html body #root .desk-photo { border-bottom: 3px solid var(--nb-ink); background: #111; }
+    html body #root .desk-photo img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: cover; object-position: center 40%; -webkit-user-drag: none; }
+    html body #root .desk-body { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+    html body #root .desk-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; font-family: var(--nb-mono); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
+    html body #root .desk-tag { background: var(--nb-yellow); border: 2px solid var(--nb-ink); padding: 1px 7px; font-weight: 700; }
+    html body #root .desk-when { color: #444; }
+    html body #root .desk-quote { margin: 2px 0 0; font-family: var(--font-display); font-size: 19px; font-weight: 700; line-height: 1.28; letter-spacing: -0.01em; }
+    html body #root .desk-story { margin: 0; font-size: 14.5px; line-height: 1.55; color: #2B2B2B; }
+    html body #root .desk-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 2px dashed rgba(17,17,17,.25); }
+    html body #root .desk-name { font-size: 15px; }
+    html body #root .desk-link { font-size: 13.5px; font-weight: 700; color: var(--nb-ink); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+    @media (max-width: 999px) { html body #root .desk-wall { height: 680px; gap: 16px; } html body #root .desk-track { gap: 16px; } @keyframes desk-up { to { transform: translateY(calc(-50% - 8px)); } } }
+    @media (max-width: 639px) { html body #root .desk-wall { height: 620px; } html body #root .desk-quote { font-size: 17.5px; } html body #root .desk-photo img { max-height: 360px; } }
+  </style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3524,6 +3557,119 @@ function Testimonials() {
   );
 }
 
+// ============ 2 AM CLUB DESKS ============
+// Study desks and stories from the 2 AM Club (posted on LinkedIn with
+// #The2AMClub), in columns that drift upwards. Lines are verbatim from each
+// post. Photos in /2am-club/ have the video DRM watermark (email/phone)
+// blurred. Branch desk-stories, 2026-12-10: not live until each student
+// has said we can use their post.
+const DESKS = [
+  { slug: 'yuvraj-makwana', pos: 'center 62%', name: 'Yuvraj Makwana', tag: '1st place, November', when: '2 AM, 15 Nov 2026',
+    quote: "If you're awake too: a 7/25 isn't a verdict, it's data. Keep going.",
+    story: 'Six days into Linear Algebra, my first module test: 7/25. I honestly wondered if I belonged here.',
+    url: 'https://www.linkedin.com/posts/yuvraj-makwana-41a654367_the2amclub-gateda-gate2027-activity-7527480146170245120-07m-' },
+  { slug: 'shruti-kawale', pos: 'center 18%', name: 'Shruti Kawale', tag: '2nd place, November', when: '2 AM, 20 Nov 2026',
+    quote: "It's not over until I win.",
+    story: "Some concepts take minutes, some take hours. Some days feel overwhelming. But I'm learning that struggling with something doesn't mean you're incapable; sometimes, it simply means you're growing.",
+    url: 'https://www.linkedin.com/posts/shruti-kawale-dsai_the2amclub-gateda-gate2027-activity-7529613552274337792-Rva8' },
+  { slug: 'meet-joshi', name: 'Meet Joshi', tag: '2nd place, November', when: '18 Nov 2026',
+    quote: "I enrolled in TAAI to prepare for GATE DA. Little did I know, I'd end up preparing for life.",
+    story: "GATE DA has been a catalyst, but the things I've learnt along the way go far beyond the syllabus.",
+    url: 'https://www.linkedin.com/posts/meetxiv_i-came-to-taai-for-gate-da-stayed-for-the-activity-7528845342080110592-XAar' },
+  { slug: 'sandip-behera', pos: 'center 12%', name: 'Sandip Behera', tag: '3rd place, November', when: '2 AM, 22 Nov 2026',
+    quote: "A struggle in a test is practice. A struggle in the exam is a loss. I'd rather struggle now.",
+    story: "I'm scratching my head over Probability questions, analysing my previous test papers, rewatching lectures and working through the TAAI handbook.",
+    url: 'https://www.linkedin.com/posts/sandip-behera-vssut_the2amclub-gateda-gate2027-activity-7530174105254457344-420t' },
+  { slug: 'mahek-morzaria', name: 'Mahek Morzaria', tag: 'November entry', when: '6 AM, her quiet hours',
+    quote: "Understanding a solution isn't the same as being able to find one yourself.",
+    story: "I'm not a 2 AM person. I'm a morning person. My quiet hours begin at 6 AM, with my notes and another set of questions waiting to humble me.",
+    url: 'https://www.linkedin.com/posts/mahek-morzaria-780941252_the2amclub-the2amclub-gateda-activity-7529385592170639360-EK2H' },
+  { slug: 'uday-thakur', name: 'Uday Thakur', tag: 'November entry', when: 'Late at night, 21 Nov 2026',
+    quote: 'The result is still ahead. The work continues.',
+    story: "Now, I've completed my syllabus, and it's time for the next phase. Revision. Mock tests. Practice. Analysis. Repeat.",
+    url: 'https://www.linkedin.com/posts/uday-thakur-338617451_gateda2027-taai-toprank-activity-7529955213189885952-CfzB' },
+  { slug: 'gate-da-aspirant', name: 'A GATE DA aspirant', tag: 'November entry', when: '2 AM, 28 Nov 2026',
+    quote: 'Even after a tiring day at college, it pushes me to show up and study for at least 4–5 hours every day.',
+    story: "Coming from a Mechanical Engineering background and currently being in my final year, I started my GATE DA 2027 preparation in October after watching TAAI's 120 Days Challenge.",
+    url: 'https://www.linkedin.com/posts/gate-da-aspirant-0b68ab452_gateda-gate2027-taai-activity-7532564079765270528-nNvU' },
+];
+
+function DeskCard({ d, copy }) {
+  return (
+    <article className="desk-card" aria-hidden={copy ? 'true' : undefined}>
+      <div className="desk-photo"><img src={'/2am-club/' + d.slug + '.jpg'} style={d.pos ? { objectPosition: d.pos } : undefined} alt={copy ? '' : d.name + "'s study desk"} loading="lazy" draggable="false" /></div>
+      <div className="desk-body">
+        <div className="desk-top"><span className="desk-tag">{d.tag}</span><span className="desk-when">{d.when}</span></div>
+        <p className="desk-quote">"{d.quote}"</p>
+        <p className="desk-story">{d.story}</p>
+        <div className="desk-foot">
+          <b className="desk-name">{d.name}</b>
+          <a href={d.url} target="_blank" rel="noopener noreferrer" tabIndex={copy ? -1 : undefined} className="desk-link">Full story <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function DeskStories() {
+  const ref = React.useRef(null);
+  const cols = (() => {
+    const w = typeof window !== 'undefined' ? window.innerWidth : 1200;
+    return w < 640 ? 1 : w < 1000 ? 2 : 3;
+  })();
+  const [n, setN] = React.useState(cols);
+  const [still] = React.useState(() => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  React.useEffect(() => {
+    const on = () => setN(window.innerWidth < 640 ? 1 : window.innerWidth < 1000 ? 2 : 3);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  // Columns run only while on screen; speed is the same in every column
+  // (duration follows each column's height).
+  React.useEffect(() => {
+    const el = ref.current; if (!el || still) return;
+    const tracks = Array.from(el.querySelectorAll('.desk-track'));
+    const size = () => tracks.forEach((t, i) => { const h = t.scrollHeight / 2; t.style.setProperty('--desk-dur', Math.max(20, h / (i % 2 ? 26 : 32)) + 's'); });
+    size();
+    const imgs = Array.from(el.querySelectorAll('img'));
+    imgs.forEach(im => { if (!im.complete) im.addEventListener('load', size); });
+    let io;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(([e]) => el.classList.toggle('is-off', !e.isIntersecting), { rootMargin: '100px' });
+      io.observe(el);
+    }
+    return () => { if (io) io.disconnect(); imgs.forEach(im => im.removeEventListener('load', size)); };
+  }, [n, still]);
+  // Touch: a tap holds the columns still for a few seconds so a link can be hit.
+  const holdTm = React.useRef(0);
+  const hold = () => { const el = ref.current; if (!el) return; el.classList.add('is-held'); clearTimeout(holdTm.current); holdTm.current = setTimeout(() => el.classList.remove('is-held'), 4000); };
+  const groups = Array.from({ length: n }, (_, c) => DESKS.filter((_, i) => i % n === c));
+  return (
+    <section className="section desks" id="2am-club">
+      <div className="container">
+        <div className="section-head fade-in">
+          <div className="section-head-left">
+            <span className="section-eyebrow">The 2 AM Club</span>
+            <h2>Desks that stay<br /><em>up at 2 AM.</em></h2>
+            <p className="section-sub">Real study desks and stories from TAAI students, shared on LinkedIn with #The2AMClub. Their words, their desks, their late nights.</p>
+          </div>
+          <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
+        </div>
+        <div ref={ref} className={'desk-wall' + (still ? ' is-still' : '')} onTouchStart={hold}>
+          {groups.map((g, c) => (
+            <div key={c} className="desk-col">
+              <div className="desk-track" style={{ animationDelay: (c * -7) + 's' }}>
+                {g.map(d => <DeskCard key={d.slug} d={d} />)}
+                {!still && g.map(d => <DeskCard key={d.slug + '-2'} d={d} copy />)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ============ FAQ ============
 // Every mention of "Discord" links to /discord, the site's single Discord
 // redirect (the invite itself lives only in netlify.toml), 2026-10-08.
@@ -3893,6 +4039,7 @@ function App() {
       <Instructor />
       <WhoItsFor />
       <Testimonials />
+      <DeskStories />
       <FAQ />
       <CTA />
       <Footer />
