@@ -2949,7 +2949,7 @@
         ov.className = 'blur-ov';
         ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Blur parts of the photo');
         ov.innerHTML = '<div class="blur-box">' +
-          '<div class="blur-head"><b>Blur parts of the photo</b><span>Drag a box over every screen, email, phone number, name or watermark that could identify someone. Check the whole photo, the watermark can sit anywhere on the video.</span></div>' +
+          '<div class="blur-head"><b>Blur parts of the photo</b><span>Drag a tight box over just the text that identifies someone: the email or phone number watermark on the video, a name, an address bar. Check the whole screen, the watermark can sit anywhere on the video.</span></div>' +
           '<div class="blur-stage"><canvas class="blur-canvas"></canvas></div>' +
           '<div class="blur-foot"><span class="blur-count"></span>' +
             '<button type="button" class="btn btn-sm" data-b="undo">Undo</button>' +
@@ -2964,13 +2964,19 @@
           var x = Math.max(0, Math.round(b.x)), y = Math.max(0, Math.round(b.y));
           var w = Math.min(W - x, Math.round(b.w)), h = Math.min(H - y, Math.round(b.h));
           if (w < 2 || h < 2) return;
-          var sw = Math.max(1, Math.ceil(w / block)), sh = Math.max(1, Math.ceil(h / block));
+          // Blocks follow the box: half the shorter side, so a tight box over
+          // one line of text gets two rows of blocks (unreadable) and nothing
+          // around it is touched. Upscaled smoothly so it reads as a soft
+          // smudge, not a mosaic; the detail is gone either way.
+          var bk = Math.max(4, Math.min(block, Math.round(Math.min(w, h) / 2)));
+          var sw = Math.max(1, Math.ceil(w / bk)), sh = Math.max(1, Math.ceil(h / bk));
           var t = document.createElement('canvas'); t.width = sw; t.height = sh;
           var tx = t.getContext('2d'); tx.imageSmoothingEnabled = true;
           tx.drawImage(cv, x, y, w, h, 0, 0, sw, sh);
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(t, 0, 0, sw, sh, x, y, w, h);
+          ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
           ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(t, 0, 0, sw, sh, x, y, w, h);
+          ctx.restore();
         }
         function draw() {
           ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
