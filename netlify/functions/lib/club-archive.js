@@ -207,8 +207,13 @@ export async function fetchLinkedInPost(url) {
     .map(i => (typeof i === 'string' ? i : i && i.url)).filter(Boolean)
     .map(u => best(unesc(u), ['feedshare-image-high-res', 'feedshare-shrink_2048', 'feedshare-shrink_1280', 'feedshare-shrink_800']));
   const seen = new Set();
-  const images = imgs.filter(u => { const id = assetId(u) || u; if (seen.has(id)) return false; seen.add(id); return true; });
-  const av = post.author.image && (post.author.image.url || post.author.image);
+  // Only real uploads (media.licdn.com/dms/image/v2/<id>/...). When LinkedIn
+  // hasn't got the post's pictures ready it lists its own "Posted on
+  // LinkedIn" placeholder instead, which has no image ID: skip it, so a
+  // later "Save again" brings in the real photo (2026-12-10).
+  const images = imgs.filter(u => { const id = assetId(u); if (!id || seen.has(id)) return false; seen.add(id); return true; });
+  let av = post.author.image && (post.author.image.url || post.author.image);
+  if (av && !assetId(unesc(av))) av = null;
   const stat = (arr, re) => { const x = [].concat(arr || []).find(i => re.test(String(i.interactionType))); return x ? Number(x.userInteractionCount) || 0 : null; };
   const activity = (/activity[-:](\d{10,})/.exec(url) || /(\d{15,})/.exec(post['@id'] || '') || [])[1] || crypto.createHash('sha1').update(url).digest('hex').slice(0, 12);
   return {
@@ -276,6 +281,11 @@ export async function importLinkedInPost(s, idx, url, opts = {}) {
   let pics = 0;
   if (post.avatar && await addRemoteImage(s, p, 'profile', post.avatar, 'from LinkedIn')) pics++;
   for (const u of post.images) if (await addRemoteImage(s, p, 'photo', u, 'from LinkedIn')) pics++;
+  // Placeholders saved before that check (no image ID) step aside once a
+  // real picture from LinkedIn is in.
+  if (p.files.some(f => f.from === 'from LinkedIn' && f.kind === 'photo' && f.asset)) {
+    p.files.forEach(f => { if (f.from === 'from LinkedIn' && f.kind === 'photo' && !f.asset) f.current = false; });
+  }
   const prev = (p.posts || []).find(x => norm(x.url) === norm(post.url));
   p.posts = (p.posts || []).filter(x => norm(x.url) !== norm(post.url));
   p.posts.push({ url: post.url, published: post.published, likes: post.likes, comments: post.comments, images: Math.max(post.images.length, prev ? prev.images || 0 : 0), first_saved_at: prev ? (prev.first_saved_at || prev.saved_at) : stamp, saved_at: stamp });
