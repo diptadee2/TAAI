@@ -4570,10 +4570,34 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
 @keyframes ind-rise { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
   html body main #individual .courses-grid:not(:has(> .visible)) > * > .course-card { opacity: 0; }
-  html body main #individual .courses-grid:has(> .visible) > * > .course-card { animation: ind-rise .6s cubic-bezier(.22,1,.36,1) both !important; }
+  html body main #individual .courses-grid:has(> .visible) > * > .course-card { animation: ind-rise .6s cubic-bezier(.22,1,.36,1) backwards !important; }
   html body main #individual .courses-grid:has(> .visible) > :nth-child(2) > .course-card { animation-delay: .1s !important; }
   html body main #individual .courses-grid:has(> .visible) > :nth-child(3) > .course-card { animation-delay: .2s !important; }
   html body main #individual .courses-grid:has(> .visible) > :nth-child(n+4) > .course-card { animation-delay: .3s !important; }
+}
+</style>
+<style>
+/* More scroll entrances (2026-12-11).
+   Phones: the bundle and testimonial swipe rows reveal as a group (their
+   cards are forced visible so cards off to the right never stay hidden).
+   All sizes: the projects map's columns fade in once when it comes into view
+   (opacity only: the connector lines measure the columns' positions). */
+@keyframes pm-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  html body main .pmap.pmap-arm:not(.is-seen) > :not(svg) { opacity: 0; }
+  html body main .pmap.is-seen > :not(svg) { animation: pm-fade .7s ease-out backwards; }
+  html body main .pmap.is-seen > .pmap-stages { animation-delay: .12s; }
+  html body main .pmap.is-seen > .pmap-detail-stack { animation-delay: .24s; }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+  html body main .combo-2027-row:not(:has(> .visible)) > * > :is(.combo-card, .combo-featured-frame) { opacity: 0; }
+  html body main .combo-2027-row:has(> .visible) > * > :is(.combo-card, .combo-featured-frame) { animation: ind-rise .6s cubic-bezier(.22,1,.36,1) backwards !important; }
+  html body main .combo-2027-row:has(> .visible) > :nth-child(2) > :is(.combo-card, .combo-featured-frame) { animation-delay: .1s !important; }
+  html body main .combo-2027-row:has(> .visible) > :nth-child(n+3) > :is(.combo-card, .combo-featured-frame) { animation-delay: .2s !important; }
+}
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  html body main .course-testi-grid:not(:has(> .visible)) { opacity: 0; }
+  html body main .course-testi-grid:has(> .visible) { animation: ind-rise .6s cubic-bezier(.22,1,.36,1) backwards; }
 }
 </style>
 </head>
@@ -6437,6 +6461,8 @@ function ProjectsMap() {
   const [hoverSub, setHoverSub] = React.useState(null);
   const [auto, setAuto] = React.useState(true);
   const [shown, setShown] = React.useState(false);
+  // Once true, stays true: drives the one-time entrance of the map's columns (2026-12-11).
+  const [seen, setSeen] = React.useState(false);
   const [paths, setPaths] = React.useState([]);
   const [box, setBox] = React.useState({ w: 0, h: 0 });
   const wrapRef = React.useRef(null), subRefs = React.useRef({}), stageRefs = React.useRef([]), panelRef = React.useRef(null);
@@ -6480,9 +6506,12 @@ function ProjectsMap() {
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   React.useEffect(() => {
-    const el = wrapRef.current; if (!el || !('IntersectionObserver' in window)) { setShown(true); return; }
+    const el = wrapRef.current; if (!el || !('IntersectionObserver' in window)) { setShown(true); setSeen(true); return; }
     const io = new IntersectionObserver(es => setShown(es.some(e => e.isIntersecting)), { threshold: 0.3 });
-    io.observe(el); return () => io.disconnect();
+    io.observe(el);
+    const io2 = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setSeen(true); io2.disconnect(); } }, { rootMargin: '0px 0px -12% 0px' });
+    io2.observe(el);
+    return () => { io.disconnect(); io2.disconnect(); };
   }, []);
   // Cycle through the stages while the map is on screen, until someone picks one.
   React.useEffect(() => {
@@ -6547,7 +6576,7 @@ function ProjectsMap() {
         </a>
         </div>
         <p className="pmap-tap-hint"><span aria-hidden="true">👇</span> Tap a stage to see the subjects it uses</p>
-        <div className={'pmap' + (shown ? ' is-shown' : '')} ref={wrapRef}>
+        <div className={'pmap pmap-arm' + (shown ? ' is-shown' : '') + (seen ? ' is-seen' : '')} ref={wrapRef}>
           <svg className="pmap-lines" width={box.w} height={box.h} viewBox={`0 0 ${box.w || 1} ${box.h || 1}`} aria-hidden="true">
             {paths.map((p, i) => {
               if (p.si !== sel) return null;
@@ -6868,7 +6897,6 @@ function App() {
                 <div className="hero-result"><b>Weekly</b><span>quizzes</span></div>
               </div>
             </div>
-            <a href="/blogs/gate-da-syllabus-2027" className="hero-guide-link"><Icon.Book size={15} /> <span>New: GATE DA 2027 syllabus & subject-wise weightage guide</span> <Icon.ArrowRight size={13} /></a>
           </div>
           <div className="page-hero-right">
             <div className="hero-proof-row">
