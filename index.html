@@ -3884,6 +3884,30 @@ function DeskStories() {
     io.observe(el.closest('section') || el); // whole section, so the header card isn't covered either
     return () => { io.disconnect(); document.body.classList.remove('desks-in-view'); };
   }, []);
+  // Phone row: start on the middle set and loop by one set's width when the
+  // swipe settles near either end (after scrolling stops, so the snap and the
+  // momentum aren't fought).
+  React.useEffect(() => {
+    const el = ref.current; if (n !== 1 || !el) return;
+    const k = DESKS.length;
+    const setW = () => { const c = el.children; return c.length > k ? c[k].offsetLeft - c[0].offsetLeft : 0; };
+    const center = () => { const w = setW(); if (w) el.scrollLeft = w; };
+    center();
+    const imgs = Array.from(el.querySelectorAll('img'));
+    imgs.forEach(im => { if (!im.complete) im.addEventListener('load', center, { once: true }); });
+    let tm = 0, settled = false;
+    const loop = () => {
+      const w = setW(); if (!w) return;
+      if (el.scrollLeft < w * 0.5) el.scrollLeft += w;
+      else if (el.scrollLeft > w * 1.5) el.scrollLeft -= w;
+    };
+    const onScroll = () => { settled = true; imgs.forEach(im => im.removeEventListener('load', center)); clearTimeout(tm); tm = setTimeout(loop, 140); };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    if ('onscrollend' in window) el.addEventListener('scrollend', loop);
+    const onResize = () => { if (!settled) center(); };
+    window.addEventListener('resize', onResize);
+    return () => { clearTimeout(tm); el.removeEventListener('scroll', onScroll); el.removeEventListener('scrollend', loop); window.removeEventListener('resize', onResize); };
+  }, [n]);
   // Touch: a tap holds the columns still for a few seconds.
   const holdTm = React.useRef(0);
   const hold = () => { const el = ref.current; if (!el) return; el.classList.add('is-held'); clearTimeout(holdTm.current); holdTm.current = setTimeout(() => el.classList.remove('is-held'), 4000); };
@@ -3908,7 +3932,11 @@ function DeskStories() {
           /* Phones (2026-12-11): a swipeable row instead of one self-scrolling column,
              which cut cards off inside a fixed-height window. */
           <div ref={ref} className="desk-wall desk-row" aria-label="Student stories, swipe for more">
+            {/* Endless (2026-12-11): three copies; the middle one is the real one,
+                and a quiet jump by one set keeps you in the middle. */}
+            {DESKS.map(d => <DeskCard key={d.slug + '-a'} d={d} copy onOpen={openStory} />)}
             {DESKS.map(d => <DeskCard key={d.slug} d={d} onOpen={openStory} />)}
+            {DESKS.map(d => <DeskCard key={d.slug + '-c'} d={d} copy onOpen={openStory} />)}
           </div>
         ) : (
         <div ref={ref} className={'desk-wall desk-n' + n + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
