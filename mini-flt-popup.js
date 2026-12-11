@@ -25,15 +25,9 @@
     marks: 50,
     until: '2026-12-15'
   };
-  // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
-  // copy; 'AIMT 1' etc. read as All India Mock Test 1. full = whole syllabus.
-  var FULL_SUBJECTS = ['Probability', 'Linear Algebra', 'Machine Learning', 'Python', 'DBMS', 'AI'];
-  function isMini(m) { return /^mini\s*flt$/i.test((m && m.name) || 'Mini FLT'); }
+  // full = whole syllabus (shown as one chip).
   function testName(m) { return (m && m.name) || 'Mini FLT'; }
-  // 'AIMT 1' -> All India Mock Test 1, 'Mini AIMT 1' -> All India Mini Mock Test 1.
-  function fullName(n) { var x = /^(mini\s+)?AIMT\s*(\d+)$/i.exec(n || ''); return x ? 'All India ' + (x[1] ? 'Mini ' : '') + 'Mock Test ' + x[2] : n; }
   function chipList(m) { return m.full ? ['Full GATE DA syllabus'] : m.topics; }
-  function rowSubjects(m) { return m.full ? FULL_SUBJECTS : m.topics; }
   function mfltTodayIST() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()); } catch (e) { return ''; } }
   function mfltUntil(m) { if (!m || !m.until) return ''; var d = new Date(m.until + 'T00:00:00'); return d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]; }
   function usable(m) { return m && m.enabled && m.url && (m.full || (m.topics && m.topics.length)) && !(m.until && mfltTodayIST() > m.until); }
@@ -45,74 +39,49 @@
     if (MINI_AIMT_PREVIEW) return Object.assign({}, m, { enabled: true, name: 'Mini AIMT 2', full: false, topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-15' });
     return m;
   }
-  var TONES = ['pink', 'sky', 'lime', 'orange', 'lilac', 'yellow'];
-  var LINES = [[78, 52], [64], [82, 40], [58], [70, 46], [75]];
-  var STAR = 'polygon(50.0% 0.0%,57.3% 8.6%,67.1% 3.0%,70.8% 13.6%,82.1% 11.7%,82.2% 23.0%,93.3% 25.0%,89.5% 35.6%,99.2% 41.3%,91.6% 50.0%,99.2% 58.7%,89.5% 64.4%,93.3% 75.0%,82.2% 77.0%,82.1% 88.3%,70.8% 86.4%,67.1% 97.0%,57.3% 91.4%,50.0% 100.0%,42.7% 91.4%,32.9% 97.0%,29.2% 86.4%,17.9% 88.3%,17.8% 77.0%,6.7% 75.0%,10.5% 64.4%,0.8% 58.7%,8.4% 50.0%,0.8% 41.3%,10.5% 35.6%,6.7% 25.0%,17.8% 23.0%,17.9% 11.7%,29.2% 13.6%,32.9% 3.0%,42.7% 8.6%)';
-
+  // Square poster popup (2026-12-11, "make the popup in this format like
+  // 1:1"): the same look as the Day 1 social post. Everything is sized in
+  // --u (1/1080 of the square's side), so it is the same poster on every
+  // screen, just smaller. "Maybe later" sits under the square.
   var CSS =
-    '.mfp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:44px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));opacity:0;transition:opacity .22s ease}' +
+    '.mfp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .22s ease}' +
     '.mfp-backdrop.mfp-in{opacity:1}' +
-    '.mfp{position:relative;width:min(960px,100%);max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;background:#FFE14D;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;transform:translateY(14px) scale(.98);transition:transform .26s cubic-bezier(.34,1.4,.64,1)}' +
-    '.mfp-in .mfp{transform:none}' +
+    '.mfp-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;transform:translateY(14px) scale(.96);transition:transform .3s cubic-bezier(.34,1.4,.64,1)}' +
+    '.mfp-in .mfp-wrap{transform:none}' +
+    '.mfp{--s:min(600px,calc(100vw - 32px),calc(100dvh - 96px));--u:calc(var(--s) / 1080);position:relative;width:var(--s);height:var(--s);background:#FFF4D6;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:calc(var(--u) * 64);overflow:hidden}' +
     '.mfp *{box-sizing:border-box}' +
     '.mfp:focus{outline:none}' +
-    '.mfp-body{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:32px;align-items:center;padding:34px 34px 30px}' +
-    '.mfp-tag{align-self:flex-start;display:inline-flex;gap:8px;align-items:center;background:#111;color:#FFE14D;font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:5px 10px}' +
-    '.mfp-tag i{width:8px;height:8px;border-radius:50%;background:#E5372C;animation:mfp-blink 1.4s infinite}' +
-    '@keyframes mfp-blink{50%{opacity:.25}}' +
-    '.mfp-h{font-size:clamp(26px,3.4vw,40px);line-height:1.08;margin:14px 0 14px;font-weight:700;letter-spacing:-.01em;max-width:17ch;color:#111}' +
-    '.mfp-h span{background:#fff;border:3px solid #111;padding:0 8px;display:inline-block;transform:rotate(-1.5deg)}' +
-    '.mfp-lede{font-size:15.5px;line-height:1.55;font-weight:500;max-width:46ch;margin:0 0 22px;color:#111}' +
-    '.mfp-cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}' +
-    '.mfp-btn{display:inline-flex;align-items:center;gap:10px;background:#111;color:#fff !important;text-decoration:none;font-weight:700;font-size:16px;padding:14px 22px;border:3px solid #111;box-shadow:4px 4px 0 #fff;transition:transform .12s,box-shadow .12s}' +
-    '.mfp-btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 #fff}' +
+    '.mfp-top{display:flex;justify-content:space-between;align-items:center;padding-right:calc(var(--u) * 110)}' +
+    '.mfp-logo{width:calc(var(--u) * 190);height:calc(var(--u) * 80);border:calc(var(--u) * 5) solid #111;box-shadow:calc(var(--u) * 7) calc(var(--u) * 7) 0 #111;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden}' +
+    '.mfp-logo img{height:180%;margin:-40% -20%}' +
+    '.mfp-tag{font:500 calc(var(--u) * 30) "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.1em;background:#111;color:#FDE047;padding:calc(var(--u) * 14) calc(var(--u) * 20);text-transform:uppercase;white-space:nowrap}' +
+    '.mfp-h{font:900 calc(var(--u) * 106)/1 Poppins,Arial,sans-serif;letter-spacing:-.03em;margin:calc(var(--u) * 44) 0 0;color:#111;max-width:calc(var(--u) * 680)}' +
+    '.mfp-h .mfp-hl{background:#FDE047;border:calc(var(--u) * 6) solid #111;padding:0 calc(var(--u) * 18);box-shadow:calc(var(--u) * 9) calc(var(--u) * 9) 0 #111;display:inline-block;transform:rotate(-1.5deg);margin-top:calc(var(--u) * 8)}' +
+    '.mfp-sub{font:600 calc(var(--u) * 40)/1.28 Poppins,Arial,sans-serif;margin:calc(var(--u) * 30) 0 0;max-width:calc(var(--u) * 660);color:#111}' +
+    '.mfp-stats{display:flex;gap:calc(var(--u) * 24);margin-top:calc(var(--u) * 36)}' +
+    '.mfp-st{flex:1;border:calc(var(--u) * 5) solid #111;box-shadow:calc(var(--u) * 8) calc(var(--u) * 8) 0 #111;padding:calc(var(--u) * 16) calc(var(--u) * 22)}' +
+    '.mfp-st b{display:block;font:900 calc(var(--u) * 72)/1 Poppins,Arial,sans-serif}' +
+    '.mfp-st span{font:600 calc(var(--u) * 32) Poppins,Arial,sans-serif;color:#333}' +
+    '.mfp-st:nth-child(1){background:#C4B5FD}.mfp-st:nth-child(2){background:#F9A8D4}.mfp-st:nth-child(3){background:#7DD3FC}' +
+    '.mfp-chips{display:flex;gap:calc(var(--u) * 12);margin-top:calc(var(--u) * 34);flex-wrap:wrap;align-items:center}' +
+    '.mfp-chips i{font:500 calc(var(--u) * 26) "DM Mono",ui-monospace,Menlo,monospace;font-style:normal;letter-spacing:.08em;margin-right:calc(var(--u) * 6)}' +
+    '.mfp-chips span{font:700 calc(var(--u) * 32) Poppins,Arial,sans-serif;border:calc(var(--u) * 4) solid #111;padding:calc(var(--u) * 6) calc(var(--u) * 16);background:#fff}' +
+    '.mfp-btn{position:absolute;left:calc(var(--u) * 64);right:calc(var(--u) * 64);bottom:calc(var(--u) * 64);background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:space-between;align-items:center;padding:calc(var(--u) * 24) calc(var(--u) * 34);box-shadow:calc(var(--u) * 9) calc(var(--u) * 9) 0 #FDE047;font:800 calc(var(--u) * 44) Poppins,Arial,sans-serif;transition:transform .12s,box-shadow .12s}' +
+    '.mfp-btn small{font:500 calc(var(--u) * 28) "DM Mono",ui-monospace,Menlo,monospace;color:#FDE047}' +
+    '.mfp-btn:hover{transform:translate(2px,2px);box-shadow:calc(var(--u) * 4) calc(var(--u) * 4) 0 #FDE047}' +
+    '.mfp-stamp{position:absolute;right:calc(var(--u) * 60);top:calc(var(--u) * 200);width:calc(var(--u) * 250);height:calc(var(--u) * 250);border-radius:50%;background:#F472B6;border:calc(var(--u) * 6) solid #111;box-shadow:calc(var(--u) * 9) calc(var(--u) * 9) 0 #111;display:flex;flex-direction:column;align-items:center;justify-content:center;transform:rotate(10deg);text-align:center;animation:mfp-boing 3.2s cubic-bezier(.34,1.56,.64,1) .6s infinite}' +
+    '.mfp-stamp b{font:900 calc(var(--u) * 112)/.9 Poppins,Arial,sans-serif}.mfp-stamp span{font:800 calc(var(--u) * 32)/1.05 Poppins,Arial,sans-serif;text-transform:uppercase}' +
+    '.mfp-stamp.mfp-stamp-word b{font-size:calc(var(--u) * 64);text-transform:uppercase}' +
+    '@keyframes mfp-boing{0%,62%,100%{scale:1;rotate:0deg}70%{scale:1.12;rotate:-8deg}78%{scale:.96;rotate:5deg}86%{scale:1.03;rotate:-2deg}93%{scale:1;rotate:0deg}}' +
+    '.mfp-x{position:absolute;top:calc(var(--u) * 50);right:calc(var(--u) * 50);z-index:3;width:max(34px,calc(var(--u) * 80));height:max(34px,calc(var(--u) * 80));border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111}' +
+    '.mfp-x:hover{background:#FDE047}' +
+    '.mfp-later{background:none;border:0;padding:6px 10px;font:600 14px Poppins,Arial,sans-serif;color:#fff;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
     '.mfp-btn:focus-visible,.mfp-later:focus-visible,.mfp-x:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
-    '.mfp-later{background:none;border:0;padding:6px 2px;font:600 14px Poppins,Arial,sans-serif;color:#111;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
-    '.mfp-paper{background:#fff;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:16px 18px 18px;transform:rotate(1.5deg);min-width:0}' +
-    '.mfp-head{display:flex;gap:10px;align-items:center;padding-right:64px;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:6px}' +
-    '.mfp-head b{font-size:17px;font-weight:700}' +
-    '.mfp-head span{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;border:2px solid #111;padding:2px 8px}' +
-    '.mfp-head em{font-style:normal;font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:11px;text-transform:uppercase;color:#D42E22;letter-spacing:.06em}' +
-    '.mfp-qs{list-style:none;margin:0 0 14px;padding:0}' +
-    '.mfp-qs li{display:grid;grid-template-columns:28px 128px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #bbb}\n.mfp-qs--plain li{grid-template-columns:28px minmax(0,1fr);padding:12px 0}.mfp-qs--plain li:last-child{border-bottom:0}' +
-    '.mfp-qn{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px}' +
-    '.mfp-qt{font-size:11.5px;font-weight:700;border:2px solid #111;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}' +
-    '.mfp-ql{display:flex;flex-direction:column;gap:5px;min-width:0}' +
-    '.mfp-ql i{display:block;height:6px;background:#e3e3e3;border-radius:3px}' +
-    '.mfp-pink{background:#FF9EC7}.mfp-sky{background:#9ED8FF}.mfp-lime{background:#C8F169}.mfp-orange{background:#FFB36B}.mfp-lilac{background:#C9B6FF}.mfp-yellow{background:#FFE14D}' +
-    '.mfp-th{margin:0 0 8px;font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#111}' +
-    '.mfp-topics{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}' +
-    '.mfp-topics li{display:inline-flex;align-items:center;gap:7px;background:#fff;border:2px solid #111;padding:4px 9px;font-size:13px;font-weight:700;color:#111}' +
-    '.mfp-topics i{width:12px;height:12px;border:1.5px solid #111}' +
-    '.mfp-topics-out{display:none;margin:0 0 20px}' +
-    '.mfp-free{position:absolute;top:-30px;right:-18px;width:130px;height:130px;transform:rotate(12deg);z-index:2;pointer-events:none}' +
-    '.mfp-free>span{position:absolute;inset:0;clip-path:' + STAR + '}' +
-    '.mfp-fs{background:#111;transform:translate(5px,5px)}.mfp-fb{background:#111}' +
-    '.mfp-free .mfp-fi{inset:5px;background:#FF9EC7;display:flex;align-items:center;justify-content:center;font:700 35px Poppins,Arial,sans-serif;color:#111}' +
-    '.mfp-x{position:absolute;top:10px;left:10px;z-index:3;width:38px;height:38px;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111}' +
-    '.mfp-x:hover{background:#FFF6DE}' +
-    '.mfp-wrap{position:relative;width:min(960px,100%)}' +
-    // Phones and narrow tablets: no paper drawing (it made the popup far too
-    // tall); the topics show as chips under the text instead.
-    '@media (max-width:860px){.mfp-free{right:-4px}}' +
-    // Phones (upright or sideways) and narrow tablets: no paper drawing (it
-    // made the popup far too tall); the button comes right after the text and
-    // the topics show as chips under it.
-    '@media (max-width:760px),(max-height:500px){.mfp-body{grid-template-columns:1fr;padding:58px 22px 22px;gap:0}.mfp-paper{display:none}' +
-      '.mfp-main{display:flex;flex-direction:column}.mfp-topics-out{display:block;order:5;margin:18px 0 0}' +
-      '.mfp-free{width:96px;height:96px;top:-26px;right:-4px}.mfp-free .mfp-fi{font-size:25px}' +
-      '.mfp-lede{font-size:15px;margin-bottom:18px}}' +
-    '@media (max-width:760px){.mfp-btn{width:100%;justify-content:center}.mfp-cta{flex-direction:column;align-items:stretch;text-align:center}}' +
-    '@media (max-height:500px){.mfp-body{padding:62px 24px 18px}.mfp-h{font-size:24px;max-width:none;margin:10px 0}.mfp-lede{margin-bottom:14px}}' +
-    '@media (max-width:360px),(max-height:600px) and (max-width:760px){.mfp-h{font-size:23px;margin:10px 0}.mfp-lede{font-size:14px;line-height:1.5}}' +
-    '@media (max-height:620px) and (min-height:501px) and (min-width:761px){.mfp-body{padding:26px 30px 22px}.mfp-qs li{padding:4px 0}.mfp-h{font-size:28px}}' +
-    '@media (min-width:761px){.mfp-body{padding-top:66px}}' +
-    '.mfp-h .mfp-split{display:inline-flex;align-items:stretch;padding:0;vertical-align:baseline}.mfp-split i{font-style:normal;padding:0 10px}.mfp-split .mfp-num{display:flex;align-items:center;background:#FF5FA2;border-left:3px solid #111;padding:0 12px}' +
-    '.mfp-head small{font-family:"DM Mono",ui-monospace,Menlo,monospace;font-size:12px;color:#555}' +
-    '.mfp-qs.mfp-facts{margin:4px 0 2px}.mfp-qs.mfp-facts li{display:flex;align-items:baseline;gap:14px;padding:14px 0;border-bottom:1px dashed #bbb}.mfp-qs.mfp-facts li:last-child{border-bottom:0}' +
-    '.mfp-facts b{font-size:34px;font-weight:800;line-height:1;min-width:92px;letter-spacing:-.01em}.mfp-facts span{font-size:16px;font-weight:600}' +
-    '.mfp-until{margin:10px 0 0;font:700 14px Poppins,Arial,sans-serif;color:#D42E22}' +
-    '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp,.mfp-btn{transition:none}.mfp-tag i{animation:none}}';
+    // Small squares (phones): drop the tiny print (closing time is on the stamp) and
+    // stop WebKit's text inflation, so nothing collides.
+    '.mfp{container-type:size;-webkit-text-size-adjust:100%;text-size-adjust:100%}' +
+    '@container (max-width:420px){.mfp-btn small,.mfp-chips i{display:none}.mfp-btn{justify-content:center;font-size:calc(var(--u) * 52)}.mfp-chips span{font-size:calc(var(--u) * 36)}.mfp-st{padding:calc(var(--u) * 10) calc(var(--u) * 20)}.mfp-st b{font-size:calc(var(--u) * 66)}.mfp-stats{margin-top:calc(var(--u) * 28)}.mfp-chips{margin-top:calc(var(--u) * 28)}.mfp-btn{padding:calc(var(--u) * 20) calc(var(--u) * 30)}.mfp-sub{margin-top:calc(var(--u) * 24)}.mfp-h{margin-top:calc(var(--u) * 36)}}' +
+    '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp-wrap,.mfp-btn{transition:none}.mfp-stamp{animation:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -136,35 +105,17 @@
       var st = document.createElement('style'); st.id = 'mfp-css'; st.textContent = CSS; document.head.appendChild(st);
     }
     var mins = (m.minutes >= 10 && m.minutes <= 300) ? Math.round(m.minutes) : 90;
-    var subs = rowSubjects(m), n = subs.length;
-    var rows = LINES.map(function (lines, i) {
-      var t = m.full ? i % n : (i * (n > 2 ? 2 : 1) + Math.floor(i / n)) % n;
-      return '<li><span class="mfp-qn">Q' + (i + 1) + '</span><span class="mfp-qt mfp-' + TONES[t % TONES.length] + '">' + esc(subs[t]) + '</span>' +
-        '<span class="mfp-ql">' + lines.map(function (w) { return '<i style="width:' + w + '%"></i>'; }).join('') + '</span></li>';
-    }).join('');
-    var chips = chipList(m).map(function (t, i) { return '<li><i class="mfp-' + TONES[i % TONES.length] + '"></i>' + esc(t) + '</li>'; }).join('');
-    var nm = esc(testName(m)), full = esc(fullName(testName(m)));
-    var mini = isMini(m);
-    // Whole hours read as hours (180 -> "3-hour", "3 hrs").
-    var hrs = mins % 60 === 0 ? mins / 60 : 0;
-    var lenAdj = hrs ? hrs + '-hour' : mins + '-minute', lenShort = hrs ? hrs + (hrs > 1 ? ' hrs' : ' hr') : mins + ' min';
-    var topics = '<p class="mfp-th">' + (mini ? 'Topics in the live test' : 'Topics covered') + '</p><ul class="mfp-topics">' + chips + '</ul>';
-    // AIMT on the full syllabus (2026-12-06, "make it minimal"): the paper
-    // drawing is just numbered question lines, no subject tags, no LIVE NOW
-    // (the tag above says it) and no syllabus chips (the text says it).
-    // Every AIMT (not the Mini FLT) shows facts, not question lines.
-    var plain = !mini;
-    if (plain) {
-      // Three facts instead of placeholder question lines ("this card feels meaningless").
-      // With questions/marks set (Mini AIMT 1): questions, marks, minutes.
-      var facts = m.questions
-        ? [[String(m.questions), 'questions']].concat(m.marks ? [[String(m.marks), 'marks']] : []).concat([[String(mins), 'minutes']])
-        : [[String(mins), 'minutes'], ['Full', 'GATE DA syllabus'], ['\u20B90', 'to take it']];
-      rows = facts.map(function (f) {
-        return '<li><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></li>';
-      }).join('');
-      if (m.full) topics = '';
-    }
+    var nm = testName(m);
+    // Three tiles: questions / marks / minutes when set, else minutes / full syllabus / free.
+    var tiles = m.questions
+      ? [[String(m.questions), 'questions']].concat(m.marks ? [[String(m.marks), 'marks']] : []).concat([[String(mins), 'minutes']])
+      : [[String(mins), 'minutes']].concat(m.full ? [['Full', 'syllabus']] : []).concat([['₹0', 'to take it']]);
+    // Stamp: days left counting today (IST), "Last day" on the closing day, else FREE.
+    var t = mfltTodayIST(), dl = (m.until && t) ? Math.round((Date.parse(m.until + 'T00:00:00Z') - Date.parse(t + 'T00:00:00Z')) / 864e5) + 1 : 0;
+    var stamp = dl > 1 && dl <= 9 ? '<div class="mfp-stamp" aria-hidden="true"><b>' + dl + '</b><span>days<br>left</span></div>'
+      : dl === 1 ? '<div class="mfp-stamp mfp-stamp-word" aria-hidden="true"><b>Last</b><span>day</span></div>'
+      : '<div class="mfp-stamp mfp-stamp-word" aria-hidden="true"><b>Free</b><span>to take</span></div>';
+    var chips = chipList(m).map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('');
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'mfp-backdrop';
@@ -172,25 +123,15 @@
       '<div class="mfp-wrap">' +
         '<div class="mfp" role="dialog" aria-modal="true" aria-labelledby="mfp-title" tabindex="-1">' +
           '<button type="button" class="mfp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' +
-          '<div class="mfp-body">' +
-            '<div class="mfp-main">' +
-              '<span class="mfp-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>' +
-              (m.until ? '<p class="mfp-until">Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</p>' : '') +
-              '<h2 class="mfp-h" id="mfp-title">Take ' + (mini ? 'the ' : '') + (mini || !/\d+$/.test(nm) ? '<span>' + esc(nm) + '</span>' : '<span class="mfp-split"><i>' + esc(nm.replace(/\s*\d+$/, '')) + '</i><b class="mfp-num">' + esc(nm.match(/\d+$/)[0]) + '</b></span>') + ' free, and see where you stand.</h2>' +
-              '<p class="mfp-lede">' + (mini
-                ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
-                : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.') + '</p>' +
-              (topics ? '<div class="mfp-topics-out">' + topics + '</div>' : '') +
-              '<div class="mfp-cta"><a class="mfp-btn" href="' + esc(m.url) + '">' + (mini ? 'Take the free test' : 'Take the test') + ' <span aria-hidden="true">→</span></a>' +
-                '<button type="button" class="mfp-later">Maybe later</button></div>' +
-            '</div>' +
-            '<div class="mfp-paper" aria-hidden="true">' +
-              '<div class="mfp-head"><b>' + (plain ? full : nm) + '</b>' + (plain ? '' : '<span>' + (mini ? mins + ' min' : lenShort) + '</span><em>Live now</em>') + '</div>' +
-              '<ol class="mfp-qs' + (plain ? ' mfp-facts' : '') + '">' + rows + '</ol>' + topics +
-            '</div>' +
-          '</div>' +
+          '<div class="mfp-top"><div class="mfp-logo"><img src="/logo.webp" alt="TAAI"></div><div class="mfp-tag">All India · Free</div></div>' +
+          '<h2 class="mfp-h" id="mfp-title">' + esc(nm) + '<br>is <span class="mfp-hl">live.</span></h2>' +
+          '<p class="mfp-sub">One ' + mins + '-minute paper, all India. See exactly where you stand.</p>' +
+          '<div class="mfp-stats">' + tiles.map(function (f) { return '<div class="mfp-st"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
+          '<div class="mfp-chips"><i>Topics</i>' + chips + '</div>' +
+          stamp +
+          '<a class="mfp-btn" href="' + esc(m.url) + '"><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
         '</div>' +
-        '<div class="mfp-free" aria-hidden="true"><span class="mfp-fs"></span><span class="mfp-fb"></span><span class="mfp-fi">FREE</span></div>' +
+        '<button type="button" class="mfp-later">Maybe later</button>' +
       '</div>';
     document.body.appendChild(el);
     prevOverflow = document.documentElement.style.overflow;
