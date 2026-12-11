@@ -2194,6 +2194,40 @@ html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts
 .mflt .mflt-btn:not(#_):active{transform:translate(5px,5px);box-shadow:0 0 0 #111}
 .mflt .mflt-btn:focus-visible{outline:3px solid #111;outline-offset:3px}
 </style>
+<style>
+/* Mini AIMT square card for phones (2026-12-11); sizes scale with the square
+   (cqw), like the popup. The big card is hidden at 600px and below. */
+.mfsq{display:none}
+@media (max-width:600px){
+  .mflt-section .mflt:not(#_){display:none}
+  .mfsq{display:block;container-type:inline-size;width:100%;max-width:420px;margin:24px auto 0;aspect-ratio:1/1}
+  .mfsq-in{position:relative;box-sizing:border-box;width:100%;height:100%;background:#FFE14D;border:3px solid #111;box-shadow:6px 6px 0 #111;padding:5.5cqw 5.5cqw 0;color:#111;font-family:Poppins,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+  .mfsq-tag{display:inline-flex;align-items:center;gap:1.8cqw;background:#111;color:#FFE14D;font:500 2.9cqw/1 'DM Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;padding:1.6cqw 2.4cqw}
+  .mfsq-tag i{width:1.9cqw;height:1.9cqw;border-radius:50%;background:#E5372C;animation:mflt-blink 1.4s infinite}
+  .mfsq .mfsq-h:not(#_){font:800 9.6cqw/1.02 Poppins,Arial,sans-serif;letter-spacing:-.02em;margin:2.6cqw 0 0;color:#111;max-width:none;text-wrap:initial}
+  .mfsq-num{display:inline-block;background:#FF5FA2;border:.8cqw solid #111;padding:0 1.6cqw;line-height:1.05}
+  .mfsq-hl{display:inline-block;background:#fff;border:.8cqw solid #111;padding:0 1.6cqw;line-height:1.05;margin-top:1cqw}
+  .mfsq-stamp{position:absolute;right:5cqw;top:12cqw;width:23cqw;height:23cqw;border-radius:50%;background:#FF9EC7;border:.8cqw solid #111;box-shadow:1.2cqw 1.2cqw 0 #111;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:800 3.3cqw/1.05 Poppins,Arial,sans-serif;text-transform:uppercase;rotate:10deg}
+  .mfsq-stamp b{font-size:10cqw;line-height:.95}
+  .mfsq-last .mfsq-stamp{background:#E5372C;color:#fff;font-size:4.6cqw}
+  .mfsq-cd{display:flex;align-items:baseline;gap:2.4cqw;margin-top:2.8cqw;background:#111;color:#fff;padding:1.8cqw 2.8cqw}
+  .mfsq-cd span{font:500 2.8cqw/1 'DM Mono',ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#ccc}
+  .mfsq-cd b{font:700 4.6cqw/1 'DM Mono',ui-monospace,monospace;color:#FFE14D;font-variant-numeric:tabular-nums}
+  .mfsq-cd small{font-size:.62em;margin-left:.2cqw;color:#FFE14D;opacity:.8}
+  .mfsq-last .mfsq-cd{background:#E5372C}.mfsq-last .mfsq-cd span{color:#fff}.mfsq-last .mfsq-cd b,.mfsq-last .mfsq-cd small{color:#fff}
+  .mfsq .mfsq-st:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.6cqw;width:100%;margin:3cqw 0 0;padding:0;list-style:none}
+  .mfsq .mfsq-st li:not(#_){border:.7cqw solid #111;box-shadow:1cqw 1cqw 0 #111;padding:1.5cqw 2.4cqw;min-width:0;margin:0}
+  .mfsq-st li:nth-child(1){background:#C4B5FD}.mfsq-st li:nth-child(2){background:#F9A8D4}.mfsq-st li:nth-child(3){background:#7DD3FC}
+  .mfsq-st b{display:block;font:800 6.8cqw/1 Poppins,Arial,sans-serif}
+  .mfsq-st span{display:block;font:600 3.2cqw/1.2 Poppins,Arial,sans-serif;color:#222;margin-top:.8cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mfsq .mfsq-chips:not(#_){display:flex;flex-wrap:wrap;gap:1.6cqw;margin:2.8cqw 0 0;padding:0;list-style:none}
+  .mfsq .mfsq-chips li:not(#_){background:#fff;border:.5cqw solid #111;font:700 3.2cqw/1 Poppins,Arial,sans-serif;padding:1.3cqw 2cqw;margin:0}
+  .mfsq .mfsq-btn:not(#_){position:absolute;left:5.5cqw;right:5.5cqw;bottom:5cqw;display:flex;align-items:center;justify-content:center;gap:2cqw;background:#FF5FA2;color:#111;border:.8cqw solid #111;box-shadow:1.2cqw 1.2cqw 0 #111;font:700 4.8cqw/1 Poppins,Arial,sans-serif;padding:2.8cqw 0;text-decoration:none;transition:transform .12s,box-shadow .12s}
+  .mfsq .mfsq-btn:not(#_):active{transform:translate(1.2cqw,1.2cqw);box-shadow:0 0 0 #111}
+  .mfsq .mfsq-btn:focus-visible{outline:3px solid #111;outline-offset:3px}
+}
+@media (max-width:600px) and (prefers-reduced-motion:reduce){ .mfsq-tag i{animation:none} }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3547,6 +3581,41 @@ function MfltCountdown({ until, at }) {
   );
 }
 
+// Phones (2026-12-11): the Mini AIMT card as a small square poster, the same
+// look as the free test popup, with a one-line live countdown. CSS shows it
+// at 600px and below and hides the big card there.
+function MfltSquare({ m, nm, facts, chips, at }) {
+  const end = React.useMemo(() => m.until ? Date.parse(m.until + 'T23:59:59+05:30') : 0, [m.until]);
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { if (!end) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [end]);
+  const left = end ? Math.max(0, Math.floor((end - now) / 1000)) : 0;
+  const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, mi = Math.floor(left / 60) % 60, se = left % 60;
+  const p2 = (x) => String(x).padStart(2, '0');
+  const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(now));
+  const dl = m.until ? Math.round((Date.parse(m.until + 'T00:00:00Z') - Date.parse(todayIST + 'T00:00:00Z')) / 86400000) + 1 : 0;
+  const stamp = dl === 1 ? <>Last<br />day</> : (dl > 1 && dl <= 9 ? <><b>{dl}</b>days<br />left</> : <>Free<br />to take</>);
+  const xm = /^(.*?)\s*(\d+)$/.exec(nm);
+  const showClock = end && !window.__TAAI_PRERENDER;
+  return (
+    <div className={'mfsq' + (dl === 1 ? ' mfsq-last' : '')}>
+      <div className="mfsq-in">
+        <span className="mfsq-tag"><i aria-hidden="true"></i>Live now · All India · Free</span>
+        <h2 className="mfsq-h">{xm ? <>{xm[1]} <span className="mfsq-num">{xm[2]}</span></> : nm}<br />is <span className="mfsq-hl">live.</span></h2>
+        <div className="mfsq-stamp" aria-hidden="true">{stamp}</div>
+        {showClock && (
+          <div className="mfsq-cd" role="timer" aria-label={'Closes in ' + (d ? d + ' days ' : '') + h + ' hours ' + mi + ' minutes'}>
+            <span>{dl === 1 ? 'Closes tonight in' : 'Closes in'}</span>
+            <b aria-hidden="true">{d > 0 && <>{d}<small>d</small> </>}{p2(h)}<small>h</small> {p2(mi)}<small>m</small> {p2(se)}<small>s</small></b>
+          </div>
+        )}
+        <ul className="mfsq-st">{facts.map(([a, b2], i) => <li key={i}><b>{a}</b><span>{b2}</span></li>)}</ul>
+        {!m.full && <ul className="mfsq-chips">{chips.map((t, i) => <li key={i}>{t}</li>)}</ul>}
+        <a className="mfsq-btn" href={m.url} target="_blank" rel="noopener">Take the test <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+  );
+}
+
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
@@ -3622,6 +3691,7 @@ function MiniFltBanner() {
           </div>
           <div className="mflt-free" aria-hidden="true"><span className="mflt-fs"></span><span className="mflt-fb"></span><span className="mflt-fi">FREE</span></div>
         </div>
+        <MfltSquare m={m} nm={nm} facts={facts} chips={chips} at={untilTxt ? untilTxt + ', 11:59 PM' : ''} />
       </div>
     </section>
   );

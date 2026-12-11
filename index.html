@@ -2675,6 +2675,10 @@ html body #root .desk-wall.desk-row:not(#_) {
 html body #root .desk-wall.desk-row::-webkit-scrollbar { display: none; }
 html body #root .desk-wall.desk-row > .desk-card:not(#_) { flex: 0 0 min(calc(100vw - 84px), 340px); scroll-snap-align: start; transform: none; margin: 0; align-self: flex-start; }
 </style>
+<style>
+/* Phones (2026-12-11): the stories header's side card (faces, line, button) is hidden. */
+@media (max-width: 639px) { html body #root #every-desk .desk-aside:not(#_) { display: none; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
