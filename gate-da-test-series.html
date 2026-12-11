@@ -2184,6 +2184,16 @@ html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts
 @media (max-width:600px){ .mflt .mflt-qs.mflt-facts:not(#_){grid-template-columns:1fr;gap:10px} .mflt .mflt-qs.mflt-facts li:not(#_){flex-direction:row;align-items:baseline;gap:12px;padding:10px 14px} .mflt .mflt-facts li b:not(#_){font-size:30px;min-width:52px} .mflt .mflt-facts li span:not(#_){font-size:15px} }
 @media (prefers-reduced-motion:reduce){ .mflt .mflt-cd-tile b:not(#_){animation:none} }
 </style>
+<style>
+/* Mini AIMT "Take the test" button (2026-12-11): pink like the "2" chip,
+   black border and offset shadow so it still reads as a button on the
+   yellow card next to the black clock. */
+.mflt .mflt-btn:not(#_){background:#FF5FA2;color:#111;border:3px solid #111;box-shadow:5px 5px 0 #111;font-size:17px;padding:14px 24px}
+.mflt .mflt-btn:not(#_):hover{transform:none;box-shadow:5px 5px 0 #111}
+@media (hover:hover) and (pointer:fine){ .mflt .mflt-btn:not(#_):hover{background:#FF4F9A;transform:translate(2px,2px);box-shadow:3px 3px 0 #111} }
+.mflt .mflt-btn:not(#_):active{transform:translate(5px,5px);box-shadow:0 0 0 #111}
+.mflt .mflt-btn:focus-visible{outline:3px solid #111;outline-offset:3px}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
