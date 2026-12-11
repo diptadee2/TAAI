@@ -2128,6 +2128,19 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later
 @media (prefers-reduced-motion:reduce){.mflt-free,.mflt-free .mflt-fi::after{animation:none}}
 @media (max-width:360px){.mflt .mflt-facts b:not(#_){min-width:72px;font-size:32px}.mflt .mflt-facts span:not(#_){font-size:15px}}
 </style>
+<style>
+/* Plan cards made symmetrical (2026-12-11): every card has a tag and a note box,
+   heads are equal height (JS in Plans), same top padding, and the heading and
+   green note line up with the 1100px card row. */
+html body #root .ts-plans-section h2:not(#_), html body #root .ts-plans-section .ts-included-note:not(#_) { max-width: 1100px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+html body #root .ts-plans-section .ts-included-note:not(#_) { transform: none; }
+html body #root .ts-plan-head { display: flex; flex-direction: column; align-items: flex-start; }
+html body #root .ts-plan-head .ts-plan-included { margin-top: auto; }
+html body #root .ts-plan-head > .ts-plan-tagline { margin-bottom: 16px; }
+html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts-pad-top, 36px) !important; }
+.ts-plans-grid .ts-plan-featured .ts-plan-price:not(#_) { font-size: 54px; }
+@media (max-width: 768px) { .ts-plans-grid .ts-plan-featured .ts-plan-price:not(#_) { font-size: 46px; } html body #root .ts-plans-grid { --ts-pad-top: 32px; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3223,6 +3236,24 @@ function PriceDrop({ to, from, id }) {
 
 function TSPricing({ pricingMap }) {
   const [selected, setSelected] = React.useState(null);
+  // Equal-height card tops (2026-12-11): the plan names and notes wrap to
+  // different line counts, which left the prices at three different heights.
+  // Cards that sit side by side get the tallest head's height.
+  React.useEffect(() => {
+    const fit = () => {
+      const heads = [...document.querySelectorAll('.ts-plans-grid .ts-plan-head')];
+      heads.forEach(h => { h.style.minHeight = ''; });
+      const rows = {};
+      heads.forEach(h => { const t = Math.round(h.closest('.fade-in').getBoundingClientRect().top + window.scrollY); (rows[t] = rows[t] || []).push(h); });
+      Object.values(rows).forEach(r => { if (r.length < 2) return; const m = Math.max(...r.map(h => h.offsetHeight)); r.forEach(h => { h.style.minHeight = m + 'px'; }); });
+    };
+    fit();
+    const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    const g = document.querySelector('.ts-plans-grid'); if (ro && g) ro.observe(g);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    window.addEventListener('resize', fit);
+    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', fit); };
+  }, []);
   const pick = (id) => setSelected(s => s === id ? null : id);
 
   const planPricing = (id) => {
@@ -3281,9 +3312,12 @@ function TSPricing({ pricingMap }) {
             onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}}
             onMouseLeave={e=>{e.currentTarget.style.setProperty('--mx','-200%');e.currentTarget.style.setProperty('--my','-200%');}}
           >
+            <div className="ts-plan-head">
             <div className="ts-plan-badge ts-plan-badge-pink">Test Series</div>
             <div className="ts-plan-name">GATE DA 2027 Test Series</div>
             <div className="ts-plan-tagline">Full-length and subject-wise tests with performance analytics.</div>
+            <div className="ts-plan-included">On the GATE 2028 Full Course? The 2028 Test Series is already included.</div>
+            </div>
             <PriceBlock {...planPricing('test-series')} />
             <div className="ts-plan-divider" />
             <div className="ts-plan-features">
@@ -3314,10 +3348,12 @@ function TSPricing({ pricingMap }) {
             onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}}
             onMouseLeave={e=>{e.currentTarget.style.setProperty('--mx','-200%');e.currentTarget.style.setProperty('--my','-200%');}}
           >
+            <div className="ts-plan-head">
             <div className="ts-plan-badge ts-plan-badge-blue">Weekly Quizzes</div>
             <div className="ts-plan-name">Weekly Quiz Pack</div>
             <div className="ts-plan-tagline">55+ concept-heavy quizzes to stay sharp throughout the year.</div>
-            <div className="ts-plan-included">Included free with the GATE 2027 Full Course</div>
+            <div className="ts-plan-included">Included free with the GATE 2027 Full Course.</div>
+            </div>
             <PriceBlock {...planPricing('weekly-quizzes')} />
             <div className="ts-plan-divider" />
             <div className="ts-plan-features">
@@ -3349,9 +3385,12 @@ function TSPricing({ pricingMap }) {
             <div className="ts-plan ts-plan-featured"
               onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}}
               onMouseLeave={e=>{e.currentTarget.style.setProperty('--mx','-200%');e.currentTarget.style.setProperty('--my','-200%');}}>
+              <div className="ts-plan-head">
+              <div className="ts-plan-badge ts-plan-badge-featured">Bundle</div>
               <div className="ts-plan-name">Test Series + Weekly Quizzes</div>
               <div className="ts-plan-tagline">Everything in one: full test series and weekly quizzes bundled together.</div>
               <div className="ts-plan-included">Have the GATE 2027 Full Course? Choose the Test Series alone.</div>
+              </div>
               <PriceBlock {...planPricing('test-series-quizzes')} />
               <div className="ts-plan-divider" />
               <div className="ts-plan-features">

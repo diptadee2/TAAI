@@ -62,21 +62,19 @@
     // Lead redesign (2026-12-11): big day number, stacked "days left", NEW as a
     // bordered sticker, and an arrow edge pointing into the rolling text.
     '.mft-lead{gap:8px;padding-right:22px;margin-right:-10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}' +
-    '.mft-lead .mft-new{border:1.5px solid #FFE14D;padding:3px 7px 2px;margin-right:0;font-size:10px;line-height:1}' +
+    '.mft-lead .mft-new{border:0;padding:4px 7px 3px;border-radius:2px;margin-right:0;font-size:10px;line-height:1}' +
     '.mft-n{font:800 21px/1 Poppins,Arial,sans-serif;letter-spacing:-.02em;color:#FFE14D}' +
     '.mft-u{font:600 9px/1.05 "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#fff}' +
     '.mft-u1{color:#FFE14D}' +
     '.mft-urgent .mft-n{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#fff}' +
     '.mft-urgent .mft-new{border-color:#fff;background:#fff;color:#E5372C}' +
-    '.mft-dark .mft-lead .mft-new{border-color:#FCD34D}.mft-dark .mft-n{color:#FCD34D}.mft-dark .mft-lead{border-right:0}' +
+    '.mft-dark .mft-n{color:#FCD34D}.mft-dark .mft-lead{border-right:0}' +
     '.mft-lead + .mft-view{-webkit-mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent)}' +
     '@media (max-width:600px){.mft-n{font-size:19px}.mft-lead{gap:7px;padding-right:20px}}' +
-    // NEW: a light sweep across the sticker plus a red ring that radiates out,
-    // in place of the old opacity blink (2026-12-11).
-    '.mft-lead .mft-new{position:relative;overflow:hidden;animation:mft-ring 2.6s ease-out infinite}' +
-    '.mft-lead .mft-new::after{content:"";position:absolute;top:-2px;bottom:-2px;left:0;width:60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-120%);animation:mft-sweep 2.6s ease-in-out infinite}' +
-    '@keyframes mft-ring{0%{box-shadow:0 0 0 0 rgba(229,55,44,.9)}55%,100%{box-shadow:0 0 0 7px rgba(229,55,44,0)}}' +
-    '@keyframes mft-sweep{0%,35%{transform:translateX(-120%)}65%,100%{transform:translateX(220%)}}' +
+    // NEW: plain red tag with a faint light sweep every 6s (toned down 2026-12-11).
+    '.mft-lead .mft-new{position:relative;overflow:hidden;animation:none}' +
+    '.mft-lead .mft-new::after{content:"";position:absolute;top:-2px;bottom:-2px;left:0;width:60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-120%);animation:mft-sweep 6s ease-in-out infinite}' +
+    '@keyframes mft-sweep{0%,80%{transform:translateX(-120%)}95%,100%{transform:translateX(220%)}}' +
     '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i,.mft-new,.mft-lead .mft-new,.mft-lead .mft-new::after{animation:none}.mft{transition:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
