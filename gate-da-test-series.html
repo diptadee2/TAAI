@@ -3662,7 +3662,9 @@ function MiniFltBanner() {
     if (!mUrl || window.__TAAI_PRERENDER || !('IntersectionObserver' in window)) return;
     let h = 0; for (let i = 0; i < mUrl.length; i++) h = (h * 31 + mUrl.charCodeAt(i)) >>> 0;
     const key = 'taai_mflt_confetti:' + h.toString(36);
-    try { if (localStorage.getItem(key)) return; } catch (e) { return; }
+    // ?confetti-preview plays it on every visit (for checking it).
+    const preview = /[?&]confetti-preview\b/.test(location.search);
+    try { if (!preview && localStorage.getItem(key)) return; } catch (e) { return; }
     const el = document.getElementById('mini-flt'); if (!el) return;
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
