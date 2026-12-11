@@ -4600,6 +4600,20 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body main .course-testi-grid:has(> .visible) { animation: ind-rise .6s cubic-bezier(.22,1,.36,1) backwards; }
 }
 </style>
+<style>
+/* Hero on two-column screens (2026-12-11): the figures become a stat row
+   (big figure, label below) so the left column balances the testimonials
+   beside it after the syllabus link was removed. */
+@media (min-width: 1025px) {
+  html body main section.page-hero .hero-results:not(#_):not(#__) { margin-top: 40px; padding-top: 26px; border-top: 2px solid #121316; max-width: 560px; }
+  html body main section.page-hero .hero-results-row:not(#_):not(#__) { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 !important; }
+  html body main section.page-hero .hero-result:not(#_):not(#__) { display: flex; flex-direction: column; gap: 6px; padding: 0 26px !important; border-left: 1.5px solid #D8D2C4 !important; }
+  html body main section.page-hero .hero-result:first-child:not(#_):not(#__) { padding-left: 0 !important; border-left: 0 !important; }
+  html body main section.page-hero .hero-result + .hero-result::before { content: none; }
+  html body main section.page-hero .hero-result b:not(#_):not(#__) { font-family: var(--font-display) !important; font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+  html body main section.page-hero .hero-result span:not(#_):not(#__) { margin-left: 0; font-size: 14.5px; line-height: 1.3; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
