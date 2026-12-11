@@ -7594,6 +7594,7 @@
         '<div class="rec-case">' +
           '<div class="rec-facts"><div><b>Accounts</b> ' + escapeHtml(c.accounts || '-') + '</div>' + (c.upi_ids ? '<div><b>UPI IDs</b> ' + escapeHtml(c.upi_ids) + '</div>' : '') +
           (fir.length ? '<div><b>FIR bundle</b> ' + fir.map(function (f) { return recDocLink(f.file, f.title); }).join(', ') + '</div>' : '') + '</div>' +
+          packFormHtml(id) +
           (acc.length ? '<h4>Accounts</h4>' + recTable(['Account / UPI', 'Role', 'Suspected links', 'Key evidence'], recAccountRows(acc)) : '') +
           (tk.length ? '<h4>Takedowns</h4>' + recTable(['#', 'Target', 'Status', 'Request', 'Drafted', 'Infringing links', 'Telegram outcome'], recTakedownRows(tk)) : '') +
           (nt.length ? '<h4>Notices</h4>' + recTable(['Notice', 'Sent', 'Covers', 'Telegram outcome'], recNoticeRows(nt)) : '') +
@@ -7613,12 +7614,273 @@
     }
     var cl = document.getElementById('rec-clear');
     if (cl) cl.addEventListener('click', function () { r.q = ''; render(); });
+    bindCasePack();
     document.querySelectorAll('[data-reccase]').forEach(function (el) {
       el.addEventListener('toggle', function () {
         var id = el.getAttribute('data-reccase'), was = !!r.open[id];
         r.open[id] = el.open;
         if (el.open && !was) render();
       });
+    });
+  }
+
+  // ── Case pack (2026-12-11) ──────────────────────────────────────────────
+  // One click per case: a ZIP with everything about one pirate, ready to hand
+  // to a lawyer or to an AI chat that drafts the FIR / complaint / notice.
+  // Built entirely in this browser from the records already loaded (files come
+  // through the same signed, hour-long links as the previews), so nothing new
+  // is stored anywhere. Every file's SHA-256 is re-checked on the way in.
+  // Files over ~5 MB (videos, big PDFs) can't pass through and are listed with
+  // their Google Drive link instead.
+  var PACK_KINDS = {
+    fir: 'An FIR complaint to the police station',
+    cyber: 'A complaint on the National Cyber Crime Reporting Portal (cybercrime.gov.in) / to the cyber cell',
+    notice: 'A legal notice to the person (cease and desist)'
+  };
+  function packState(id) {
+    var r = state.piracy.rec; r.pack = r.pack || {};
+    if (!r.pack[id]) {
+      var saved = {}; try { saved = JSON.parse(localStorage.getItem('taai_case_pack') || '{}'); } catch (e) {}
+      r.pack[id] = { open: false, kind: saved.kind || 'fir', where: saved.where || '', who: saved.who || '' };
+    }
+    return r.pack[id];
+  }
+  function packFormHtml(id) {
+    var p = packState(id);
+    var head = '<div class="rec-pack"><button type="button" class="btn btn-small" data-packtoggle="' + escapeHtml(id) + '">' + (p.open ? 'Close' : 'Make a case pack (ZIP) for the police or a lawyer') + '</button>';
+    if (!p.open) return head + '</div>';
+    return head +
+      '<div class="rec-pack-form">' +
+        '<div class="field-hint">Everything about this case in one ZIP: a summary, the evidence list with fingerprints, the screenshots, our notices, and step-by-step instructions to get an AI to draft the document. Takes a minute.</div>' +
+        '<label>What do you want drafted?<select data-packf="kind">' + Object.keys(PACK_KINDS).map(function (k) { return '<option value="' + k + '"' + (p.kind === k ? ' selected' : '') + '>' + escapeHtml(PACK_KINDS[k]) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Where will it be filed? <span class="field-hint">(police station or cyber cell, city, state; leave blank if not decided)</span><input type="text" data-packf="where" value="' + escapeHtml(p.where) + '" placeholder="e.g. Cyber Crime Police Station, Bengaluru, Karnataka"></label>' +
+        '<label>Who is filing it? <span class="field-hint">(name, role, company name and address, phone, email; remembered on this computer only; leave blank to fill in later)</span><textarea rows="3" data-packf="who" placeholder="e.g. Full name, Founder, company name, registered address, phone, email">' + escapeHtml(p.who) + '</textarea></label>' +
+        '<button type="button" class="btn btn-primary" data-packgo="' + escapeHtml(id) + '">Download the ZIP</button>' +
+        '<div class="field-hint rec-pack-msg" data-packmsg="' + escapeHtml(id) + '"></div>' +
+      '</div></div>';
+  }
+  function bindCasePack() {
+    document.querySelectorAll('[data-packtoggle]').forEach(function (b) {
+      b.addEventListener('click', function () { var p = packState(b.getAttribute('data-packtoggle')); p.open = !p.open; render(); });
+    });
+    document.querySelectorAll('.rec-pack-form').forEach(function (form) {
+      var id = form.querySelector('[data-packgo]').getAttribute('data-packgo'), p = packState(id);
+      form.querySelectorAll('[data-packf]').forEach(function (el) {
+        el.addEventListener('input', function () { p[el.getAttribute('data-packf')] = el.value; });
+        el.addEventListener('change', function () { p[el.getAttribute('data-packf')] = el.value; });
+      });
+      var go = form.querySelector('[data-packgo]');
+      go.addEventListener('click', function () {
+        if (go.disabled) return;
+        try { localStorage.setItem('taai_case_pack', JSON.stringify({ kind: p.kind, where: p.where, who: p.who })); } catch (e) {}
+        var msg = form.querySelector('[data-packmsg]');
+        go.disabled = true;
+        buildCasePack(id, p, function (t) { msg.textContent = t; }).then(function (res) {
+          go.disabled = false;
+          msg.textContent = 'Done: ' + res.name + ' is in your Downloads. ' + res.note;
+        }).catch(function (err) { go.disabled = false; msg.textContent = 'Could not make the pack: ' + (err && err.message || err) + '. Reload the page and try again.'; });
+      });
+    });
+  }
+
+  // Minimal ZIP writer (stored, no compression: screenshots are already
+  // compressed). UTF-8 names.
+  var CRC_TABLE = null;
+  function crc32(u8) {
+    if (!CRC_TABLE) { CRC_TABLE = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_TABLE[n] = c >>> 0; } }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < u8.length; i++) crc = CRC_TABLE[(crc ^ u8[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function makeZip(entries) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0, now = new Date();
+    var dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    var dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    entries.forEach(function (e) {
+      var name = enc.encode(e.name), data = typeof e.data === 'string' ? enc.encode(e.data) : e.data, crc = crc32(data);
+      var h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true); h.setUint32(14, crc, true);
+      h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), name, data);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+      c.setUint16(12, dosTime, true); c.setUint16(14, dosDate, true); c.setUint32(16, crc, true);
+      c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+      c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    var cdSize = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+  function sha256Hex(u8) {
+    return crypto.subtle.digest('SHA-256', u8).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+  }
+  function packSafe(t) { return String(t || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); }
+  function packCsv(rows) {
+    return '﻿' + rows.map(function (r) { return r.map(function (v) { var t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; }).join(','); }).join('\r\n') + '\r\n';
+  }
+  // Every filled-in field of a record row, as "Label: value" lines.
+  function packFields(row, skip) {
+    return Object.keys(row).filter(function (k) { return (skip || []).indexOf(k) === -1 && row[k] != null && String(row[k]).trim() !== ''; })
+      .map(function (k) { return '  ' + k.replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }).replace(/\bUpi\b|\bupi\b/g, 'UPI').replace(/\bids\b/g, 'IDs').replace(/\bid\b/g, 'ID') + ': ' + String(row[k]).replace(/\s*\n\s*/g, ' '); }).join('\n');
+  }
+  function buildCasePack(id, p, say) {
+    var d = state.piracy.rec.data;
+    if (!d) return Promise.reject(new Error('records are not loaded'));
+    if (Date.now() - (state.piracy.rec.fetchedAt || 0) > 50 * 60 * 1000) return Promise.reject(new Error('the download links have expired'));
+    var c = (d.cases || []).filter(function (x) { return x.case_id === id; })[0];
+    if (!c) return Promise.reject(new Error('case not found'));
+    var acc = (d.accounts || []).filter(function (a) { return a.case_id === id; });
+    var tk = (d.takedowns || []).filter(function (t) { return t.case_id === id; });
+    var ev = (d.evidence || []).filter(function (e) { return e.case_id === id; });
+    var nt = (d.notices || []).filter(function (n) { return String(n.case_ids || '').split(/[;,]\s*/).indexOf(id) !== -1; });
+    var fir = (d.fir_bundles || []).filter(function (f) { return f.case_id === id; });
+    var accNames = acc.map(function (a) { return String(a.account || '').toLowerCase().trim(); }).filter(Boolean);
+    var ly = (d.learnyst_ids || []).filter(function (l) {
+      var la = String(l.linked_account || '').toLowerCase();
+      return l.case_id === id || (la && accNames.some(function (a) { return la.indexOf(a) !== -1 || a.indexOf(la) !== -1; }));
+    });
+    var files = d.files || {};
+    var nowIST = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' IST';
+    var caseName = c.name || id;
+
+    // Every file to pull: evidence (numbered E01...), then notices, then earlier FIR bundles.
+    var jobs = [];
+    ev.forEach(function (e, i) {
+      var num = 'E' + ('0' + (i + 1)).slice(-2), f = files[e.file] || {}, base = String(e.file || '').split('/').pop(), ext = (base.match(/\.[\w]+$/) || [''])[0];
+      jobs.push({ group: 'evidence', num: num, path: e.file, f: f, row: e, zipName: 'evidence/' + num + ' - ' + packSafe(base.replace(/\.[\w]+$/, '')) + ext });
+    });
+    nt.forEach(function (n) { if (n.file) { var f = files[n.file] || {}; jobs.push({ group: 'notice', path: n.file, f: f, row: n, zipName: 'our notices/' + packSafe(n.file.split('/').pop()) }); } });
+    fir.forEach(function (x) { if (x.file) { var f = files[x.file] || {}; jobs.push({ group: 'fir', path: x.file, f: f, row: x, zipName: 'earlier FIR bundle/' + packSafe(x.file.split('/').pop()) }); } });
+
+    var entries = [], big = [], mismatched = 0, done = 0;
+    var seq = Promise.resolve();
+    jobs.forEach(function (j) {
+      seq = seq.then(function () {
+        say('Fetching files: ' + (++done) + ' of ' + jobs.length + '…');
+        if (!j.f.download && !j.f.url) { j.status = 'in Google Drive only (too big to include)'; big.push(j); return; }
+        return fetch(j.f.download || j.f.url, { credentials: 'same-origin' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        }).then(function (buf) {
+          var u8 = new Uint8Array(buf);
+          return sha256Hex(u8).then(function (h) {
+            j.sha = h;
+            j.status = !j.f.sha256 ? 'included (no fingerprint on record)' : h === String(j.f.sha256).toLowerCase() ? 'included, fingerprint matches' : 'included, FINGERPRINT DOES NOT MATCH';
+            if (j.f.sha256 && h !== String(j.f.sha256).toLowerCase()) mismatched++;
+            entries.push({ name: j.zipName, data: u8 });
+          });
+        }).catch(function () { j.status = 'could not be downloaded, open it in Google Drive'; big.push(j); });
+      });
+    });
+    return seq.then(function () {
+      say('Writing the ZIP…');
+      var evJobs = jobs.filter(function (j) { return j.group === 'evidence'; });
+      // 04 Evidence list
+      var list = [['Evidence no.', 'File in this pack', 'Captured on', 'What it shows', 'Target', 'Link(s)', 'SHA-256 fingerprint (recorded at capture)', 'Size (bytes)', 'Status in this pack', 'Google Drive link']];
+      evJobs.forEach(function (j) {
+        list.push([j.num, entries.some(function (e) { return e.name === j.zipName; }) ? j.zipName : '(not in pack, see Drive link)', j.row.date_captured || '', j.row.description || '', j.row.target || '', j.row.links || '', j.f.sha256 || '', j.f.bytes || '', j.status, j.f.drive_link || '']);
+      });
+      // 03 Case summary
+      var S = [];
+      S.push('CASE SUMMARY: ' + caseName);
+      S.push('Prepared from TAAI anti-piracy records on ' + nowIST + '. Case reference: ' + id + '.');
+      S.push('');
+      S.push('1. THE CASE');
+      S.push(packFields(c, ['case_id']) || '  (no details)');
+      S.push('');
+      S.push('2. ACCOUNTS AND PAYMENT IDS LINKED TO THIS PERSON (' + acc.length + ')');
+      S.push(acc.length ? acc.map(function (a, i) { return (i + 1) + '.\n' + packFields(a, ['case_id']); }).join('\n') : '  None recorded.');
+      S.push('');
+      S.push('3. LEAKED COURSE ACCOUNT IDS (LEARNYST) SEEN IN THEIR COPIES (' + ly.length + ')');
+      S.push(ly.length ? ly.map(function (l, i) { return (i + 1) + '.\n' + packFields(l, ['case_id']); }).join('\n') : '  None recorded.');
+      S.push('');
+      S.push('4. TAKEDOWN REQUESTS WE FILED (' + tk.length + ')');
+      S.push(tk.length ? tk.slice().sort(function (a, b) { return String(a.date_drafted || '').localeCompare(String(b.date_drafted || '')); }).map(function (t, i) { return (i + 1) + '.\n' + packFields(t, ['case_id']); }).join('\n') : '  None recorded.');
+      S.push('');
+      S.push('5. NOTICES WE SENT (' + nt.length + ')');
+      S.push(nt.length ? nt.map(function (n, i) { return (i + 1) + '.\n' + packFields(n, ['case_ids']); }).join('\n') : '  None recorded.');
+      S.push('');
+      S.push('6. EVIDENCE (' + evJobs.length + ' files, full list in "04 Evidence list.csv")');
+      S.push(evJobs.length ? evJobs.map(function (j) { return '  ' + j.num + ' (' + (j.row.date_captured || 'date unknown') + '): ' + (j.row.description || j.row.target || j.zipName) + (j.row.links ? ' [' + j.row.links + ']' : ''); }).join('\n') : '  None recorded.');
+      if (fir.length) { S.push(''); S.push('7. EARLIER FIR BUNDLE(S) FOR THIS CASE'); S.push(fir.map(function (x) { return packFields(x, ['case_id']); }).join('\n')); }
+      // 02 Instructions for the AI
+      var kindText = PACK_KINDS[p.kind] || PACK_KINDS.fir;
+      var P = [
+        'INSTRUCTIONS FOR THE AI',
+        '',
+        'You are helping TAAI (an online GATE Data Science and AI exam preparation company in India, website taai.live) prepare a legal document about one person who has been pirating our paid course content.',
+        '',
+        'Document to draft: ' + kindText + '.',
+        'Where it will be filed: ' + (p.where.trim() || '[NOT DECIDED YET: leave a clear blank for it]'),
+        'Complainant (who is filing):',
+        (p.who.trim() || '[NOT GIVEN YET: leave clear blanks for name, role, company, address, phone and email]'),
+        '',
+        'Attached files:',
+        '- "03 Case summary.txt": everything we have recorded about this person: their accounts and payment (UPI) IDs, leaked course account IDs, the takedown requests and notices we sent and what happened.',
+        '- "04 Evidence list.csv": every piece of evidence, numbered E01, E02 and so on, with the date it was captured, what it shows, the links, and its SHA-256 fingerprint recorded at capture time.',
+        '- Screenshots from the "evidence" folder, named by evidence number. Read them.',
+        '',
+        'Rules:',
+        '1. Use only facts that are in the attached files or that I tell you in this chat. Never invent names, dates, amounts, links, numbers or events.',
+        '2. Every factual statement must point to its evidence number, for example "(see E03)".',
+        '3. Where a fact is needed but missing, write a clear placeholder like [AMOUNT LOST] and list it in a "Questions before filing" section at the end.',
+        '4. Write in plain, formal English suited to Indian police and courts. Keep it factual and calm, not emotional.',
+        '5. Suggest the legal provisions that apply (for example under the Copyright Act 1957, including section 65A if our access protection was bypassed, the Information Technology Act 2000, and the Bharatiya Nyaya Sanhita 2023 if there was cheating or selling for money). Mark them clearly as "to be confirmed by our lawyer".',
+        '6. Do not give the person\'s details to anyone and do not search the internet about them; work only from these files.',
+        '',
+        'Please produce, in this order:',
+        'A. The ' + (p.kind === 'notice' ? 'legal notice' : 'complaint') + ', with: who we are and what we own; who the accused is (every account, username and payment ID); a dated timeline of what they did; how it harms us (loss of sales, our content given away or sold); the steps we already took (takedowns, notices) and the result; the legal provisions; and what we ask for' + (p.kind === 'notice' ? ' (stop immediately, remove all copies, deadline to reply).' : ' (register the case, investigate, identify the person behind these accounts and payment IDs, have the content removed).'),
+        'B. An "Annexure: list of evidence" table built from "04 Evidence list.csv" (evidence number, date, what it shows, SHA-256 fingerprint).',
+        p.kind === 'notice' ? '' : 'C. A draft certificate for the electronic evidence under section 63 of the Bharatiya Sakshya Adhiniyam 2023 (earlier section 65B of the Indian Evidence Act), describing how the screenshots were captured and stored, and that the fingerprints show the files are unchanged since capture.',
+        (p.kind === 'notice' ? 'C' : 'D') + '. "Questions before filing": everything you need from me or that a lawyer should check.',
+        '',
+        'Before writing, briefly tell me what you understood about the case in 5 lines, then write the full draft.'
+      ].filter(function (x, i, a) { return x !== '' || a[i - 1] !== ''; });
+      // 01 Read me first
+      var R = [
+        'READ ME FIRST',
+        '',
+        'This folder has everything about one case: ' + caseName + '.',
+        'Made on ' + nowIST + '. It names real people and payment IDs: keep it private. Do not post it, forward it in groups, or upload it to a free AI account.',
+        '',
+        'HOW TO GET THE DRAFT',
+        '1. Unzip this file (double-click it). You get this folder.',
+        '2. Open claude.ai in your browser, signed in with the team\'s paid account. Start a new chat.',
+        '3. Drag these files into the chat box:',
+        '     02 Instructions for the AI.txt',
+        '     03 Case summary.txt',
+        '     04 Evidence list.csv',
+        '     and the pictures in the "evidence" folder (if the chat says too many files, add the first 15; the list still covers all of them).',
+        '4. Type: Please follow the instructions in "02 Instructions for the AI.txt".  Then press Enter.',
+        '5. It will write the draft and list questions at the end. Answer the questions in the same chat and ask it to update the draft.',
+        '6. Copy the final draft into a Word or Google Doc.',
+        '7. A lawyer must read it before anything is filed or sent.',
+        '',
+        'WHEN FILING',
+        '- Print the evidence pictures with "04 Evidence list.csv" as the index (E01, E02 ...). The police or lawyer may also want the files on a pen drive: copy this whole folder.',
+        '- The SHA-256 fingerprint in the list proves a file has not been changed since it was captured. This pack checked every file again: ' + (mismatched ? mismatched + ' file(s) did NOT match. Tell the tech team before using them.' : 'all included files match.'),
+        big.length ? '- Some files were too big to put in this ZIP (videos or big PDFs). They are listed in "05 Files in Google Drive.txt". Download them from Drive if needed.' : null,
+        fir.length ? '- An earlier FIR bundle for this case is in the "earlier FIR bundle" folder.' : null
+      ].filter(function (x) { return x !== null; });
+      var zipEntries = [
+        { name: '01 READ ME FIRST.txt', data: R.join('\r\n') + '\r\n' },
+        { name: '02 Instructions for the AI.txt', data: P.join('\r\n') + '\r\n' },
+        { name: '03 Case summary.txt', data: S.join('\r\n') + '\r\n' },
+        { name: '04 Evidence list.csv', data: packCsv(list) }
+      ];
+      if (big.length) zipEntries.push({ name: '05 Files in Google Drive.txt', data: ['These files are not in the ZIP. Open each link while signed in to the Google account the evidence folder is shared with.', ''].concat(big.map(function (j) { return (j.num ? j.num + ' ' : '') + String(j.path).split('/').pop() + '\r\n  ' + (j.f.drive_link || '(no Drive link recorded)') + '\r\n  SHA-256: ' + (j.f.sha256 || '-'); })).join('\r\n') + '\r\n' });
+      var blob = makeZip(zipEntries.concat(entries));
+      var name = 'TAAI case pack - ' + packSafe(caseName) + ' - ' + new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) + '.zip';
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      return { name: name, note: (mismatched ? mismatched + ' file(s) did not match their fingerprint, see the READ ME. ' : '') + (big.length ? big.length + ' big file(s) are listed with Drive links. ' : '') + 'Open "01 READ ME FIRST.txt" inside it.' };
     });
   }
 
