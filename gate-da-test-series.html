@@ -2265,6 +2265,28 @@ html body .nav-logo:hover { opacity: 1 !important; }
 html body .nav-logo:hover > * { opacity: .82; }
 html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
 </style>
+<style>
+/* Phone Mini AIMT card motion (2026-12-11): staggered rise on first view, the
+   stamp drops in then wobbles now and then, a soft shine crosses the button. */
+@media (max-width:600px) {
+  .mfsq-arm .mfsq-tag, .mfsq-arm .mfsq-h, .mfsq-arm .mfsq-st li, .mfsq-arm .mfsq-topics, .mfsq-arm .mfsq-btn, .mfsq-arm .mfsq-stamp { opacity: 0; }
+  .mfsq-go .mfsq-tag, .mfsq-go .mfsq-h, .mfsq-go .mfsq-st li, .mfsq-go .mfsq-topics { animation: mfsq-rise .5s cubic-bezier(.22,1,.36,1) both; }
+  .mfsq-go .mfsq-tag { animation-delay: .05s; }
+  .mfsq-go .mfsq-h { animation-delay: .14s; }
+  .mfsq-go .mfsq-st li:nth-child(1) { animation-delay: .32s; }
+  .mfsq-go .mfsq-st li:nth-child(2) { animation-delay: .4s; }
+  .mfsq-go .mfsq-st li:nth-child(3) { animation-delay: .48s; }
+  .mfsq-go .mfsq-topics { animation-delay: .56s; }
+  .mfsq-go .mfsq-btn { animation: mfsq-rise .5s cubic-bezier(.22,1,.36,1) .64s both; }
+  .mfsq-go .mfsq-stamp { animation: mfsq-drop .6s cubic-bezier(.34,1.56,.64,1) .26s both, mfsq-wob 4.5s ease-in-out 2.2s infinite; }
+  .mfsq .mfsq-btn:not(#_) { overflow: hidden; }
+  .mfsq-go .mfsq-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: linear-gradient(105deg, transparent, rgba(255,255,255,.45), transparent); translate: -120% 0; animation: mfsq-shine 5s ease-in-out 1.6s infinite; pointer-events: none; }
+}
+@keyframes mfsq-rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes mfsq-drop { from { opacity: 0; scale: 1.5; rotate: -18deg; } to { opacity: 1; scale: 1; rotate: 8deg; } }
+@keyframes mfsq-wob { 0%, 80%, 100% { rotate: 8deg; scale: 1; } 85% { rotate: -2deg; scale: 1.06; } 90% { rotate: 12deg; scale: .98; } 95% { rotate: 6deg; scale: 1.01; } }
+@keyframes mfsq-shine { 0%, 70% { translate: -120% 0; } 90%, 100% { translate: 320% 0; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3630,8 +3652,23 @@ function MfltSquare({ m, nm, facts, chips, at }) {
   const dl = m.until ? Math.round((Date.parse(m.until + 'T00:00:00Z') - Date.parse(todayIST + 'T00:00:00Z')) / 86400000) + 1 : 0;
   const stamp = dl === 1 ? <>Last<br />day</> : (dl > 1 && dl <= 9 ? <><b>{dl}</b>days<br />left</> : <>Free<br />to take</>);
   const xm = /^(.*?)\s*(\d+)$/.exec(nm);
+  // Entrance (2026-12-11): "arm" hides the parts only once JS runs (so the
+  // prerendered page and old browsers show the card as is), "go" plays the
+  // staggered rise the first time the card is on screen.
+  const ref = React.useRef(null);
+  const [anim, setAnim] = React.useState('');
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || window.__TAAI_PRERENDER || !('IntersectionObserver' in window)) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!el.offsetWidth) return; // big card showing instead (not a phone)
+    setAnim(' mfsq-arm');
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); setAnim(' mfsq-arm mfsq-go'); } }, { threshold: 0.3 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   return (
-    <div className={'mfsq' + (dl === 1 ? ' mfsq-last' : '')}>
+    <div ref={ref} className={'mfsq' + (dl === 1 ? ' mfsq-last' : '') + anim}>
       <div className="mfsq-in">
         <span className="mfsq-tag"><i aria-hidden="true"></i>All India · Free</span>
         <h2 className="mfsq-h">{xm ? <>{xm[1]} <span className="mfsq-num">{xm[2]}</span></> : nm}<br />is <span className="mfsq-hl">live.</span></h2>
