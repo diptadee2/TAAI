@@ -4371,7 +4371,13 @@ html body main .page-hero .hero-guide-link:not(#_) span { text-decoration: under
 html body main .page-hero .hero-guide-link:hover:not(#_) { transform: none; box-shadow: none; }
 html body main .page-hero .hero-guide-link:not(#_) > svg:last-child { display: inline-block; vertical-align: -1px; margin-left: 6px; }
 @media (max-width: 600px) {
-  html body main .page-hero .hero-results-row:not(#_) { flex-direction: column; gap: 6px !important; }
+  /* one row of three on phones (2026-12-11): figure on top, label below */
+  html body main .page-hero .hero-results-row:not(#_) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 !important; }
+  html body main .page-hero .hero-result:not(#_) { display: flex; flex-direction: column; gap: 2px; padding: 0 10px !important; border-left: 1.5px solid #D8D2C4 !important; }
+  html body main .page-hero .hero-result:first-child:not(#_) { padding-left: 0 !important; border-left: 0 !important; }
+  html body main .page-hero .hero-result b:not(#_) { font-size: 16px; line-height: 1.2; }
+  html body main .page-hero .hero-result span:not(#_) { margin-left: 0; font-size: 12.5px; line-height: 1.3; }
+  @media (max-width: 360px) { html body main .page-hero .hero-result b:not(#_) { font-size: 14px; } html body main .page-hero .hero-result:not(#_) { padding: 0 8px !important; } }
   html body main .page-hero .hero-result + .hero-result::before { content: none; }
   html body main .page-hero .ph-cta:not(#_) { gap: 12px !important; }
   html body main .page-hero .ph-jump:not(#_) { flex: 1 1 auto; justify-content: space-between; }
@@ -4551,6 +4557,11 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
 /* Projects map intro on phones (2026-12-11): shorter; the tap hint below covers "pick a stage". */
 .pmap-sub-short { display: none; }
 @media (max-width: 600px) { .pmap-sub .pmap-sub-long { display: none; } .pmap-sub .pmap-sub-short { display: inline; } }
+</style>
+<style>
+/* Bundles intro on phones (2026-12-11): shorter line. */
+.bsub-short { display: none; }
+@media (max-width: 600px) { .section-sub .bsub-long { display: none; } .section-sub .bsub-short { display: inline; } }
 </style>
 </head>
 <body data-float-stack>
@@ -6910,7 +6921,7 @@ function App() {
               <h2 className="section fade-in" style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(30px,3.8vw,52px)', fontWeight: 600, letterSpacing: '-0.035em', lineHeight: 1, marginBottom: 12, padding: 0 }}>
                 Best value <em>bundles</em>
               </h2>
-              <p className="section-sub fade-in">Save more when you bundle. All bundles include quizzes and full course includes quizzes, weekly schedules, subject wise monthly schedules, and GATE mentorship.</p>
+              <p className="section-sub fade-in"><span className="bsub-long">Save more when you bundle. All bundles include quizzes and full course includes quizzes, weekly schedules, subject wise monthly schedules, and GATE mentorship.</span><span className="bsub-short">Save more with a bundle. All include quizzes; the full course adds schedules and GATE mentorship.</span></p>
             </div>
             <a href="https://youtu.be/i3fEZyne6Lg" target="_blank" rel="noopener noreferrer" className="orient-btn fade-in">
               <span className="orient-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg></span>
