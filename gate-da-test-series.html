@@ -2184,28 +2184,6 @@ html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts
 @media (max-width:600px){ .mflt .mflt-qs.mflt-facts:not(#_){grid-template-columns:1fr;gap:10px} .mflt .mflt-qs.mflt-facts li:not(#_){flex-direction:row;align-items:baseline;gap:12px;padding:10px 14px} .mflt .mflt-facts li b:not(#_){font-size:30px;min-width:52px} .mflt .mflt-facts li span:not(#_){font-size:15px} }
 @media (prefers-reduced-motion:reduce){ .mflt .mflt-cd-tile b:not(#_){animation:none} }
 </style>
-<style>
-/* Mini AIMT "Take the test" button (2026-12-11): two-line label with the
-   test's basics, a yellow arrow block, pink offset shadow (matches the "2"
-   chip), presses in on hover/tap; as wide as the countdown panel. */
-.mflt .mflt-btn:not(#_){display:inline-flex;align-items:stretch;gap:0;padding:0;min-width:300px;background:#111;color:#fff;border:3px solid #111;box-shadow:6px 6px 0 #FF5FA2;font-size:16px;transition:transform .14s ease,box-shadow .14s ease}
-.mflt-btn-t{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:12px 18px 11px}
-.mflt-btn-t b{font:700 18px/1.1 Poppins,Arial,sans-serif;color:#fff}
-.mflt-btn-t small{font:500 11px/1 'DM Mono',ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:#FFE14D;white-space:nowrap}
-@media (max-width:440px){ .mflt-btn-ai{display:none} }
-.mflt-btn-ar{display:flex;align-items:center;justify-content:center;width:58px;background:#FFE14D;color:#111;border-left:3px solid #111}
-.mflt-btn-ar svg{transition:transform .2s cubic-bezier(.22,1,.36,1)}
-.mflt .mflt-btn:not(#_):hover{transform:none;box-shadow:6px 6px 0 #FF5FA2}
-@media (hover:hover) and (pointer:fine){
-  .mflt .mflt-btn:not(#_):hover{transform:translate(3px,3px);box-shadow:3px 3px 0 #FF5FA2}
-  .mflt .mflt-btn:hover .mflt-btn-ar svg{transform:translateX(4px)}
-}
-.mflt .mflt-btn:not(#_):active{transform:translate(6px,6px);box-shadow:0 0 0 #FF5FA2}
-@media (min-width:601px){ .mflt .mflt-cd-row:not(#_){min-width:300px;box-sizing:border-box;justify-content:space-between} .mflt .mflt-btn:not(#_){box-sizing:border-box} }
-@media (max-width:600px){ .mflt .mflt-btn:not(#_){min-width:0;width:100%;justify-content:stretch} .mflt-btn-t{align-items:flex-start} }
-@media (max-width:360px){ .mflt-btn-ar{width:44px} .mflt-btn-t{padding:11px 12px 10px} .mflt-btn-t b{font-size:16px} .mflt-btn-t small{font-size:10px;letter-spacing:.04em} }
-@media (prefers-reduced-motion:reduce){ .mflt .mflt-btn:not(#_), .mflt-btn-ar svg{transition:none} }
-</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3602,7 +3580,7 @@ function MiniFltBanner() {
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             {m.until && <MfltCountdown until={m.until} at={untilTxt ? untilTxt + ', 11:59 PM' : ''} />}
             <div className="mflt-cta">
-              <a className="mflt-btn" href={m.url} target="_blank" rel="noopener"><span className="mflt-btn-t"><b>{mini ? 'Take the free test' : 'Take the test'}</b><small>Free · {lenShort}<span className="mflt-btn-ai"> · All India</span></small></span><span className="mflt-btn-ar" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+              <a className="mflt-btn" href={m.url} target="_blank" rel="noopener">{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">{untilTxt ? <b className="mflt-until">Open till {untilTxt}, 11:59 PM</b> : 'Open to every GATE DA aspirant.'}</span>
             </div>
           </div>
