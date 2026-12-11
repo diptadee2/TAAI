@@ -2242,6 +2242,22 @@ html body #root .ts-included-note b:not(#_) { margin-bottom: 10px; font-size: 16
   .ts-included-list li { font-size: 13.5px; }
 }
 </style>
+<style>
+/* "Already included" note without the green card (2026-12-11): a bold lead
+   line and three plain bullets, nothing behind them. */
+html body #root .ts-plans-section .ts-included-note:not(#_) { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; margin-top: 26px; margin-bottom: 44px; display: block; }
+html body #root .ts-plans-section .ts-included-icon:not(#_) { display: none; }
+html body #root .ts-included-note b:not(#_) { display: block; font-size: 16px; font-weight: 600; color: #111; margin: 0 0 12px; }
+html body #root .ts-included-list:not(#_) { gap: 9px; }
+html body #root .ts-included-list li:not(#_) { padding-left: 20px; font-size: 15px; line-height: 1.55; color: #3a3a3a; }
+html body #root .ts-included-list li:not(#_)::before { left: 3px; top: .68em; width: 6px; height: 6px; border-radius: 50%; background: #111; }
+html body #root .ts-included-list em:not(#_) { color: #111; font-weight: 600; }
+@media (max-width: 600px) {
+  html body #root .ts-plans-section .ts-included-note:not(#_) { margin-top: 20px; margin-bottom: 30px; }
+  html body #root .ts-included-note b:not(#_) { font-size: 15px; }
+  html body #root .ts-included-list li:not(#_) { font-size: 14px; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3641,8 +3657,8 @@ function mfltConfettiShower() {
   const ps = Array.from({ length: n }, () => {
     const r = Math.random();
     return {
-      x: Math.random() * W, y: -20 - Math.random() * H * 0.6,
-      vx: (Math.random() - 0.5) * 1.6, vy: 1.5 + Math.random() * 2.5,
+      x: Math.random() * W, y: -20 - Math.random() * H * 0.35,
+      vx: (Math.random() - 0.5) * 1.6, vy: 3 + Math.random() * 3,
       w: r < 0.7 ? 7 + Math.random() * 5 : 3, h: r < 0.7 ? 4 + Math.random() * 4 : 12 + Math.random() * 8,
       c: colors[Math.floor(Math.random() * colors.length)],
       rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.2,
@@ -3651,23 +3667,26 @@ function mfltConfettiShower() {
     };
   });
   let start = null, last = null;
-  const DUR = 4200;
+  const DUR = 4600;
   const frame = (ts) => {
     if (start === null) { start = last = ts; }
     const dt = Math.min(3, (ts - last) / 16.67); last = ts;
     const t = ts - start;
     if (cv.clientWidth !== W || cv.clientHeight !== H) fit();
     ctx.clearRect(0, 0, W, H);
-    const fade = t > DUR - 900 ? Math.max(0, (DUR - t) / 900) : 1;
+    const fade = t > DUR - 600 ? Math.max(0, (DUR - t) / 600) : 1;
+    let alive = 0;
     ps.forEach(p => {
-      p.vy = Math.min(3.4, p.vy + 0.05 * dt);
+      p.vy = Math.min(6.5 + p.w * 0.05, p.vy + 0.08 * dt);
       p.wb += p.vw * dt; p.fl += p.vf * dt; p.rot += p.vr * dt;
       p.x += (p.vx + Math.sin(p.wb) * 0.9) * dt; p.y += p.vy * dt;
       if (p.y > H + 30) return;
+      alive++;
       ctx.save(); ctx.globalAlpha = fade; ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.fl));
       ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
     });
-    if (t < DUR) requestAnimationFrame(frame); else cv.remove();
+    // ends once every piece has left the bottom, or at the time limit
+    if (t < DUR && alive) requestAnimationFrame(frame); else cv.remove();
   };
   requestAnimationFrame(frame);
 }
