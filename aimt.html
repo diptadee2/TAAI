@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/remember.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- One link for every AIMT (2026-12-11): taai.live/aimt (and /mini-aimt)
+     shows the free test poster as a page, filled from /team > Settings >
+     free test promo, and "Take it free" goes on to the live test link. When
+     no test is live it forwards to the test series page. -->
+<title>Free All India Mock Test for GATE DA | TAAI</title>
+<meta name="description" content="Take TAAI's free All India Mock Test for GATE DA and see exactly where you stand.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://taai.live/aimt">
+<meta property="og:title" content="Free All India Mock Test for GATE DA | TAAI">
+<meta property="og:description" content="One timed paper, taken by GATE DA aspirants across India. Free. See exactly where you stand.">
+<meta property="og:image" content="https://taai.live/og-banner.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico?v=6" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap">
+<style>
+  html, body { margin: 0; min-height: 100%; background: #FFF6DE; font-family: Poppins, Arial, sans-serif; }
+  noscript a { display: block; margin: 40vh auto 0; text-align: center; color: #111; font-weight: 600; }
+</style>
+</head>
+<body>
+<noscript><a href="/mini-flt">Take the free test</a></noscript>
+<script src="/mini-flt-popup.js"></script>
+<script>
+  (function () {
+    var api = window.TAAIMiniFlt;
+    var away = function () { location.replace('/gate-da-test-series'); };
+    if (!api) return away();
+    api.fetchSettings().then(function (m) { if (!api.show(m, { page: true })) away(); }, away);
+  })();
+</script>
+<script src="/clarity.js" defer></script>
+</body>
+</html>

@@ -175,6 +175,20 @@
   status = 200
   force = true
 
+# One link for every AIMT (2026-12-11): the free test poster as a page,
+# "Take it free" goes on to the live test (aimt.html).
+[[redirects]]
+  from = "/aimt"
+  to = "/aimt.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/mini-aimt"
+  to = "/aimt.html"
+  status = 200
+  force = true
+
 # First Sign In click (2026-12-02): Discord reminder, then on to the LMS sign-in.
 [[redirects]]
   from = "/signin"

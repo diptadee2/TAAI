@@ -46,6 +46,8 @@
   var CSS =
     '.mfp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .22s ease}' +
     '.mfp-backdrop.mfp-in{opacity:1}' +
+    '.mfp-backdrop.mfp-page{background:#FFF6DE;-webkit-backdrop-filter:none;backdrop-filter:none;flex-direction:column}' +
+    '.mfp-home{color:#111;font:600 14px Poppins,Arial,sans-serif;text-decoration:underline;text-underline-offset:3px;padding:6px 10px}' +
     // Phones: stronger blur and a darker veil so the page behind doesn't compete (2026-12-11).
     '@media (max-width:600px){.mfp-backdrop{background:rgba(10,8,20,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
     '.mfp-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;transform:translateY(14px) scale(.96);transition:transform .3s cubic-bezier(.34,1.4,.64,1)}' +
@@ -109,7 +111,12 @@
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
   }
 
-  function show(m) {
+  // opts.page (2026-12-11): the /aimt page. The poster is the page itself: no
+  // close button, no closing on Esc or an outside tap, cream background, and
+  // Take it free opens the test in the same tab.
+  function show(m, opts) {
+    opts = opts || {};
+    var page = !!opts.page;
     m = m || MINI_FLT_DEFAULT;
     if (!usable(m) || el) return false;
     if (!document.getElementById('mfp-css')) {
@@ -129,21 +136,27 @@
     var chips = chipList(m).map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('');
     lastFocus = document.activeElement;
     el = document.createElement('div');
-    el.className = 'mfp-backdrop';
+    el.className = 'mfp-backdrop' + (page ? ' mfp-page' : '');
     el.innerHTML =
       '<div class="mfp-wrap">' +
         '<div class="mfp" role="dialog" aria-modal="true" aria-labelledby="mfp-title" tabindex="-1">' +
-          '<button type="button" class="mfp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' +
+          (page ? '' : '<button type="button" class="mfp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>') +
           '<div class="mfp-top"><div class="mfp-logo"><img src="/logo.webp" alt="TAAI"></div><div class="mfp-tag">All India · Free</div></div>' +
           '<h2 class="mfp-h" id="mfp-title">' + esc(nm) + '<br>is <span class="mfp-hl">live.</span></h2>' +
           '<p class="mfp-sub">One ' + mins + '-minute paper, all India. See exactly where you stand.</p>' +
           '<div class="mfp-stats">' + tiles.map(function (f) { return '<div class="mfp-st"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
           '<div class="mfp-chips"><i>Topics</i>' + chips + '</div>' +
           stamp +
-          '<a class="mfp-btn" href="' + esc(m.url) + '" target="_blank" rel="noopener"><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
+          '<a class="mfp-btn" href="' + esc(m.url) + '"' + (page ? '' : ' target="_blank" rel="noopener"') + '><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
         '</div>' +
+        (page ? '<a class="mfp-home" href="/">Explore TAAI <span aria-hidden="true">→</span></a>' : '') +
       '</div>';
     document.body.appendChild(el);
+    if (page) {
+      var pnode = el;
+      requestAnimationFrame(function () { requestAnimationFrame(function () { pnode.classList.add('mfp-in'); }); });
+      return true;
+    }
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     el.addEventListener('mousedown', function (e) { if (e.target === el) close(); });
