@@ -4520,6 +4520,13 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later:not(#_) { a
 html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later:not(#_) { animation-delay: .12s !important; }
 @media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop:not(#_), html body [data-pd-scope] .pd-save:not(#_), html body [data-pd-scope] .pd-later:not(#_) { animation: none !important; transition: none !important; } }
 </style>
+<style>
+/* Home pill under the logo, fully opaque (2026-12-11): solid background, and
+   the hover dimming goes on the logo image only, not on the pill. */
+html body .nav-logo:hover { opacity: 1 !important; }
+html body .nav-logo:hover > * { opacity: .82; }
+html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>

@@ -3563,6 +3563,13 @@ html.vice-night .pomo-zen.zen-phone .vice-scene .vice-tower .vt-body { height: m
     .roadmap-sub:not(:has(.focus-toggle)) .discord-join .dj-join { display: none; }
   }
 </style>
+<style>
+/* Home pill under the logo, fully opaque (2026-12-11): solid background, and
+   the hover dimming goes on the logo image only, not on the pill. */
+html body .nav-logo:hover { opacity: 1 !important; }
+html body .nav-logo:hover > * { opacity: .82; }
+html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
+</style>
 </head>
 <body data-float-stack data-nav-no-autohide>
 

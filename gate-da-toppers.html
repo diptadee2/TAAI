@@ -1223,6 +1223,13 @@ html.has-mft body::before{transition:transform .28s cubic-bezier(.4,0,1,1)}
 <script>try{if(localStorage.getItem('taai_mft_on')!=='0'){document.documentElement.classList.add('has-mft');if(localStorage.getItem('taai_mft_style')==='dark')document.documentElement.classList.add('has-mft-dark')}}catch(e){document.documentElement.classList.add('has-mft')}</script>
 <script src="/mini-flt-popup.js" defer></script>
 <script src="/mini-flt-ticker.js" defer></script>
+<style>
+/* Home pill under the logo, fully opaque (2026-12-11): solid background, and
+   the hover dimming goes on the logo image only, not on the pill. */
+html body .nav-logo:hover { opacity: 1 !important; }
+html body .nav-logo:hover > * { opacity: .82; }
+html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>

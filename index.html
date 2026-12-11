@@ -2698,6 +2698,13 @@ html body #root .desk-wall.desk-row > .desk-card:not(#_) { flex: 0 0 min(calc(10
   html body #root .bd-grid > .bd-card:not(#_) { flex: 0 0 min(calc(100vw - 72px), 380px); scroll-snap-align: start; min-width: 0; box-sizing: border-box; opacity: 1; transform: none; }
 }
 </style>
+<style>
+/* Home pill under the logo, fully opaque (2026-12-11): solid background, and
+   the hover dimming goes on the logo image only, not on the pill. */
+html body .nav-logo:hover { opacity: 1 !important; }
+html body .nav-logo:hover > * { opacity: .82; }
+html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
