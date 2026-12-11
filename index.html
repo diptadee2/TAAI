@@ -2645,6 +2645,22 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-card:hover .desk-link { background: #FDE047; color: #111; }
     html body #root .desk-card .desk-link:hover { background: #fff; color: #111; }
   </style>
+<style>
+/* Stories header (2026-12-11, "this portion can be better"): the empty right
+   side becomes a small card with the students' faces, a count and the button. */
+html body #root #every-desk .section-head { align-items: center; }
+html body #root #every-desk .desk-aside { flex: 0 1 360px; background: #fff; border: 3px solid #111; box-shadow: 6px 6px 0 #111; padding: 20px 22px 22px; transform: rotate(1.2deg); display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+html body #root #every-desk .desk-aside-avs { display: flex; padding-left: 10px; }
+html body #root #every-desk .desk-aside-avs .desk-av { width: 48px; height: 48px; border-radius: 50%; border: 3px solid #111; margin-left: -10px; object-fit: cover; background: #FDE047; display: inline-flex; align-items: center; justify-content: center; font: 700 15px Poppins, Arial, sans-serif; color: #111; box-sizing: border-box; }
+html body #root #every-desk .desk-aside-avs .desk-av:nth-child(2n) { background: #F9A8D4; }
+html body #root #every-desk .desk-aside-txt { margin: 0; font-size: 15px; line-height: 1.5; color: #2B2B2B; }
+html body #root #every-desk .desk-aside-txt b { color: #111; }
+html body #root #every-desk .desk-aside .btn { margin: 4px 0 0; }
+html body #root #every-desk .section-eyebrow { padding: 5px 10px; }
+@media (max-width: 860px) {
+  html body #root #every-desk .desk-aside { flex: 1 1 100%; max-width: 440px; transform: none; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3863,7 +3879,13 @@ function DeskStories() {
             <h2>TAAI at<br /><em>every desk.</em></h2>
             <p className="section-sub">Late nights, early mornings, cold coffee and a lecture paused mid-sentence. Real desks and real stories from TAAI students, in their own words.</p>
           </div>
-          <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
+          <div className="desk-aside">
+            <div className="desk-aside-avs" aria-hidden="true">
+              {DESKS.slice(0, 5).map(d => <DeskAvatar key={d.slug} d={d} />)}
+            </div>
+            <p className="desk-aside-txt"><b>{DESKS.length} stories</b> so far, written by students at their own desks. Tap any polaroid to read one in full.</p>
+            <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
+          </div>
         </div>
         <div ref={ref} className={'desk-wall desk-n' + n + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
           {groups.map((g, c) => (
