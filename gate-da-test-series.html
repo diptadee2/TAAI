@@ -2228,6 +2228,20 @@ html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts
 }
 @media (max-width:600px) and (prefers-reduced-motion:reduce){ .mfsq-tag i{animation:none} }
 </style>
+<style>
+/* "Already included" note as bullets (2026-12-11), with more room above and below. */
+html body #root .ts-plans-section .ts-included-note:not(#_) { margin-top: 28px; margin-bottom: 48px; padding: 20px 24px; align-items: flex-start; }
+html body #root .ts-included-note b:not(#_) { margin-bottom: 10px; font-size: 16px; line-height: 1.4; }
+.ts-included-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ts-included-list li { position: relative; padding-left: 18px; font-size: 14.5px; line-height: 1.5; color: #111; }
+.ts-included-list li::before { content: ''; position: absolute; left: 2px; top: .62em; width: 7px; height: 7px; background: #111; }
+.ts-included-list em { font-style: normal; font-weight: 700; }
+@media (max-width: 600px) {
+  html body #root .ts-plans-section .ts-included-note:not(#_) { margin-top: 22px; margin-bottom: 36px; padding: 16px 16px; }
+  html body #root .ts-included-note b:not(#_) { font-size: 15px; }
+  .ts-included-list li { font-size: 13.5px; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3385,7 +3399,11 @@ function TSPricing({ pricingMap }) {
           <span className="ts-included-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
           <div>
             <b>Already enrolled in a Full Course or a bundle? Weekly quizzes are already included.</b>
-            <span>GATE 2027 Full Course: all 55+ quizzes. Maths and Maths &amp; ML bundles: the quizzes for their subjects. You only need the Test Series. GATE 2028 Full Course: the GATE DA 2028 Test Series and weekly quizzes are both included.</span>
+            <ul className="ts-included-list">
+              <li><em>GATE 2027 Full Course:</em> all 55+ quizzes.</li>
+              <li><em>Maths and Maths &amp; ML bundles:</em> the quizzes for their subjects. You only need the Test Series.</li>
+              <li><em>GATE 2028 Full Course:</em> the GATE DA 2028 Test Series and weekly quizzes are both included.</li>
+            </ul>
           </div>
         </div>
 
