@@ -2493,7 +2493,10 @@ html body #root .topper-img-wrap { position: relative; }
     html body #root .desk-col { flex: 1 1 0; min-width: 0; }
     html body #root .desk-track { display: flex; flex-direction: column; gap: 22px; padding: 0 8px 0 2px; animation: desk-up var(--desk-dur, 60s) linear infinite; will-change: transform; }
     @keyframes desk-up { from { transform: translateY(0); } to { transform: translateY(calc(-50% - 11px)); } }
-    html body #root .desk-wall:hover .desk-track, html body #root .desk-wall:focus-within .desk-track,
+    /* Pauses only with the pointer on a card (2026-12-11; was the whole wall),
+       or keyboard focus inside it (a mouse click leaves focus on the card,
+       which used to keep the wall paused). */
+    html body #root .desk-wall:has(.desk-card:hover) .desk-track, html body #root .desk-wall:has(:focus-visible) .desk-track,
     html body #root .desk-wall.is-held .desk-track, html body #root .desk-wall.is-off .desk-track { animation-play-state: paused; }
     html body #root .desk-wall.is-still { height: auto; -webkit-mask-image: none; mask-image: none; flex-wrap: wrap; }
     html body #root .desk-wall.is-still .desk-track { animation: none; }
