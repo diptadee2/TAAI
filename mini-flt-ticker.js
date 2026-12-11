@@ -71,6 +71,9 @@
     '.mft-dark .mft-n{color:#FCD34D}.mft-dark .mft-lead{border-right:0}' +
     '.mft-lead + .mft-view{-webkit-mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent)}' +
     '@media (max-width:600px){.mft-n{font-size:19px}.mft-lead{gap:7px;padding-right:20px}}' +
+    // Phones (2026-12-11): the lead was too wide. While the test is NEW, show just
+    // the NEW tag; after that, just the count.
+    '@media (max-width:600px){.mft-lead.mft-has-new .mft-n,.mft-lead.mft-has-new .mft-u{display:none}.mft-lead{padding-left:10px}}' +
     // NEW: plain red tag with a faint light sweep every 6s (toned down 2026-12-11).
     '.mft-lead .mft-new{position:relative;overflow:hidden;animation:none}' +
     '.mft-lead .mft-new::after{content:"";position:absolute;top:-2px;bottom:-2px;left:0;width:60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(-120%);animation:mft-sweep 6s ease-in-out infinite}' +
@@ -172,7 +175,8 @@
     else {
       var dl = daysLeft(lastMf), urgent = dl === 1;
       var when = dl === 1 ? '<b class="mft-n">Last day</b>' : (dl > 1 && dl <= 7 ? '<b class="mft-n">' + dl + '</b><span class="mft-u">days<br>left</span>' : '<span class="mft-u1">Live now</span>');
-      lead = '<span class="mft-live mft-lead' + (urgent ? ' mft-urgent' : '') + '">' + (isNewToMe(lastMf) ? '<span class="mft-new">New</span>' : '<i aria-hidden="true"></i>') + when + '</span>';
+      var isNew = isNewToMe(lastMf);
+      lead = '<span class="mft-live mft-lead' + (urgent ? ' mft-urgent' : '') + (isNew && !urgent ? ' mft-has-new' : '') + '">' + (isNew ? '<span class="mft-new">New</span>' : '<i aria-hidden="true"></i>') + when + '</span>';
     }
     bar.innerHTML = lead + '<span class="mft-view" aria-hidden="true"><span class="mft-track">' + c.item + '</span></span>';
     // Enough copies to fill twice the screen width, so the loop never shows a gap.
