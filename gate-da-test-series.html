@@ -3416,7 +3416,7 @@ function TSPricing({ pricingMap }) {
           <div>
             <b>Already enrolled in a Full Course or a bundle? Weekly quizzes are already included.</b>
             <ul className="ts-included-list">
-              <li><em>GATE 2027 Full Course:</em> all 55+ quizzes.</li>
+              <li><em>GATE 2027 Full Course:</em> the full Weekly Quiz Pack is included.</li>
               <li><em>Maths and Maths &amp; ML bundles:</em> the quizzes for their subjects. You only need the Test Series.</li>
               <li><em>GATE 2028 Full Course:</em> the GATE DA 2028 Test Series and weekly quizzes are both included.</li>
             </ul>
@@ -3637,83 +3637,9 @@ function MfltSquare({ m, nm, facts, chips, at }) {
   );
 }
 
-// Confetti shower (2026-12-11): the first time someone scrolls to the free
-// test card (once per browser per test link), paper falls from the top of the
-// screen for a few seconds. Phones, iPads and laptops alike; skipped under
-// reduced motion and while prerendering. The canvas removes itself.
-function mfltConfettiShower() {
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const cv = document.createElement('canvas');
-  cv.setAttribute('aria-hidden', 'true');
-  cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2900;pointer-events:none';
-  document.body.appendChild(cv);
-  const ctx = cv.getContext('2d');
-  let W = 0, H = 0;
-  const fit = () => { W = cv.clientWidth || innerWidth; H = cv.clientHeight || innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
-  fit();
-  const colors = ['#FF5FA2', '#FFE14D', '#C4B5FD', '#7DD3FC', '#34D399', '#F97316', '#111111'];
-  const n = Math.round(Math.min(220, Math.max(90, W / 6)));
-  const ps = Array.from({ length: n }, () => {
-    const r = Math.random();
-    return {
-      x: Math.random() * W, y: -20 - Math.random() * H * 0.35,
-      vx: (Math.random() - 0.5) * 1.6, vy: 3 + Math.random() * 3,
-      w: r < 0.7 ? 7 + Math.random() * 5 : 3, h: r < 0.7 ? 4 + Math.random() * 4 : 12 + Math.random() * 8,
-      c: colors[Math.floor(Math.random() * colors.length)],
-      rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.2,
-      fl: Math.random() * Math.PI * 2, vf: 0.08 + Math.random() * 0.12,
-      wb: Math.random() * Math.PI * 2, vw: 0.04 + Math.random() * 0.05,
-    };
-  });
-  let start = null, last = null;
-  const DUR = 4600;
-  const frame = (ts) => {
-    if (start === null) { start = last = ts; }
-    const dt = Math.min(3, (ts - last) / 16.67); last = ts;
-    const t = ts - start;
-    if (cv.clientWidth !== W || cv.clientHeight !== H) fit();
-    ctx.clearRect(0, 0, W, H);
-    const fade = t > DUR - 600 ? Math.max(0, (DUR - t) / 600) : 1;
-    let alive = 0;
-    ps.forEach(p => {
-      p.vy = Math.min(6.5 + p.w * 0.05, p.vy + 0.08 * dt);
-      p.wb += p.vw * dt; p.fl += p.vf * dt; p.rot += p.vr * dt;
-      p.x += (p.vx + Math.sin(p.wb) * 0.9) * dt; p.y += p.vy * dt;
-      if (p.y > H + 30) return;
-      alive++;
-      ctx.save(); ctx.globalAlpha = fade; ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.fl));
-      ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-    });
-    // ends once every piece has left the bottom, or at the time limit
-    if (t < DUR && alive) requestAnimationFrame(frame); else cv.remove();
-  };
-  requestAnimationFrame(frame);
-}
-
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
-  const mUrl = m && m.url;
-  React.useEffect(() => {
-    if (!mUrl || window.__TAAI_PRERENDER || !('IntersectionObserver' in window)) return;
-    let h = 0; for (let i = 0; i < mUrl.length; i++) h = (h * 31 + mUrl.charCodeAt(i)) >>> 0;
-    const key = 'taai_mflt_confetti:' + h.toString(36);
-    // ?confetti-preview plays it on every visit (for checking it).
-    const preview = /[?&]confetti-preview\b/.test(location.search);
-    try { if (!preview && localStorage.getItem(key)) return; } catch (e) { return; }
-    const el = document.getElementById('mini-flt'); if (!el) return;
-    const io = new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting) return;
-      io.disconnect();
-      try { localStorage.setItem(key, '1'); } catch (er) { /* fine */ }
-      // Wait while a popup (2 AM Club, free test) is open, so they don't overlap.
-      const go = () => { if (document.body.classList.contains('club-winner-open') || document.querySelector('.mfp-backdrop')) setTimeout(go, 600); else mfltConfettiShower(); };
-      setTimeout(go, 250);
-    }, { threshold: 0.45 });
-    io.observe(el.querySelector('.mfsq') && el.querySelector('.mfsq').offsetWidth ? el.querySelector('.mfsq') : (el.querySelector('.mflt') || el));
-    return () => io.disconnect();
-  }, [mUrl]);
   if (!m || !m.enabled || !m.url || !(m.full || (m.topics && m.topics.length))) return null;
   // Last day (IST), e.g. Mini AIMT 1 till Dec 10: hidden after it.
   const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
