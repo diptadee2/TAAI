@@ -4547,6 +4547,11 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body main .pmap-detail-link:not(#_) { font-size: 13px !important; line-height: 1.5; padding: 10px 12px !important; margin-top: 14px !important; }
 }
 </style>
+<style>
+/* Projects map intro on phones (2026-12-11): shorter; the tap hint below covers "pick a stage". */
+.pmap-sub-short { display: none; }
+@media (max-width: 600px) { .pmap-sub .pmap-sub-long { display: none; } .pmap-sub .pmap-sub-short { display: inline; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -6488,7 +6493,7 @@ function ProjectsMap() {
     <section className="pmap-section" id="projects-map">
       <div className="container">
         <h2 className="pmap-h2 fade-in">GATE 2028 Full Course:<br /><em>exam prep that builds your portfolio.</em></h2>
-        <p className="pmap-sub fade-in">Every subject you study for GATE DA in this course also powers its 5 portfolio projects, built in three stages. Pick a stage to see which subjects it uses and how.</p>
+        <p className="pmap-sub fade-in"><span className="pmap-sub-long">Every subject you study for GATE DA in this course also powers its 5 portfolio projects, built in three stages. Pick a stage to see which subjects it uses and how.</span><span className="pmap-sub-short">Every GATE DA subject you study here also powers 5 portfolio projects, in three stages.</span></p>
         <div className="pmap-cta-band fade-in">
           <div className="pmap-cta-copy">
             <p className="pmap-cta-kicker">Ready when you are</p>
