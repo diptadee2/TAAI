@@ -2141,6 +2141,49 @@ html body #root .ts-plans-grid .ts-plan-featured:not(#_) { padding-top: var(--ts
 .ts-plans-grid .ts-plan-featured .ts-plan-price:not(#_) { font-size: 54px; }
 @media (max-width: 768px) { .ts-plans-grid .ts-plan-featured .ts-plan-price:not(#_) { font-size: 46px; } html body #root .ts-plans-grid { --ts-pad-top: 32px; } }
 </style>
+<style>
+/* Mini AIMT card, round 2 (2026-12-11): flip-clock countdown panel with the
+   closing time in its header; the paper sits straight (tilted borders looked
+   scuffed) and its facts become three colour tiles like the popup. */
+.mflt-cd:not(#_){margin:-4px 0 24px;display:inline-block;max-width:100%}
+.mflt-cd-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:8px}.mflt-cd-top > span{white-space:nowrap}
+.mflt .mflt-cd-l:not(#_){display:inline;margin:0;font:600 12px 'DM Mono',ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:#111}
+.mflt-cd-at{font:600 12px 'DM Mono',ui-monospace,monospace;letter-spacing:.04em;color:#111;opacity:.75}
+.mflt .mflt-cd-row:not(#_){display:flex;align-items:flex-start;gap:6px;flex-wrap:nowrap;background:#111;border:3px solid #111;box-shadow:6px 6px 0 rgba(17,17,17,.25);padding:10px 12px 8px}
+.mflt .mflt-cd-u:not(#_){display:flex;flex-direction:column;align-items:center;min-width:0;background:none;border:0;box-shadow:none;padding:0}
+.mflt-cd-tile{position:relative;display:flex;gap:2px}
+.mflt .mflt-cd-tile b:not(#_){display:block;width:.68em;text-align:center;background:#262626;color:#FFE14D;font:800 34px/1.25 Poppins,Arial,sans-serif;font-variant-numeric:tabular-nums;padding:2px 3px 0;animation:mflt-tick .35s cubic-bezier(.22,1,.36,1)}
+.mflt-cd-tile::after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(0,0,0,.7);pointer-events:none}
+.mflt .mflt-cd-u small:not(#_){font:500 10px/1 'DM Mono',ui-monospace,monospace;color:#bbb;text-transform:uppercase;letter-spacing:.12em;margin-top:7px}
+.mflt-cd-sep{font:800 26px/1 Poppins,Arial,sans-serif;font-style:normal;color:#FFE14D;opacity:.55;padding-top:9px}
+@keyframes mflt-tick{from{opacity:0;translate:0 -30%}to{opacity:1;translate:0 0}}
+.mflt .mflt-cd-last .mflt-cd-row:not(#_){background:#E5372C}
+.mflt .mflt-cd-last .mflt-cd-tile b:not(#_){background:#B8231A;color:#fff}
+.mflt-cd-last .mflt-cd-tile::after{background:#E5372C}
+.mflt-cd-last .mflt-cd-sep{color:#fff}
+.mflt .mflt-cd-last .mflt-cd-u small:not(#_){color:#ffe0dc}
+.mflt .mflt-cd-last .mflt-cd-l:not(#_),.mflt-cd-last .mflt-cd-at{color:#B8231A;opacity:1}
+/* the countdown already says when it closes */
+.mflt-cd ~ .mflt-cta .mflt-sub{display:none}
+@media (max-width:600px){
+  .mflt-cd:not(#_){display:block}
+  .mflt .mflt-cd-row:not(#_){justify-content:space-between;padding:9px 8px 7px;gap:2px}
+  .mflt .mflt-cd-tile b:not(#_){font-size:26px}
+  .mflt-cd-sep{font-size:20px;padding-top:7px}
+}
+@media (max-width:360px){ .mflt .mflt-cd-tile b:not(#_){font-size:22px} .mflt-cd-at{display:none} }
+/* Paper: straight, centred, facts as tiles */
+.mflt .mflt-paper:not(#_){transform:none;margin-top:0;align-self:center;box-shadow:8px 8px 0 #111}
+.mflt .mflt-qs.mflt-facts:not(#_){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0 6px;padding:0}
+.mflt .mflt-qs.mflt-facts li:not(#_){display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px 14px 12px;border:3px solid #111;box-shadow:4px 4px 0 #111;min-width:0}
+.mflt .mflt-qs.mflt-facts li:nth-child(1){background:#C4B5FD}
+.mflt .mflt-qs.mflt-facts li:nth-child(2){background:#F9A8D4}
+.mflt .mflt-qs.mflt-facts li:nth-child(3){background:#7DD3FC}
+.mflt .mflt-facts li b:not(#_){min-width:0;font-size:40px}
+.mflt .mflt-facts li span:not(#_){font-size:15px;color:#222}
+@media (max-width:600px){ .mflt .mflt-qs.mflt-facts:not(#_){grid-template-columns:1fr;gap:10px} .mflt .mflt-qs.mflt-facts li:not(#_){flex-direction:row;align-items:baseline;gap:12px;padding:10px 14px} .mflt .mflt-facts li b:not(#_){font-size:30px;min-width:52px} .mflt .mflt-facts li span:not(#_){font-size:15px} }
+@media (prefers-reduced-motion:reduce){ .mflt .mflt-cd-tile b:not(#_){animation:none} }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3466,7 +3509,7 @@ const mfltPreviewed = m => MINI_AIMT_PREVIEW
   : m;
 // Live countdown on the free test card (2026-12-11): to 11:59:59 PM IST on
 // m.until. Ticks every second; the saved prerender copy shows nothing.
-function MfltCountdown({ until }) {
+function MfltCountdown({ until, at }) {
   const end = React.useMemo(() => Date.parse(until + 'T23:59:59+05:30'), [until]);
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -3475,12 +3518,21 @@ function MfltCountdown({ until }) {
   const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, mi = Math.floor(left / 60) % 60, se = left % 60;
   const p2 = (x) => String(x).padStart(2, '0');
   const parts = (d > 0 ? [[d, d === 1 ? 'day' : 'days']] : []).concat([[h, 'hrs'], [mi, 'min'], [se, 'sec']]);
+  const last = left < 86400;
+  // Flip-clock panel (2026-12-11): one black panel, a tile per unit with a
+  // centre seam, colons between, and each digit drops in when it changes
+  // (the key on <b> remounts it, which replays the CSS animation).
   return (
-    <div className={'mflt-cd' + (left < 86400 ? ' mflt-cd-last' : '')} role="timer" aria-label={'Closes in ' + (d ? d + ' days ' : '') + h + ' hours ' + mi + ' minutes'}>
-      <span className="mflt-cd-l">{left < 86400 ? 'Last day. Closes in' : 'Closes in'}</span>
-      <span className="mflt-cd-row" aria-hidden="true">
-        {parts.map(([v, u], i) => <span className="mflt-cd-u" key={u}><b>{p2(v)}</b><small>{u}</small></span>)}
-      </span>
+    <div className={'mflt-cd' + (last ? ' mflt-cd-last' : '')} role="timer" aria-label={'Closes in ' + (d ? d + ' days ' : '') + h + ' hours ' + mi + ' minutes'}>
+      <div className="mflt-cd-top"><span className="mflt-cd-l">{last ? 'Last day, closes in' : 'Closes in'}</span>{at && <span className="mflt-cd-at">{last ? '11:59 PM tonight' : at}</span>}</div>
+      <div className="mflt-cd-row" aria-hidden="true">
+        {parts.map(([v, u], i) => (
+          <React.Fragment key={u}>
+            {i > 0 && <i className="mflt-cd-sep">:</i>}
+            <span className="mflt-cd-u"><span className="mflt-cd-tile">{p2(v).split('').map((c, j) => <b key={j + c}>{c}</b>)}</span><small>{u}</small></span>
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 }
@@ -3526,7 +3578,7 @@ function MiniFltBanner() {
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
-            {m.until && <MfltCountdown until={m.until} />}
+            {m.until && <MfltCountdown until={m.until} at={untilTxt ? untilTxt + ', 11:59 PM' : ''} />}
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url} target="_blank" rel="noopener">{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">{untilTxt ? <b className="mflt-until">Open till {untilTxt}, 11:59 PM</b> : 'Open to every GATE DA aspirant.'}</span>
