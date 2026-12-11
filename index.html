@@ -2706,6 +2706,24 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body #root .bd-grid > .bd-card:not(#_) { flex: 0 0 calc(100vw - 2 * max(var(--gutter), 24px)); scroll-snap-align: start; min-width: 0; box-sizing: border-box; opacity: 1; transform: none; }
 }
 </style>
+<style>
+/* "Study once" card on phones (2026-12-11): compact. The projects map
+   (Result 1 / Result 2 tiles) is left to the courses page, which the
+   "How the projects connect" link opens; facts become a two-cell row. */
+@media (max-width: 639px) {
+  html body #root .prep-projects:not(#_) { margin-top: 14px; padding: 22px 18px 20px; }
+  html body #root .prep-projects .prep-projects-flow:not(#_) { display: none; }
+  html body #root .prep-projects .prep-proof:not(#_) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 18px 0 0; }
+  html body #root .prep-projects .prep-proof li:not(#_) { display: flex; flex-direction: column; gap: 2px; padding: 9px 10px; font-size: 12.5px; line-height: 1.3; }
+  html body #root .prep-projects .prep-proof li b { font-size: 22px; line-height: 1; }
+  html body #root .prep-projects .prep-proof li:nth-child(3):not(#_) { display: none; }
+  /* facts sit between the text and the button, the button closes the card */
+  html body #root .prep-projects:not(#_) { display: flex; flex-direction: column; }
+  html body #root .prep-projects .prep-projects-head:not(#_) { display: contents; }
+  html body #root .prep-projects .prep-proof:not(#_) { order: 1; margin: 16px 0 18px; }
+  html body #root .prep-projects .prep-ctas:not(#_) { order: 2; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
