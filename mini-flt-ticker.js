@@ -54,7 +54,12 @@
     '.mft-dark .mft-item em{background:#FCD34D;color:#15121f;border-radius:4px}' +
     '.mft-dark .mft-item .mft-sep{opacity:.35}' +
     '.mft-live.mft-live-dot{padding-right:10px}' +
-    '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i{animation:none}.mft{transition:none}}';
+    // Countdown lead + NEW tag (2026-12-11): the strip looked identical from one
+    // test to the next, so regulars read it as old news.
+    '.mft-new{background:#FF4F9A;color:#fff;padding:2px 6px;margin-right:2px;font-weight:700;letter-spacing:.1em;animation:mft-new 2.4s ease-in-out infinite}' +
+    '@keyframes mft-new{0%,70%,100%{opacity:1}80%{opacity:.55}}' +
+    '.mft-live.mft-urgent{background:#E5372C;color:#fff}.mft-live.mft-urgent i{background:#fff}' +
+    '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i,.mft-new{animation:none}.mft{transition:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   // Wording by test name (2026-12-06): 'Mini FLT' keeps the original Mini FLT
@@ -68,7 +73,21 @@
   function remember(on, darkStyle) {
     try { localStorage.setItem(ON_KEY, on ? '1' : '0'); localStorage.setItem(STYLE_KEY, darkStyle ? 'dark' : 'light'); } catch (e) { /* fine */ }
   }
-  var STYLE_KEY = 'taai_mft_style'; // so the <head> placeholder strip has the right colour too
+  var STYLE_KEY = 'taai_mft_style';
+  // Days left including today, IST (15 Dec seen on 11 Dec = 5; on 15 Dec = 1).
+  function daysLeft(m) {
+    var t = mfltTodayIST(); if (!m || !m.until || !t) return 0;
+    return Math.round((Date.parse(m.until + 'T00:00:00Z') - Date.parse(t + 'T00:00:00Z')) / 864e5) + 1;
+  }
+  // NEW for the first 3 days after this browser first sees a test link.
+  var SEEN_KEY = 'taai_mft_seen';
+  function isNewToMe(m) {
+    var t = mfltTodayIST(); if (!m || !m.url || !t) return false;
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch (e) { /* fine */ }
+    if (!s || s.url !== m.url || !s.first) { s = { url: m.url, first: t }; try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch (e) { /* fine */ } }
+    return (Date.parse(t + 'T00:00:00Z') - Date.parse(s.first + 'T00:00:00Z')) / 864e5 < 3;
+  } // so the <head> placeholder strip has the right colour too
 
   // What the strip shows, from the two /team settings (2026-11-23):
   //   topStrip.mode 'mini_flt' -> built from the Mini FLT setting, a tap opens the Mini FLT card
@@ -132,7 +151,13 @@
     if (c.custom && /^https?:/.test(c.url) && c.url.indexOf(location.origin) !== 0) { bar.target = '_blank'; bar.rel = 'noopener'; }
     else { bar.removeAttribute('target'); bar.removeAttribute('rel'); }
     // "Live now" only for the Mini FLT; a custom message gets a plain dot.
-    var lead = c.custom ? '<span class="mft-live mft-live-dot"><i aria-hidden="true"></i></span>' : '<span class="mft-live"><i aria-hidden="true"></i>Live now</span>';
+    var lead;
+    if (c.custom) lead = '<span class="mft-live mft-live-dot"><i aria-hidden="true"></i></span>';
+    else {
+      var dl = daysLeft(lastMf), urgent = dl === 1;
+      var when = dl === 1 ? 'Ends tonight' : (dl > 1 && dl <= 7 ? dl + ' days left' : 'Live now');
+      lead = '<span class="mft-live' + (urgent ? ' mft-urgent' : '') + '">' + (isNewToMe(lastMf) ? '<span class="mft-new">New</span>' : '<i aria-hidden="true"></i>') + when + '</span>';
+    }
     bar.innerHTML = lead + '<span class="mft-view" aria-hidden="true"><span class="mft-track">' + c.item + '</span></span>';
     // Enough copies to fill twice the screen width, so the loop never shows a gap.
     var track = bar.querySelector('.mft-track');
