@@ -56,7 +56,7 @@
     '.mft-live.mft-live-dot{padding-right:10px}' +
     // Countdown lead + NEW tag (2026-12-11): the strip looked identical from one
     // test to the next, so regulars read it as old news.
-    '.mft-new{background:#FF4F9A;color:#fff;padding:2px 6px;margin-right:2px;font-weight:700;letter-spacing:.1em;animation:mft-new 2.4s ease-in-out infinite}' +
+    '.mft-new{background:#E5372C;color:#fff;padding:2px 6px;margin-right:2px;font-weight:700;letter-spacing:.1em;animation:mft-new 2.4s ease-in-out infinite}' +
     '@keyframes mft-new{0%,70%,100%{opacity:1}80%{opacity:.55}}' +
     '.mft-live.mft-urgent{background:#E5372C;color:#fff}.mft-live.mft-urgent i{background:#fff}' +
     // Lead redesign (2026-12-11): big day number, stacked "days left", NEW as a
@@ -67,15 +67,15 @@
     '.mft-u{font:600 9px/1.05 "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#fff}' +
     '.mft-u1{color:#FFE14D}' +
     '.mft-urgent .mft-n{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#fff}' +
-    '.mft-urgent .mft-new{border-color:#fff}' +
+    '.mft-urgent .mft-new{border-color:#fff;background:#fff;color:#E5372C}' +
     '.mft-dark .mft-lead .mft-new{border-color:#FCD34D}.mft-dark .mft-n{color:#FCD34D}.mft-dark .mft-lead{border-right:0}' +
     '.mft-lead + .mft-view{-webkit-mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent)}' +
     '@media (max-width:600px){.mft-n{font-size:19px}.mft-lead{gap:7px;padding-right:20px}}' +
-    // NEW: a light sweep across the sticker plus a pink ring that radiates out,
+    // NEW: a light sweep across the sticker plus a red ring that radiates out,
     // in place of the old opacity blink (2026-12-11).
     '.mft-lead .mft-new{position:relative;overflow:hidden;animation:mft-ring 2.6s ease-out infinite}' +
     '.mft-lead .mft-new::after{content:"";position:absolute;top:-2px;bottom:-2px;left:0;width:60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-120%);animation:mft-sweep 2.6s ease-in-out infinite}' +
-    '@keyframes mft-ring{0%{box-shadow:0 0 0 0 rgba(255,79,154,.9)}55%,100%{box-shadow:0 0 0 7px rgba(255,79,154,0)}}' +
+    '@keyframes mft-ring{0%{box-shadow:0 0 0 0 rgba(229,55,44,.9)}55%,100%{box-shadow:0 0 0 7px rgba(229,55,44,0)}}' +
     '@keyframes mft-sweep{0%,35%{transform:translateX(-120%)}65%,100%{transform:translateX(220%)}}' +
     '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i,.mft-new,.mft-lead .mft-new,.mft-lead .mft-new::after{animation:none}.mft{transition:none}}';
 
