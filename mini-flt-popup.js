@@ -46,6 +46,8 @@
   var CSS =
     '.mfp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .22s ease}' +
     '.mfp-backdrop.mfp-in{opacity:1}' +
+    // Phones: stronger blur and a darker veil so the page behind doesn't compete (2026-12-11).
+    '@media (max-width:600px){.mfp-backdrop{background:rgba(10,8,20,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
     '.mfp-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;transform:translateY(14px) scale(.96);transition:transform .3s cubic-bezier(.34,1.4,.64,1)}' +
     '.mfp-in .mfp-wrap{transform:none}' +
     '.mfp{--s:min(600px,calc(100vw - 32px),calc(100dvh - 96px));--u:calc(var(--s) / 1080);position:relative;width:var(--s);height:var(--s);background:#FFF4D6;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:calc(var(--u) * 64);overflow:hidden}' +
@@ -81,7 +83,17 @@
     // stop WebKit's text inflation, so nothing collides.
     '.mfp{container-type:size;-webkit-text-size-adjust:100%;text-size-adjust:100%}' +
     '@container (max-width:420px){.mfp-btn small,.mfp-chips i{display:none}.mfp-btn{justify-content:center;font-size:calc(var(--u) * 52)}.mfp-chips span{font-size:calc(var(--u) * 36)}.mfp-st{padding:calc(var(--u) * 10) calc(var(--u) * 20)}.mfp-st b{font-size:calc(var(--u) * 66)}.mfp-stats{margin-top:calc(var(--u) * 28)}.mfp-chips{margin-top:calc(var(--u) * 28)}.mfp-btn{padding:calc(var(--u) * 20) calc(var(--u) * 30)}.mfp-sub{margin-top:calc(var(--u) * 24)}.mfp-h{margin-top:calc(var(--u) * 36)}}' +
-    '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp-wrap,.mfp-btn{transition:none}.mfp-stamp{animation:none}}';
+    // Entrance (2026-12-11): once the card lands, its parts rise in one after
+    // another, the stamp drops in with a little spin, the button arrives last.
+    '.mfp-in .mfp-h,.mfp-in .mfp-sub,.mfp-in .mfp-st,.mfp-in .mfp-chips{animation:mfp-rise .42s cubic-bezier(.22,1,.36,1) both}' +
+    '.mfp-in .mfp-h{animation-delay:.12s}.mfp-in .mfp-sub{animation-delay:.2s}' +
+    '.mfp-in .mfp-st:nth-child(1){animation-delay:.28s}.mfp-in .mfp-st:nth-child(2){animation-delay:.34s}.mfp-in .mfp-st:nth-child(3){animation-delay:.4s}' +
+    '.mfp-in .mfp-chips{animation-delay:.48s}' +
+    '.mfp-in .mfp-btn{animation:mfp-rise .42s cubic-bezier(.22,1,.36,1) .56s both}' +
+    '.mfp-in .mfp-stamp{animation:mfp-drop .55s cubic-bezier(.34,1.56,.64,1) .3s both,mfp-boing 3.2s cubic-bezier(.34,1.56,.64,1) 1.6s infinite}' +
+    '@keyframes mfp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
+    '@keyframes mfp-drop{from{opacity:0;scale:1.6;rotate:-25deg}to{opacity:1;scale:1;rotate:0deg}}' +
+    '@media (prefers-reduced-motion:reduce){.mfp-backdrop,.mfp-wrap,.mfp-btn{transition:none}.mfp-stamp,.mfp-in .mfp-stamp,.mfp-in .mfp-h,.mfp-in .mfp-sub,.mfp-in .mfp-st,.mfp-in .mfp-chips,.mfp-in .mfp-btn{animation:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
