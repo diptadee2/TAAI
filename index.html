@@ -2659,6 +2659,8 @@ html body #root #every-desk .desk-aside .btn { margin: 4px 0 0; }
 html body #root #every-desk .section-eyebrow { padding: 5px 10px; }
 @media (max-width: 860px) {
   html body #root #every-desk .desk-aside { flex: 1 1 100%; max-width: 440px; transform: none; }
+  html body #root #every-desk .desk-aside { box-sizing: border-box; min-width: 0; width: 100%; padding: 18px 18px 20px; }
+  html body #root #every-desk .desk-aside .btn { width: 100%; justify-content: center; box-sizing: border-box; white-space: normal; text-align: center; }
 }
 </style>
 </head>
@@ -3863,7 +3865,7 @@ function DeskStories() {
   React.useEffect(() => {
     const el = ref.current; if (!el || !('IntersectionObserver' in window)) return;
     const io = new IntersectionObserver(([e]) => document.body.classList.toggle('desks-in-view', e.isIntersecting), { rootMargin: '-12% 0px -12% 0px' });
-    io.observe(el);
+    io.observe(el.closest('section') || el); // whole section, so the header card isn't covered either
     return () => { io.disconnect(); document.body.classList.remove('desks-in-view'); };
   }, []);
   // Touch: a tap holds the columns still for a few seconds.
@@ -3877,14 +3879,14 @@ function DeskStories() {
           <div className="section-head-left">
             <span className="section-eyebrow">Stories</span>
             <h2>TAAI at<br /><em>every desk.</em></h2>
-            <p className="section-sub">Late nights, early mornings, cold coffee and a lecture paused mid-sentence. Real desks and real stories from TAAI students, in their own words.</p>
+            <p className="section-sub">The 2 AM problem sets. The test that went badly, and the comeback after it. This is what preparing for GATE DA with TAAI really looks like, told by the students living it.</p>
           </div>
           <div className="desk-aside">
             <div className="desk-aside-avs" aria-hidden="true">
               {DESKS.slice(0, 5).map(d => <DeskAvatar key={d.slug} d={d} />)}
             </div>
-            <p className="desk-aside-txt">Written by students, at their own desks. <b>Tap any polaroid</b> to read the whole story.</p>
-            <a href="/gate-da-progress-tracker" className="btn btn-ghost">Study with them <Icon.ArrowRight /></a>
+            <p className="desk-aside-txt">No perfect setup. No shortcuts. Just a desk, a plan and the decision to show up every day. <b>Your desk could be next.</b></p>
+            <a href="/gate-da-progress-tracker" className="btn btn-ghost">Start studying with them <Icon.ArrowRight /></a>
           </div>
         </div>
         <div ref={ref} className={'desk-wall desk-n' + n + (still ? ' is-still' : '') + (open ? ' is-held' : '')} onTouchStart={hold}>
