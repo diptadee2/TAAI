@@ -4527,6 +4527,26 @@ html body .nav-logo:hover { opacity: 1 !important; }
 html body .nav-logo:hover > * { opacity: .82; }
 html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
 </style>
+<style>
+/* Projects map on phones (2026-12-11): only the chosen stage takes space
+   (no empty gap above "Next" on shorter stages), and the "uses" rows are
+   lighter: colour bar + soft tint, subject on its own line, room on the right. */
+@media (max-width: 600px) {
+  html body main .pmap-detail-stack > .pmap-detail:not(.is-sel):not(#_) { display: none !important; }
+  html body main .pmap-uses:not(#_) { display: flex; flex-direction: column; gap: 6px; }
+  html body main .pmap-uses li:not(#_) {
+    display: block; border: 0 !important; border-left: 4px solid var(--c) !important; box-shadow: none !important;
+    background: color-mix(in srgb, var(--c) 8%, #fff) !important; padding: 9px 12px 10px 12px !important;
+    font-size: 14px; line-height: 1.45;
+  }
+  html body main .pmap-uses li:last-child:not(#_) { border-bottom: 0 !important; }
+  html body main .pmap-uses li b:not(#_) { display: block; font-size: 12.5px !important; line-height: 1.3; margin-bottom: 2px; }
+  html body main .pmap-uses li b::after { content: none !important; }
+  html body main .pmap-uses li span:not(#_) { display: block; color: #222; }
+  html body main .pmap-detail-label:not(#_) { margin-top: 14px !important; margin-bottom: 8px !important; }
+  html body main .pmap-detail-link:not(#_) { font-size: 13px !important; line-height: 1.5; padding: 10px 12px !important; margin-top: 14px !important; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
