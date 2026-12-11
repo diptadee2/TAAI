@@ -185,8 +185,18 @@
     for (var i = 0; i < copies; i++) half += c.item;
     track.innerHTML = half + half;
     // about 60px a second, whatever the screen width
-    track.style.setProperty('--mft-dur', Math.max(8, Math.round((w * copies) / 60)) + 's');
+    var dur = Math.max(8, (w * copies) / 60);
+    track.style.setProperty('--mft-dur', dur + 's');
+    // Keyed to the clock (2026-12-11): moving to another page carries on from
+    // where the text was instead of starting over.
+    track.style.animationDelay = -((Date.now() / 1000) % dur) + 's';
+    // Measured before the web font loaded? Measure again once it has.
+    if (!fontsRedone && document.fonts && document.fonts.status !== 'loaded') {
+      fontsRedone = true;
+      document.fonts.ready.then(function () { if (on) render(); });
+    }
   }
+  var fontsRedone = false;
 
   var me = document.currentScript;
   var dark = !!(me && me.hasAttribute('data-dark'));
