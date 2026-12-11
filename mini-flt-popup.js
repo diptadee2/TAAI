@@ -50,7 +50,7 @@
     '@media (max-width:600px){.mfp-backdrop{background:rgba(10,8,20,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
     '.mfp-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;transform:translateY(14px) scale(.96);transition:transform .3s cubic-bezier(.34,1.4,.64,1)}' +
     '.mfp-in .mfp-wrap{transform:none}' +
-    '.mfp{--s:min(600px,calc(100vw - 32px),calc(100dvh - 96px));--u:calc(var(--s) / 1080);position:relative;width:var(--s);height:var(--s);background:#FFF4D6;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:calc(var(--u) * 64);overflow:hidden}' +
+    '.mfp{--s:min(600px,calc(100vw - 32px),calc(100dvh - 48px));--u:calc(var(--s) / 1080);position:relative;width:var(--s);height:var(--s);background:#FFF4D6;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:calc(var(--u) * 64);overflow:hidden}' +
     '.mfp *{box-sizing:border-box}' +
     '.mfp:focus{outline:none}' +
     '.mfp-top{display:flex;justify-content:space-between;align-items:center;padding-right:calc(var(--u) * 110)}' +
@@ -77,8 +77,7 @@
     '@keyframes mfp-boing{0%,62%,100%{scale:1;rotate:0deg}70%{scale:1.12;rotate:-8deg}78%{scale:.96;rotate:5deg}86%{scale:1.03;rotate:-2deg}93%{scale:1;rotate:0deg}}' +
     '.mfp-x{position:absolute;top:calc(var(--u) * 50);right:calc(var(--u) * 50);z-index:3;width:max(34px,calc(var(--u) * 80));height:max(34px,calc(var(--u) * 80));border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111}' +
     '.mfp-x:hover{background:#FDE047}' +
-    '.mfp-later{background:none;border:0;padding:6px 10px;font:600 14px Poppins,Arial,sans-serif;color:#fff;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
-    '.mfp-btn:focus-visible,.mfp-later:focus-visible,.mfp-x:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
+    '.mfp-btn:focus-visible,.mfp-x:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
     // Small squares (phones): drop the tiny print (closing time is on the stamp) and
     // stop WebKit's text inflation, so nothing collides.
     '.mfp{container-type:size;-webkit-text-size-adjust:100%;text-size-adjust:100%}' +
@@ -143,14 +142,12 @@
           stamp +
           '<a class="mfp-btn" href="' + esc(m.url) + '" target="_blank" rel="noopener"><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
         '</div>' +
-        '<button type="button" class="mfp-later">Maybe later</button>' +
       '</div>';
     document.body.appendChild(el);
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     el.addEventListener('mousedown', function (e) { if (e.target === el) close(); });
     el.querySelector('.mfp-x').addEventListener('click', close);
-    el.querySelector('.mfp-later').addEventListener('click', close);
     // The test opens in a new tab; close the popup on this one (2026-12-11).
     el.querySelector('.mfp-btn').addEventListener('click', function () { setTimeout(close, 0); });
     document.addEventListener('keydown', onKey);
