@@ -129,7 +129,7 @@
           '<div class="mfp-stats">' + tiles.map(function (f) { return '<div class="mfp-st"><b>' + esc(f[0]) + '</b><span>' + esc(f[1]) + '</span></div>'; }).join('') + '</div>' +
           '<div class="mfp-chips"><i>Topics</i>' + chips + '</div>' +
           stamp +
-          '<a class="mfp-btn" href="' + esc(m.url) + '"><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
+          '<a class="mfp-btn" href="' + esc(m.url) + '" target="_blank" rel="noopener"><span>Take it free <span aria-hidden="true">→</span></span>' + (m.until ? '<small>Open till ' + esc(mfltUntil(m)) + ', 11:59 PM</small>' : '') + '</a>' +
         '</div>' +
         '<button type="button" class="mfp-later">Maybe later</button>' +
       '</div>';
@@ -139,6 +139,8 @@
     el.addEventListener('mousedown', function (e) { if (e.target === el) close(); });
     el.querySelector('.mfp-x').addEventListener('click', close);
     el.querySelector('.mfp-later').addEventListener('click', close);
+    // The test opens in a new tab; close the popup on this one (2026-12-11).
+    el.querySelector('.mfp-btn').addEventListener('click', function () { setTimeout(close, 0); });
     document.addEventListener('keydown', onKey);
     var node = el;
     requestAnimationFrame(function () { requestAnimationFrame(function () { node.classList.add('mfp-in'); }); });

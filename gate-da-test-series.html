@@ -3489,7 +3489,7 @@ function MiniFltBanner() {
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
             {m.until && <MfltCountdown until={m.until} />}
             <div className="mflt-cta">
-              <a className="mflt-btn" href={m.url}>{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
+              <a className="mflt-btn" href={m.url} target="_blank" rel="noopener">{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">{untilTxt ? <b className="mflt-until">Open till {untilTxt}, 11:59 PM</b> : 'Open to every GATE DA aspirant.'}</span>
             </div>
           </div>

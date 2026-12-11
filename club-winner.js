@@ -292,7 +292,7 @@
         '</div>' +
         (note ? '<div class="cw-col-note"><div class="cw-soon"><b>🏅 Still to come:</b> <span></span></div></div>' : '')
       : liCardHtml(first, 0, month);
-    var cta = opts.cta && opts.cta.href ? '<a class="cw-btn cw-btn-cta" href="' + escA(opts.cta.href) + '"><span class="cw-cta-full">' + esc(opts.cta.text || 'See the free progress tracker') + '</span><span class="cw-cta-short">' + esc(opts.cta.short || 'Free tracker') + '</span> →</a>' : '';
+    var cta = opts.cta && opts.cta.href ? '<a class="cw-btn cw-btn-cta" href="' + escA(opts.cta.href) + '" target="_blank" rel="noopener"><span class="cw-cta-full">' + esc(opts.cta.text || 'See the free progress tracker') + '</span><span class="cw-cta-short">' + esc(opts.cta.short || 'Free tracker') + '</span> →</a>' : '';
     var m = document.createElement('div');
     m.id = 'club-winner-modal';
     m.className = 'cw-backdrop';
