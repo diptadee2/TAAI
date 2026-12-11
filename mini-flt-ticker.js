@@ -59,6 +59,18 @@
     '.mft-new{background:#FF4F9A;color:#fff;padding:2px 6px;margin-right:2px;font-weight:700;letter-spacing:.1em;animation:mft-new 2.4s ease-in-out infinite}' +
     '@keyframes mft-new{0%,70%,100%{opacity:1}80%{opacity:.55}}' +
     '.mft-live.mft-urgent{background:#E5372C;color:#fff}.mft-live.mft-urgent i{background:#fff}' +
+    // Lead redesign (2026-12-11): big day number, stacked "days left", NEW as a
+    // bordered sticker, and an arrow edge pointing into the rolling text.
+    '.mft-lead{gap:8px;padding-right:22px;margin-right:-10px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}' +
+    '.mft-lead .mft-new{border:1.5px solid #FFE14D;padding:3px 7px 2px;margin-right:0;font-size:10px;line-height:1}' +
+    '.mft-n{font:800 21px/1 Poppins,Arial,sans-serif;letter-spacing:-.02em;color:#FFE14D}' +
+    '.mft-u{font:600 9px/1.05 "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#fff}' +
+    '.mft-u1{color:#FFE14D}' +
+    '.mft-urgent .mft-n{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#fff}' +
+    '.mft-urgent .mft-new{border-color:#fff}' +
+    '.mft-dark .mft-lead .mft-new{border-color:#FCD34D}.mft-dark .mft-n{color:#FCD34D}.mft-dark .mft-lead{border-right:0}' +
+    '.mft-lead + .mft-view{-webkit-mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 6px,#000 30px,#000 calc(100% - 24px),transparent)}' +
+    '@media (max-width:600px){.mft-n{font-size:19px}.mft-lead{gap:7px;padding-right:20px}}' +
     '@media (prefers-reduced-motion:reduce){.mft-track{animation:none}.mft-live i,.mft-new{animation:none}.mft{transition:none}}';
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -155,8 +167,8 @@
     if (c.custom) lead = '<span class="mft-live mft-live-dot"><i aria-hidden="true"></i></span>';
     else {
       var dl = daysLeft(lastMf), urgent = dl === 1;
-      var when = dl === 1 ? 'Ends tonight' : (dl > 1 && dl <= 7 ? dl + ' days left' : 'Live now');
-      lead = '<span class="mft-live' + (urgent ? ' mft-urgent' : '') + '">' + (isNewToMe(lastMf) ? '<span class="mft-new">New</span>' : '<i aria-hidden="true"></i>') + when + '</span>';
+      var when = dl === 1 ? '<b class="mft-n">Last day</b>' : (dl > 1 && dl <= 7 ? '<b class="mft-n">' + dl + '</b><span class="mft-u">days<br>left</span>' : '<span class="mft-u1">Live now</span>');
+      lead = '<span class="mft-live mft-lead' + (urgent ? ' mft-urgent' : '') + '">' + (isNewToMe(lastMf) ? '<span class="mft-new">New</span>' : '<i aria-hidden="true"></i>') + when + '</span>';
     }
     bar.innerHTML = lead + '<span class="mft-view" aria-hidden="true"><span class="mft-track">' + c.item + '</span></span>';
     // Enough copies to fill twice the screen width, so the loop never shows a gap.
