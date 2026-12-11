@@ -403,3 +403,39 @@ button.cw-li-frame:focus-visible { outline: 2px solid #A78BFA; outline-offset: 3
   .cw-card-multi:has(.cw-deck) > .cw-cols.cw-deck { grid-row: 1 / 8; align-self: center; }
   .cw-card-multi:has(.cw-deck) > .cw-deck-dots { grid-column: 2; grid-row: 8; margin: 6px 0 0; }
 }
+
+/* Staggered entrance (2026-12-11), like the free test popup: once the card
+   rises, the tag, title and subtitle come in, then each winner (place line,
+   then their post), the "still to come" note and the buttons last.
+   Fill mode is "backwards" only, so nothing is held after the entrance (the
+   phone deck sets its own opacity/transform on the columns). The post cards
+   (.cw-li) have a radius and a shadow, so they only fade (see the Chromium
+   transform/box-shadow gotcha). */
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-tag,
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-title,
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-sub,
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-col-note,
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-actions,
+.cw-backdrop:not(.is-leaving) .cw-col > .cw-place,
+.cw-backdrop:not(.is-leaving) .cw-col > .cw-col-link { animation: cw-part-rise .45s cubic-bezier(.22,1,.36,1) backwards; }
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-li,
+.cw-backdrop:not(.is-leaving) .cw-col > .cw-li { animation: cw-part-fade .5s ease-out backwards; }
+.cw-card > .cw-tag { animation-delay: .14s !important; }
+.cw-card > .cw-title { animation-delay: .22s !important; }
+.cw-card > .cw-sub { animation-delay: .3s !important; }
+.cw-card > .cw-li { animation-delay: .4s !important; }
+.cw-col:nth-child(1) > * { animation-delay: .4s !important; }
+.cw-col:nth-child(2) > * { animation-delay: .52s !important; }
+.cw-col:nth-child(3) > * { animation-delay: .64s !important; }
+.cw-col:nth-child(4) > * { animation-delay: .76s !important; }
+.cw-col > .cw-li { animation-duration: .6s !important; }
+.cw-card > .cw-col-note { animation-delay: .8s !important; }
+.cw-card > .cw-actions { animation-delay: .7s !important; }
+.cw-card-multi > .cw-actions { animation-delay: .9s !important; }
+.cw-backdrop:not(.is-leaving) .cw-card > .cw-tag { animation-name: cw-tag-pop; }
+@keyframes cw-part-rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+@keyframes cw-part-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cw-tag-pop { from { opacity: 0; scale: .7; } 70% { opacity: 1; scale: 1.06; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cw-card > *, .cw-col > * { animation: none !important; }
+}
