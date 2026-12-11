@@ -4508,6 +4508,18 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later
   html body main .course-price-row > .course-price:not(#_) { flex-basis: 100%; }
 }
 </style>
+<style>
+/* Touch screens get the price pops too (2026-12-11): the (hover: none) and
+   phone rules switch off every animation/transition inside course cards,
+   which also flattened the price reveal's pop, chip bounce and glow. */
+html body [data-pd-scope] .price-drop:not(#_) { transition: color .5s ease, -webkit-text-fill-color .5s ease !important; }
+html body [data-pd-scope] .price-drop[data-st="done"]:not(#_) { animation: pd-pop .5s cubic-bezier(.34,1.56,.64,1) !important; }
+html body [data-pd-scope]:has(.price-drop[data-st="run"]) .pd-save:not(#_) { animation: pd-in .4s cubic-bezier(.34,1.56,.64,1) both !important; }
+html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-save:not(#_) { animation: pd-glow .9s ease-out both !important; }
+html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later:not(#_) { animation: pd-later .45s cubic-bezier(.34,1.56,.64,1) both !important; }
+html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later:not(#_) { animation-delay: .12s !important; }
+@media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop:not(#_), html body [data-pd-scope] .pd-save:not(#_), html body [data-pd-scope] .pd-later:not(#_) { animation: none !important; transition: none !important; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
