@@ -2639,6 +2639,11 @@ html body #root .topper-img-wrap { position: relative; }
       html body.desks-in-view .mobile-contact-bar a, html body.desks-in-view .back-to-top { opacity: 0 !important; pointer-events: none !important; }
       html body.desks-in-view .mobile-contact-bar { pointer-events: none !important; }
     }
+    /* Built differently swipe row (phones, 2026-12-11): same. */
+    @media (max-width: 639px) {
+      html body.bd-in-view .mobile-contact-bar a, html body.bd-in-view .back-to-top { opacity: 0 !important; pointer-events: none !important; }
+      html body.bd-in-view .mobile-contact-bar { pointer-events: none !important; }
+    }
     /* Tilted polaroids: draw each card as one layer so Chrome rotates it whole (otherwise the bottom border kinks and the Read chip's shadow doubles). Nothing here animates. */
     html body #root .desk-wall .desk-card { will-change: transform; }
     /* The Read chip changes colour only when it is hovered itself, not the whole card. */
@@ -2685,6 +2690,21 @@ html body #root .desk-wall.desk-row > .desk-card:not(#_) { flex: 0 0 min(calc(10
 html body .nav-logo:hover { opacity: 1 !important; }
 html body .nav-logo:hover > * { opacity: .82; }
 html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
+</style>
+<style>
+/* "Built differently" cards on phones (2026-12-11): a swipe row like the
+   stories; each card is exactly the content column wide so its edges line up
+   with the "Study once" card below; the next card peeks into the gutter. */
+@media (max-width: 639px) {
+  html body #root .bd-grid:not(#_) {
+    display: flex; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none;
+    margin-left: calc(-1 * max(var(--gutter), 24px)); margin-right: calc(-1 * max(var(--gutter), 24px));
+    padding: 12px max(var(--gutter), 24px) 22px; scroll-padding-left: max(var(--gutter), 24px); align-items: stretch;
+  }
+  html body #root .bd-grid::-webkit-scrollbar { display: none; }
+  html body #root .bd-grid > .bd-card:not(#_) { flex: 0 0 calc(100vw - 2 * max(var(--gutter), 24px)); scroll-snap-align: start; min-width: 0; box-sizing: border-box; opacity: 1; transform: none; }
+}
 </style>
 </head>
 <body data-float-stack>
@@ -3515,6 +3535,13 @@ function WhyStrip() {
       es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('bd-play'); io.unobserve(e.target); } });
     }, { threshold: 0, rootMargin: '0px 0px -20% 0px' });
     cards.forEach(c => io.observe(c)); return () => io.disconnect();
+  }, []);
+  // Phones: the floating buttons step aside while the swipe row is on screen.
+  React.useEffect(() => {
+    const el = gridRef.current; if (!el || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(([e]) => document.body.classList.toggle('bd-in-view', e.isIntersecting), { rootMargin: '-12% 0px -12% 0px' });
+    io.observe(el);
+    return () => { io.disconnect(); document.body.classList.remove('bd-in-view'); };
   }, []);
   return (
     <div className="why-strip" id="why">
