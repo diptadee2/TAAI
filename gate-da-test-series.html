@@ -3349,7 +3349,7 @@ function PriceDrop({ to, from, id }) {
       io.disconnect();
       PRICE_DROP_DONE[key] = 1;
       setSt('strike');
-      safety = setTimeout(finish, 1000 + 1400 + 800);
+      safety = setTimeout(finish, 1400 + 800);
       tm = setTimeout(() => {
         setSt('run');
         const t0 = performance.now(), D = 1400;
@@ -3362,7 +3362,7 @@ function PriceDrop({ to, from, id }) {
           if (k < 1) raf = requestAnimationFrame(step); else finish();
         };
         raf = requestAnimationFrame(step);
-      }, 1000);
+      }, 0); // no pause on the MRP: counts down the moment it's seen (2026-12-11)
     };
     const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) start(); }, { threshold: 1 });
     io.observe(ref.current);
