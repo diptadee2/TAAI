@@ -2108,6 +2108,26 @@ html body [data-pd-scope]:has(.price-drop[data-st="done"]) .pd-later + .pd-later
 @keyframes pd-glow { 0% { scale: 1; background-color: #DCFCE7; } 35% { scale: 1.08; background-color: #BBF7D0; } 100% { scale: 1; background-color: #DCFCE7; } }
 @media (prefers-reduced-motion: reduce) { html body [data-pd-scope] .price-drop, html body .pd-save, html body .pd-later { animation: none !important; } }
 </style>
+<style>
+/* Free test card (2026-12-11): live countdown + a bouncing FREE sticker. */
+.mflt-cd{margin:-6px 0 22px}
+.mflt-cd-l{display:block;font:500 12px 'DM Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#111;margin-bottom:8px}
+.mflt-cd-row{display:flex;gap:8px;flex-wrap:wrap}
+.mflt-cd-u{display:flex;flex-direction:column;align-items:center;min-width:64px;background:#111;border:3px solid #111;box-shadow:4px 4px 0 #fff;padding:6px 8px 5px}
+.mflt-cd-u b{font:800 28px/1 Poppins,Arial,sans-serif;color:#FFE14D;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mflt-cd-u small{font:500 10.5px/1 'DM Mono',ui-monospace,monospace;color:#fff;text-transform:uppercase;letter-spacing:.08em;margin-top:5px}
+.mflt-cd-last .mflt-cd-u{background:#E5372C;border-color:#111}
+.mflt-cd-last .mflt-cd-u b{color:#fff}
+.mflt-cd-last .mflt-cd-l{color:#D42E22;font-weight:700}
+@media (max-width:600px){.mflt-cd-u{min-width:0;flex:1}.mflt-cd-u b{font-size:24px}}
+.mflt-free{animation:mflt-boing 3.2s cubic-bezier(.34,1.56,.64,1) infinite}
+@keyframes mflt-boing{0%,62%,100%{scale:1;rotate:0deg}70%{scale:1.14;rotate:-8deg}78%{scale:.95;rotate:5deg}86%{scale:1.04;rotate:-2deg}93%{scale:1;rotate:0deg}}
+.mflt-free .mflt-fi{overflow:hidden}
+.mflt-free .mflt-fi::after{content:'';position:absolute;inset:-20%;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.75) 50%,transparent 60%);translate:-100% 0;animation:mflt-shine 3.2s ease-in-out infinite}
+@keyframes mflt-shine{0%,60%{translate:-100% 0}75%,100%{translate:100% 0}}
+@media (prefers-reduced-motion:reduce){.mflt-free,.mflt-free .mflt-fi::after{animation:none}}
+@media (max-width:360px){.mflt .mflt-facts b:not(#_){min-width:72px;font-size:32px}.mflt .mflt-facts span:not(#_){font-size:15px}}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3405,6 +3425,27 @@ const MINI_AIMT_PREVIEW = /[?&]mini-aimt-preview\b/.test(location.search);
 const mfltPreviewed = m => MINI_AIMT_PREVIEW
   ? Object.assign({}, m, { enabled: true, name: 'Mini AIMT 2', full: false, topics: ['ML', 'AI', 'DSA', 'Calculus', 'Aptitude'], minutes: 90, questions: 32, marks: 50, until: '2026-12-15' })
   : m;
+// Live countdown on the free test card (2026-12-11): to 11:59:59 PM IST on
+// m.until. Ticks every second; the saved prerender copy shows nothing.
+function MfltCountdown({ until }) {
+  const end = React.useMemo(() => Date.parse(until + 'T23:59:59+05:30'), [until]);
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  if (window.__TAAI_PRERENDER || !end) return null;
+  const left = Math.max(0, Math.floor((end - now) / 1000));
+  const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, mi = Math.floor(left / 60) % 60, se = left % 60;
+  const p2 = (x) => String(x).padStart(2, '0');
+  const parts = (d > 0 ? [[d, d === 1 ? 'day' : 'days']] : []).concat([[h, 'hrs'], [mi, 'min'], [se, 'sec']]);
+  return (
+    <div className={'mflt-cd' + (left < 86400 ? ' mflt-cd-last' : '')} role="timer" aria-label={'Closes in ' + (d ? d + ' days ' : '') + h + ' hours ' + mi + ' minutes'}>
+      <span className="mflt-cd-l">{left < 86400 ? 'Last day. Closes in' : 'Closes in'}</span>
+      <span className="mflt-cd-row" aria-hidden="true">
+        {parts.map(([v, u], i) => <span className="mflt-cd-u" key={u}><b>{p2(v)}</b><small>{u}</small></span>)}
+      </span>
+    </div>
+  );
+}
+
 function MiniFltBanner() {
   const [m, setM] = React.useState(mfltPreviewed(MINI_FLT_DEFAULT));
   React.useEffect(() => { _mfltFetch.then(d => { if (d && d.miniFlt) setM(mfltPreviewed(d.miniFlt)); }); }, []);
@@ -3446,6 +3487,7 @@ function MiniFltBanner() {
             <p className="mflt-lede">{mini
               ? 'Every Mini FLT is one ' + mins + '-minute paper that mixes questions from a few subjects, the way the real GATE DA paper does. More are on the way, each with its own mix of subjects.'
               : (full !== nm ? nm + ' is ' + full + ': one ' : 'One ') + lenAdj + ' paper' + (m.questions ? ' of ' + m.questions + ' questions' : '') + (m.full ? ' on the full syllabus' : '') + ', set the way the real GATE DA paper is and taken by aspirants from across India.'}</p>
+            {m.until && <MfltCountdown until={m.until} />}
             <div className="mflt-cta">
               <a className="mflt-btn" href={m.url}>{mini ? 'Take the free test' : 'Take the test'} <span aria-hidden="true">→</span></a>
               <span className="mflt-sub">{untilTxt ? <b className="mflt-until">Open till {untilTxt}, 11:59 PM</b> : 'Open to every GATE DA aspirant.'}</span>
