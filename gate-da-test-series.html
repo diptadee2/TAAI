@@ -2330,6 +2330,11 @@ html body #root .quiz-subs + .ts-plan-btn { margin-top: 24px; }
   html body #root .feat-dark .feat-stat-num { font-size: 19px !important; }
 }
 </style>
+<style>
+/* "Mail us →" (2026-12-14): the underline sits under the words only, not the arrow. */
+html body #root .ts-plans-footer a { display: inline-flex !important; align-items: center; gap: 5px; border-bottom: 0 !important; text-decoration: none !important; }
+html body #root .ts-plans-footer a .mail-us-t { border-bottom: 2px solid var(--nb-ink); line-height: 1.25; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3611,7 +3616,7 @@ function TSPricing({ pricingMap }) {
         <div className="ts-plans-footer fade-in">
           <span>Not sure which to pick?</span>
           <a href="mailto:support@taai.live?subject=Which%20test%20series%20plan%20should%20I%20pick%3F">
-            Mail us →
+            <span className="mail-us-t">Mail us</span><span aria-hidden="true">→</span>
           </a>
         </div>
         <p className="ts-purchase-note">All purchases are final, except as set out in our <a href="/refund-policy">refund policy</a>.</p>

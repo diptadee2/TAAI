@@ -4631,6 +4631,11 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body main .pmap .pmap-detail-link { padding: 10px 12px !important; font-size: 13.5px !important; line-height: 1.45 !important; }
 }
 </style>
+<style>
+/* "Mail us →" (2026-12-14): the underline sits under the words only, not the arrow. */
+html body main .courses-chat-footer a { display: inline-flex !important; align-items: center; gap: 5px; border-bottom: 0 !important; text-decoration: none !important; }
+html body main .courses-chat-footer a .mail-us-t { border-bottom: 2px solid var(--nb-ink); line-height: 1.25; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -7153,7 +7158,7 @@ function App() {
           <BundleComparison pricingMap={effectivePricingMap} />
           <div className="courses-chat-footer fade-in">
             <span>Not sure which to pick?</span>
-            <a href="mailto:support@taai.live?subject=Which%20course%20should%20I%20pick%3F">Mail us →</a>
+            <a href="mailto:support@taai.live?subject=Which%20course%20should%20I%20pick%3F"><span className="mail-us-t">Mail us</span><span aria-hidden="true">→</span></a>
           </div>
         </div>
       </section>
