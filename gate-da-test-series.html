@@ -2895,6 +2895,7 @@ function Features() {
   const [rankNum, setRankNum] = React.useState(RANK_TREND[0]);
   const rankRaf = React.useRef(null);
   const rankRef = React.useRef(null);
+  const bentoRef = React.useRef(null);
   const [vidPct, setVidPct] = React.useState(0);
   const vidTimer = React.useRef(null);
 
@@ -2908,6 +2909,54 @@ function Features() {
       return next;
     });
   };
+
+  // Phones (2026-12-14, "dynamically pull and push the boundary depending on which card is being
+  // viewed"): the feature swipe row is as tall as the card in view, blending between two cards'
+  // heights while swiping, instead of always as tall as the tallest card.
+  React.useEffect(() => {
+    const row = bentoRef.current;
+    if (!row) return;
+    const mq = window.matchMedia('(max-width: 768px)');
+    let raf = 0;
+    const apply = () => {
+      raf = 0;
+      if (!mq.matches) { row.style.height = ''; row.style.overflowY = ''; return; }
+      const cards = [...row.children];
+      if (cards.length < 2) return;
+      const cs = getComputedStyle(row);
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      const max = row.scrollWidth - row.clientWidth;
+      const base = cards[0].offsetLeft;
+      const stops = cards.map(c => Math.min(c.offsetLeft - base, max));
+      const hs = cards.map(c => c.offsetHeight);
+      const x = Math.max(0, Math.min(row.scrollLeft, max));
+      let h = hs[hs.length - 1];
+      for (let i = 0; i < stops.length - 1; i++) {
+        if (x <= stops[i + 1]) {
+          const span = stops[i + 1] - stops[i];
+          const f = span > 0 ? (x - stops[i]) / span : 1;
+          h = hs[i] + (hs[i + 1] - hs[i]) * Math.max(0, Math.min(1, f));
+          break;
+        }
+      }
+      row.style.overflowY = 'hidden';
+      row.style.height = Math.ceil(cs.boxSizing === 'border-box' ? h + pad : h) + 'px';
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(apply); };
+    row.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    mq.addEventListener ? mq.addEventListener('change', schedule) : mq.addListener(schedule);
+    const ro = 'ResizeObserver' in window ? new ResizeObserver(schedule) : null;
+    if (ro) [...row.children].forEach(c => ro.observe(c));
+    schedule();
+    return () => {
+      row.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      mq.removeEventListener ? mq.removeEventListener('change', schedule) : mq.removeListener(schedule);
+      if (ro) ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   // Rank card plays once when it scrolls into view (2026-10-29): the line
   // draws, the AIR counts down from mock 1 to the latest mock, the board
@@ -2962,7 +3011,7 @@ function Features() {
           Built for <em>serious prep.</em>
         </h2>
         <p className="section-sub fade-in">Not just a test series, a full test environment designed around how GATE DA actually works.</p>
-        <div className="features-bento">
+        <div className="features-bento" ref={bentoRef}>
 
           {/* Analytics, dark hero card */}
           <div className="feat feat-dark fade-in">
