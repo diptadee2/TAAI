@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <script src="/remember.js"></script>
+<script src="/test-series-counts.js"></script>
 <meta charset="UTF-8">
 <script>window.addEventListener("pageshow",function(e){if(e.persisted)window.location.reload();});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1159,7 +1160,7 @@ function Nav() {
 function Offers() {
   const offers = [
     { cls: 'oc-1', num: '01', icon: <Icon.BookOpen />, title: 'GATE DA Courses', desc: 'Complete GATE DA coverage by Manoj Kumar, Linear Algebra, Probability, Statistics, Calculus, ML and more. Valid until GATE 2027.', href: '/gate-da-courses', cta: 'View courses' },
-    { cls: 'oc-2', num: '02', icon: <Icon.Target />, title: 'Test Series', desc: '55 tests: 31 topic-wise, 10 subject-wise, 6 mini full-length and 8 full-length tests. GATE-like interface with detailed performance analytics.', href: '/gate-da-test-series', cta: 'Explore test series' },
+    { cls: 'oc-2', num: '02', icon: <Icon.Target />, title: 'Test Series', desc: window.TEST_SERIES.summary + '. GATE-like interface with detailed performance analytics.', href: '/gate-da-test-series', cta: 'Explore test series' },
     { cls: 'oc-3', num: '03', icon: <Icon.Briefcase />, title: 'Interview Preparation', desc: 'Career prep for DS/AI roles, projects, practice interviews, and industry mentorship. Preview available on YouTube now.', href: 'https://www.youtube.com/watch?v=iobgxxTluUc&list=PLZvuMBNC5r0UEjm31D56LdoYzd4L-vtaF', cta: 'Watch preview' },
   ];
   return (

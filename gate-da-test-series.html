@@ -2,6 +2,7 @@
 <html lang="en" data-density="normal" data-cards="shadowed">
 <head>
 <script src="/remember.js"></script>
+<script src="/test-series-counts.js"></script>
 <meta charset="UTF-8">
 <script>window.addEventListener("pageshow",function(e){if(e.persisted)window.location.reload();});</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1503,7 +1504,7 @@ body.footer-in-view .mobile-contact-bar a { opacity: 0 !important; pointer-event
     html body #root .feat-b .feat-icon *, html body #root .feat-c .feat-icon * { stroke: var(--nb-ink); color: var(--nb-ink) !important; }
     /* Hero device mockups stay as they are, just framed */
     html body #root .mac-window { border-width: 3px !important; }
-    /* Phones and small tablets: "55 tests" breakdown cards as a horizontal swipe row (next card peeks in), 2026-10-16 */
+    /* Phones and small tablets: "62 tests" breakdown cards as a horizontal swipe row (next card peeks in), 2026-10-16 */
     @media (max-width: 768px) {
       html body #root .breakdown-grid {
         display: flex !important; gap: 14px !important; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch;
@@ -1550,7 +1551,7 @@ body.footer-in-view .mobile-contact-bar a { opacity: 0 !important; pointer-event
       html body #root .features-bento { align-items: flex-start !important; }
       html body #root .features-bento > * { height: auto !important; }
     }
-    /* "55 tests" breakdown cards, reworked 2026-10-16: number + icon on one row, rows aligned across cards, a ruled footer per card */
+    /* "62 tests" breakdown cards, reworked 2026-10-16: number + icon on one row, rows aligned across cards, a ruled footer per card */
     html body #root .breakdown-card { padding: 28px 28px 26px !important; display: flex; flex-direction: column; }
     html body #root .breakdown-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; min-height: 61px; margin-bottom: 14px; position: relative; z-index: 2; }
     html body #root .breakdown-count { font-family: 'Poppins', var(--font-display) !important; font-weight: 700 !important; font-size: 64px !important; letter-spacing: -0.04em !important; line-height: 0.95 !important; margin: 0 !important; font-variant-numeric: tabular-nums; }
@@ -1744,7 +1745,7 @@ body .mobile-menu-contact {
         {
           "@type": "Question",
           "name": "What types of tests are included?",
-          "acceptedAnswer": { "@type": "Answer", "text": "55 tests in four kinds: 31 topic-wise tests (one per topic, right after you study it), 10 subject-wise tests (end-to-end across a full subject), 6 mini full-length tests (mixed subjects, 90 minutes each) and 8 full-length tests (three hours, full syllabus, real GATE DA pattern). Every category goes live according to the schedule." }
+          "acceptedAnswer": { "@type": "Answer", "text": "62 tests in four kinds: 31 topic-wise tests (one per topic, right after you study it), 10 subject-wise tests (end-to-end across a full subject), 6 mini full-length tests (mixed subjects, 90 minutes each) and 15 full-length tests (three hours, full syllabus, real GATE DA pattern). Every category goes live according to the schedule." }
         },
         {
           "@type": "Question",
@@ -2707,33 +2708,35 @@ function AnimatedNum({ to, suffix = '', duration = 1400 }) {
 // ── Countdown Strip ──────────────────────────────────────────────
 // ── Test Breakdown ───────────────────────────────────────────────
 function Breakdown() {
+  // Counts and lists come from /test-series-counts.js (window.TEST_SERIES).
+  const TS = window.TEST_SERIES;
   const cards = [
     {
-      cls:'bd-1', count:'31', title:'Topic-wise Tests',
+      cls:'bd-1', count:String(TS.topic), title:'Topic-wise Tests',
       desc:'One test per topic, taken right after studying it, while everything is fresh. Reinforces concepts and reveals gaps immediately.',
       pillsLabel:'Tests per subject', pillStyle:'count',
-      pills:['LA ×7','ML ×5','DSA ×5','DBMS ×4','Probability ×3','AI ×2','Python ×2','Stats ×1','Calculus ×1','Warehousing ×1'],
+      pills:TS.topicPerSubject.map(x => x[0] + ' ×' + x[1]),
       icon:<Icon.List/>,
     },
     {
-      cls:'bd-2', count:'10', title:'Subject-wise Tests',
+      cls:'bd-2', count:String(TS.subject), title:'Subject-wise Tests',
       desc:'End-to-end tests across an entire subject. Builds the stamina and integration needed before full-length attempts.',
       pillsLabel:'One test for each', pillStyle:'chip',
-      pills:['Linear Algebra','Probability','Statistics','Calculus','Machine Learning','AI','Python','DSA','DBMS','Warehousing'],
+      pills:TS.subjects,
       icon:<Icon.Target/>,
     },
     {
-      cls:'bd-4', count:'6', title:'Mini Full-Length Tests', subtitle:'Mixed Subject',
+      cls:'bd-4', count:String(TS.mini), title:'Mini Full-Length Tests', subtitle:'Mixed Subject',
       desc:'Cross-subject combinations that mirror how GATE DA actually mixes topics, trains you to switch contexts fast.',
-      meta:'90 min each', pillsLabel:'The 6 combinations', pillStyle:'list',
-      pills:['Complete Maths','Python + DBMS + DSA + Warehousing','ML + AI','LA + Python + ML','Prob + Stats + DSA','Calculus + AI + DBMS + Warehousing'],
+      meta:TS.miniMinutes + ' min each', pillsLabel:'The ' + TS.mini + ' combinations', pillStyle:'list',
+      pills:TS.miniCombos,
       icon:<Icon.Shuffle/>,
     },
     {
-      cls:'bd-3', count:'8', title:'Full-length Tests',
+      cls:'bd-3', count:String(TS.full), title:'Full-length Tests',
       desc:'Three-hour timed sessions matching the real GATE DA exam structure, difficulty, and marking scheme.',
-      meta:'180 min each', pillsLabel:'Same as the real exam', pillStyle:'list',
-      pills:['65 questions','3 hours, one sitting','GATE DA marking scheme'],
+      meta:TS.fullMinutes + ' min each', pillsLabel:'Same as the real exam', pillStyle:'list',
+      pills:[TS.fullQuestions + ' questions','3 hours, one sitting','GATE DA marking scheme'],
       icon:<Icon.Chart/>,
     },
   ];
@@ -2741,7 +2744,7 @@ function Breakdown() {
     <section className="section" id="breakdown">
       <div className="container">
         <h2 className="fade-in" style={{ fontFamily:'var(--font-display)', fontSize:'clamp(32px,4vw,56px)', fontWeight:600, letterSpacing:'-0.035em', lineHeight:1, marginBottom:16 }}>
-          55 tests. <em>Zero filler.</em>
+          {TS.total} tests. <em>Zero filler.</em>
         </h2>
         <p className="section-sub fade-in">Every test is placed where it matters most in your prep timeline, not just a bulk dump of questions.</p>
         <div className="breakdown-grid">
@@ -3117,7 +3120,7 @@ function TSTestimonials() {
 
 // ── FAQ ──────────────────────────────────────────────────────────
 const FAQS = [
-  { q: "What types of tests are included?", a: "55 tests in four kinds: 31 topic-wise tests (one per topic, right after you study it), 10 subject-wise tests (end-to-end across a full subject), 6 mini full-length tests (mixed subjects, 90 minutes each) and 8 full-length tests (three hours, full syllabus, real GATE DA pattern). Every category goes live according to the schedule." },
+  { q: "What types of tests are included?", a: window.TEST_SERIES.faqAnswer },
   { q: "I'm in a TAAI Full Course. Do I need to buy this?", a: "GATE 2027 Full Course: all the weekly quizzes are already included, so you only need the Test Series on its own, not a plan with quizzes. Maths and Maths & ML bundles: the quizzes for their subjects are included. GATE 2028 Full Course: your course includes the GATE DA 2028 Test Series and weekly quizzes. It does not include this GATE DA 2027 Test Series, so buy it here if you also want it." },
   { q: "What does the GATE-like interface look like?", a: "It replicates the official GATE CBT environment: question palette, section timer, GATE marking scheme (+1 or +2 for a correct answer, −1/3 or −2/3 for a wrong MCQ), review later, and submit. You'll have zero interface anxiety on exam day." },
   { q: "Can I attempt tests on mobile?", a: "Yes, the platform works on mobile browsers. However, we strongly recommend a laptop for full-length tests to match real GATE conditions, they're three-hour sessions." },
@@ -3283,13 +3286,13 @@ const BASIC_FEATS = [
   'Full-length GATE-pattern tests',
   'Performance analytics & score ranking',
 ];
-// Same counts as the "55 tests. Zero filler." breakdown cards below; keep in sync.
+// From /test-series-counts.js, like the breakdown cards below.
 const TEST_COUNTS = [
-  { name: 'Topic-wise', count: 31 },
-  { name: 'Subject-wise', count: 10 },
-  { name: 'Mini full-length', count: 6 },
-  { name: 'Full-length', count: 8 },
-  { name: 'Total tests', count: 55, total: true },
+  { name: 'Topic-wise', count: window.TEST_SERIES.topic },
+  { name: 'Subject-wise', count: window.TEST_SERIES.subject },
+  { name: 'Mini full-length', count: window.TEST_SERIES.mini },
+  { name: 'Full-length', count: window.TEST_SERIES.full },
+  { name: 'Total tests', count: window.TEST_SERIES.total, total: true },
 ];
 const ADDON_FEATS = [
   '55+ quizzes',
