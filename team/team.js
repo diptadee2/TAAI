@@ -1726,7 +1726,7 @@
   }
 
   // ── Competitors (2026-11-24) ─────────────────────────────────────────
-  // YouTube numbers for TAAI and competitor channels, recorded every 6 hours
+  // YouTube numbers for TAAI and competitor channels, recorded every 12 hours
   // by yt-monitor.js (lib/yt-monitor.js). Everything below is worked out in
   // the browser from the last 30 days of videos and 35 days of channel stats.
   function loadCompetitors() {
@@ -1824,7 +1824,7 @@
     var run = d.lastRun;
     var head = '<div class="cmp-head">' +
       '<div class="field-hint">' + (d.keyReady
-        ? 'Numbers from the YouTube API, recorded every 6 hours.'
+        ? 'Numbers from the YouTube API, recorded every 12 hours.'
         : 'Running on YouTube\'s public feeds: only each channel\'s latest 15 videos, and no subscriber or comment counts. Add the YouTube API key in Netlify for the full picture.') +
         (run ? ' Last update ' + escapeHtml(cmpAgo(run.ran_at)) + (run.error ? ' (some channels failed: ' + escapeHtml(run.error) + ')' : '') + '.' : ' No data recorded yet: press Refresh now.') + '</div>' +
       '<div class="cmp-head-actions">' +
@@ -2107,7 +2107,7 @@
   function insAlertsHtml() {
     var I = insState(), list = (I.alerts || []).slice(0, 15);
     return '<h3 class="cmp-h" style="margin-top:0;">🔥 Breakout alerts</h3>' +
-      '<div class="field-hint" style="margin-bottom:10px;">After every 6-hourly update, a competitor video that is 3 to 48 hours old, about the exam, has 1,000+ views and is pulling 3× or more its channel\'s usual daily views is added here. Every Monday at 9 AM the week\'s list goes to the team reminders channel on Discord as one message (top 10).</div>' +
+      '<div class="field-hint" style="margin-bottom:10px;">After every 12-hourly update, a competitor video that is 3 to 48 hours old, about the exam, has 1,000+ views and is pulling 3× or more its channel\'s usual daily views is added here. Every Monday at 9 AM the week\'s list goes to the team reminders channel on Discord as one message (top 10).</div>' +
       (list.length ? '<div class="ins-alerts">' + list.map(function (a) {
         return '<a class="ins-alert" href="' + escapeHtml(insVideoLink(a.video_id, a.kind)) + '" target="_blank" rel="noopener">' +
           '<img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + escapeHtml(a.video_id) + '/mqdefault.jpg">' +

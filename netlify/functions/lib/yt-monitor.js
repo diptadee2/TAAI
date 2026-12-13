@@ -13,7 +13,7 @@
 // units a run against 10,000 free a day). Without it, it falls back to the
 // public RSS feeds: only the latest 15 videos per channel, views and likes,
 // no subscribers or comments.
-// Runs every 6 hours (yt-monitor.js) and on "Refresh now" in /team.
+// Runs every 12 hours (yt-monitor.js) and on "Refresh now" in /team.
 
 export const YT_TRACK_DAYS = 30;
 const API = 'https://www.googleapis.com/youtube/v3/';

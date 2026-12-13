@@ -1,4 +1,4 @@
-// Scheduled every 6 hours (netlify.toml): records competitor YouTube numbers
+// Scheduled every 12 hours (netlify.toml): records competitor YouTube numbers
 // for /team > Competitors. See lib/yt-monitor.js.
 import { getSupabase, json } from './lib/supabase.js';
 import { runYtMonitor } from './lib/yt-monitor.js';

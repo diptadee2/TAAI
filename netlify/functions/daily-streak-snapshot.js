@@ -26,9 +26,33 @@
 // the whole time. Fixed there too, same commit.
 import { getSupabase, json, todayForStreak, computeStreak, fetchAllRows, streakScheduledDatesFor } from './lib/supabase.js';
 
+// Reads only the last WINDOW_DAYS of ticks (2026-12-14, to stop this job's read growing every
+// day). The walk over those dates is the same as the first part of a walk over all dates, so a
+// streak that breaks inside the window is already exact; a student whose streak is still unbroken
+// at the window's oldest date gets their full history read and walked the original way.
+const WINDOW_DAYS = 21;
+
+function addDaysISO(iso, n) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+// computeStreak()'s walk, also saying whether it ran out of dates without a break.
+function walkStreak(datesDesc, completedDates, today) {
+  let streak = 0;
+  for (const date of datesDesc) {
+    if (completedDates.has(date)) { streak++; continue; }
+    if (date === today) continue;
+    return { streak, broke: true };
+  }
+  return { streak, broke: false };
+}
+
 export async function handler() {
   const supabase = getSupabase();
   const today = todayForStreak();
+  const windowStart = addDaysISO(today, -WINDOW_DAYS);
 
   let studentsResult, scheduledResult, completed;
   try {
@@ -38,7 +62,7 @@ export async function handler() {
       // global set (see the grouping right below).
       supabase.from('students').select('email, batch'),
       supabase.from('schedule_tasks').select('date, batch').lte('date', today).order('date', { ascending: false }),
-      fetchAllRows(() => supabase.from('task_progress').select('email, date').eq('completed', true).lte('date', today)),
+      fetchAllRows(() => supabase.from('task_progress').select('email, date').eq('completed', true).gte('date', windowStart).lte('date', today)),
     ]);
   } catch (err) {
     return json(500, { error: err.message });
@@ -75,11 +99,32 @@ export async function handler() {
   // streak days, without needing schedule_tasks to carry stale content
   // just to keep the checklist UI in sync).
   const streaks = students.map(s => {
-    const scheduledDates = scheduledDatesByBatch.get(s.batch || 'C') || new Set();
+    const scheduledDates = [...(scheduledDatesByBatch.get(s.batch || 'C') || new Set())].filter(d => d >= windowStart);
     const personal = completedByEmail.get(s.email) || new Set();
-    const merged = streakScheduledDatesFor([...scheduledDates], personal);
-    return computeStreak(merged, personal, today);
+    const merged = streakScheduledDatesFor(scheduledDates, personal);
+    const w = walkStreak(merged, personal, today);
+    return w.broke ? w.streak : null; // null: unbroken at the window edge, needs full history
   });
+
+  const needFull = students.filter((s, i) => streaks[i] === null).map(s => s.email);
+  if (needFull.length) {
+    const fullByEmail = new Map(needFull.map(e => [e, new Set()]));
+    try {
+      for (let i = 0; i < needFull.length; i += 100) {
+        const chunk = needFull.slice(i, i + 100);
+        const rows = await fetchAllRows(() => supabase.from('task_progress').select('email, date').eq('completed', true).lte('date', today).in('email', chunk));
+        for (const row of rows) fullByEmail.get(row.email)?.add(row.date);
+      }
+    } catch (err) {
+      return json(500, { error: err.message });
+    }
+    students.forEach((s, i) => {
+      if (streaks[i] !== null) return;
+      const scheduledDates = scheduledDatesByBatch.get(s.batch || 'C') || new Set();
+      const personal = fullByEmail.get(s.email) || new Set();
+      streaks[i] = computeStreak(streakScheduledDatesFor([...scheduledDates], personal), personal, today);
+    });
+  }
 
   // A real UPDATE via update_student_streaks (see schema.sql), not
   // .upsert() — a partial-column upsert here fails outright, since
