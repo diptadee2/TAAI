@@ -19,7 +19,8 @@ const linkOf = (k, username) => (username ? 'https://t.me/' + username : k.start
 // link is known by its name (every bot username ends in "bot").
 // credit:<name> is a ripper's credit ("Ripped by X") seen in captions or on
 // video thumbnails: the same credit across channels ties the copies together.
-const typeOf = (k, kind) => (k.startsWith('credit:') ? 'credit' : kind === 'bot' || /^u:\w*bot$/i.test(k) ? 'bot' : kind === 'user' || k.startsWith('user:') ? 'person' : 'channel');
+// pay:<value> is a UPI id, phone, email or payment page seen in sale posts.
+const typeOf = (k, kind) => (k.startsWith('pay:') ? 'payment' : k.startsWith('credit:') ? 'credit' : kind === 'bot' || /^u:\w*bot$/i.test(k) ? 'bot' : kind === 'user' || k.startsWith('user:') ? 'person' : 'channel');
 
 export function buildGraph({ nodes = [], edges = [], reports = [], candidates = [], members = [], brand = null }) {
   const B = brand || mergeBrand(null);
@@ -147,6 +148,7 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
     // Channels need TAAI evidence (or a shared uploader); people, bots and
     // credits are suspects through their ties to pirates.
     else if ((type === 'channel' && (taai(x) || shared.size || comeback || (x.find && x.find.status === 'new' && !x.read_at && hasTaai(x.find.reasons))))
+      || (type === 'payment' && near.length >= 1)
       || (type !== 'channel' && (near.length >= 2 || uploader.has(x.key) || [...(adminOf.get(x.key) || [])].some(c => pirates.has(c))))) state = 'suspect';
     // Tied to 2+ TAAI pirates but no TAAI content seen: the same operators'
     // other brands' piracy (PW, Scaler...). Kept visible, not a suspect.
@@ -173,4 +175,71 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
     nodes: kept, links, suspects: suspects.map(n => n.key),
     totals: { channels: nodes.length, scanned: nodes.filter(n => n.read_at).length, edges: edges.length, pirates: pirates.size, dropped: out.length - kept.length },
   };
+}
+
+// Suggested networks (2026-12-13): pirate and suspect channels that share an
+// admin, an uploader, a ripper credit, a payment detail or a little-used bot,
+// or that look like the same pirate (re-upload families), grouped together.
+// Groups already inside one network, or dismissed in /team, are left out.
+// graph = buildGraph() output; networks = [{ id, name, members: [{ key, link }] }].
+export function suggestNetworks(graph, { networks = [], dismissed = [], keyOfLink = null } = {}) {
+  if (!graph || !graph.nodes) return [];
+  const byKey = new Map(graph.nodes.map(n => [n.key, n]));
+  const isPir = (n) => n && n.type === 'channel' && (n.state === 'pirate' || n.state === 'suspect');
+  const nb = new Map();
+  for (const l of graph.links) {
+    if (!nb.has(l.a)) nb.set(l.a, []);
+    if (!nb.has(l.b)) nb.set(l.b, []);
+    nb.get(l.a).push({ k: l.b, l }); nb.get(l.b).push({ k: l.a, l });
+  }
+  const parent = new Map();
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const union = (a, b) => { if (!parent.has(a)) parent.set(a, a); if (!parent.has(b)) parent.set(b, b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(ra, rb); };
+  const why = [];
+  const label = (n) => n.title || (n.username ? '@' + n.username : n.key);
+  const STRONG_TIE = new Set(['admin', 'uploaded', 'posted', 'credited', 'payment', 'bot', 'same', 'personal', 'named', 'bio']);
+  const ROLE = { same: 'runs it', personal: 'personal channel', named: 'named after them', bio: 'in their bio', admin: 'admin', uploaded: 'uploader', posted: 'posts files', credited: 'credit', payment: 'payment', bot: 'bot', forward: 'forwarded' };
+  for (const n of graph.nodes) {
+    if (n.type === 'channel') continue;
+    const all = (nb.get(n.key) || []);
+    // Only ties that say who runs or feeds a channel (an @mention alone doesn't).
+    const strong = all.filter(x => Object.keys(x.l.kinds).some(k => STRONG_TIE.has(k)));
+    const chans = [...new Set(strong.filter(x => isPir(byKey.get(x.k))).map(x => x.k))];
+    if (chans.length < 2) continue;
+    // A bot tied to many channels is a common tool, not an operator.
+    if (n.type === 'bot' && all.length > 8) continue;
+    for (let i = 1; i < chans.length; i++) union(chans[0], chans[i]);
+    const kinds = [...new Set(strong.flatMap(x => Object.keys(x.l.kinds).filter(k => STRONG_TIE.has(k))))].map(k => ROLE[k] || k);
+    why.push({ chans, text: (n.type === 'payment' ? 'Payment detail ' : n.type === 'credit' ? 'Ripper credit ' : n.type === 'bot' ? 'Bot ' : 'Person ') + label(n) + ' (' + kinds.join(', ') + ') in ' + chans.length + ' channels', entity: { key: n.key, type: n.type, label: label(n), link: n.link || null, tgId: n.tgId || null } });
+  }
+  for (const l of graph.links) {
+    if (l.kinds.same && isPir(byKey.get(l.a)) && isPir(byKey.get(l.b))) {
+      union(l.a, l.b);
+      why.push({ chans: [l.a, l.b], text: 'Look like the same pirate: ' + label(byKey.get(l.a)) + ' and ' + label(byKey.get(l.b)) + (l.why ? ' (' + l.why + ')' : '') });
+    }
+  }
+  const groups = new Map();
+  for (const k of parent.keys()) { const r = find(k); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(k); }
+  const kl = keyOfLink || ((x) => x);
+  const memberSets = networks.map(nw => ({ id: nw.id, name: nw.name, keys: new Set((nw.members || []).map(m => (m.link && kl(m.link)) || m.key)) }));
+  const dis = new Set(dismissed);
+  const out = [];
+  for (const keys of groups.values()) {
+    if (keys.length < 2) continue;
+    keys.sort();
+    const sig = keys.join(',');
+    if (dis.has(sig)) continue;
+    if (memberSets.some(m => keys.every(k => m.keys.has(k)))) continue;
+    const inNets = memberSets.filter(m => keys.some(k => m.keys.has(k))).map(m => ({ id: m.id, name: m.name }));
+    const set = new Set(keys);
+    const reasons = why.filter(w => w.chans.some(c => set.has(c)));
+    out.push({
+      sig, size: keys.length, pirates: keys.filter(k => byKey.get(k).state === 'pirate').length, inNetworks: inNets,
+      channels: keys.map(k => { const n = byKey.get(k); return { key: k, title: label(n), link: n.link, state: n.state, subs: n.subs }; }),
+      entities: reasons.filter(w => w.entity).map(w => w.entity).slice(0, 12),
+      why: reasons.map(w => w.text).slice(0, 8),
+    });
+  }
+  out.sort((a, b) => b.pirates - a.pirates || b.size - a.size);
+  return out.slice(0, 15);
 }

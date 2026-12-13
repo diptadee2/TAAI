@@ -56,7 +56,7 @@ import re
 import sys
 import time
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from telethon import TelegramClient, errors, functions, types
@@ -130,6 +130,12 @@ CREDIT_RE = re.compile(CREDIT_WORDS + r"\s*[:\-–=]?\s*(@?[A-Za-z0-9_][\w .&-]{
 OTHER_BRANDS = []         # brand profile "other_brands"
 MAX_DEPTH = 2
 PAUSE = (1.5, 3.5)         # seconds between Telegram calls
+WATCH_DAYS = {"high": 1, "normal": 3, "low": 7}   # watch list: how often each priority is read again
+MAX_WATCH_INVITES = 40     # watched private invite links peeked per run (no joining)
+NEW_POSTS_LIMIT = 200      # posts read from a watched channel since the last read
+MAX_EVIDENCE_POSTS = 50    # brand posts saved per known pirate channel per run (dated upload record)
+MAX_QR = 20                # payment QR images read per run
+WEAK_ASIDE_DAYS = 7        # weak finds still new after this many days (and seen again) are set aside
 MAX_POST_SEARCHES = 5      # "search public posts" per run (the account gets 10 free a day; leave 5 for manual use)
 
 # Used when /team has no search terms saved (site_settings.piracy_terms).
@@ -250,6 +256,93 @@ def cloud_links_in(message):
         if isinstance(ent, types.MessageEntityTextUrl):
             text += " " + ent.url
     return {(m.group(0).rstrip(".,;"), m.group(1).lower()) for m in CLOUD_RE.finditer(text)}
+
+
+# Payment details in sale posts (2026-12-13): UPI ids, phone numbers next to
+# pay/contact words, emails, payment-page links. Saved to piracy_payments and
+# drawn on the map, so one UPI id behind many channels shows up.
+UPI_PSP = ("ybl|ibl|axl|apl|yapl|rapl|okaxis|oksbi|okhdfcbank|okicici|okbizaxis|paytm|ptyes|ptsbi|ptaxis|pthdfc|pthdfcbank|upi|ikwik|"
+           "fbl|axisbank|axisb|sbi|icici|hdfcbank|hdfcbankjd|kotak|kkbk|yesbank|yespay|ybl|jupiteraxis|freecharge|waaxis|wahdfcbank|wasbi|"
+           "waicici|naviaxis|superyes|timecosmos|slc|pingpay|kbl|idfcbank|idfcfirst|federal|indus|rbl|aubank|dbs|citi|hsbc|barodampay|cnrb|"
+           "pnb|unionbank|uboi|boi|centralbank|mahb|abfspay|airtel|jio|postbank|dlb|ezeepay|pockets|mbk|paytmbank|abcdicici|zoicici|"
+           "tapicici|goaxb|axb|oneyes|yescred|rmhdfcbank|cmsidfc|ratn|equitas|fam|amazonpay|apay|gpay|okpay|nsdl|jsb|sib|tjsb|dcb|csbpay|ubi")
+UPI_RE = re.compile(r"(?<![\w.@-])([a-z0-9][a-z0-9._-]{1,60}@(?:" + UPI_PSP + r"))(?![\w.@-])", re.I)
+UPI_PAY_RE = re.compile(r"upi://pay\?[^\s]*?\bpa=([^&\s]+)", re.I)
+EMAIL_RE = re.compile(r"(?<![\w.+-])([a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,10})(?![\w-])", re.I)
+PHONE_RE = re.compile(r"(?<![\d+@.\w])(?:\+?91[\s-]?|0)?([6-9]\d{4})[\s-]?(\d{5})(?![\d@])")
+WA_RE = re.compile(r"(?:wa\.me|api\.whatsapp\.com/send\?phone=)/?\+?(?:91)?([6-9]\d{9})\b", re.I)
+PAYLINK_RE = re.compile(r"(?:https?://)?(?:www\.)?((?:rzp\.io/(?:l|i|rzp)/[\w-]+|razorpay\.me/@?[\w.-]+|pages\.razorpay\.com/[\w/-]+|"
+                        r"cosmofeed\.com/vp/[\w-]+|superprofile\.bio/[\w/-]+|imjo\.in/[\w-]+|instamojo\.com/@?[\w/-]+|paytm\.me/[\w-]+|"
+                        r"topmate\.io/[\w/-]+|phon\.pe/[\w-]+|p\.paytm\.me/[\w/-]+|payu\.in/[\w/-]+|u\.payu\.in/[\w-]+|graphy\.com/[\w/-]+|"
+                        r"exlyapp\.com/[\w/-]+|tagmango\.com/[\w/-]+|buymeacoffee\.com/[\w-]+|stripe\.com/[\w/-]+|buy\.stripe\.com/[\w-]+))", re.I)
+PAY_WORDS_RE = re.compile(r"\b(pay|payment|paid|upi|gpay|g-pay|google\s?pay|phonepe|phone\s?pe|paytm|qr|scan|whats\s?app|wa|call|contact|"
+                          r"dm|inbox|buy|purchase|price|fee|fees|rs\.?|inr|order|admin|msg|message)\b|₹", re.I)
+EMAIL_SKIP = ("example.com", "telegram.org", "t.me")
+
+
+def payments_in(text, own_domains=()):
+    """[(kind, value, context)] in one post. Phones and emails only next to a
+    pay/contact word, so ordinary numbers in lecture posts are left alone."""
+    text = text or ""
+    out = {}
+    paywords = bool(PAY_WORDS_RE.search(text))
+    for m in UPI_PAY_RE.finditer(text):
+        v = re.sub(r"%40", "@", m.group(1), flags=re.I).lower()
+        if "@" in v:
+            out[v] = ("upi", m.start())
+    for m in UPI_RE.finditer(text):
+        out.setdefault(m.group(1).lower(), ("upi", m.start()))
+    for m in PAYLINK_RE.finditer(text):
+        out.setdefault(m.group(1).rstrip("/.").lower(), ("paylink", m.start()))
+    for m in WA_RE.finditer(text):
+        out.setdefault(m.group(1), ("phone", m.start()))
+    if paywords:
+        for m in PHONE_RE.finditer(text):
+            out.setdefault(m.group(1) + m.group(2), ("phone", m.start()))
+        for m in EMAIL_RE.finditer(text):
+            v = m.group(1).lower()
+            dom = v.split("@", 1)[1]
+            if v in out or re.fullmatch(r"(?:" + UPI_PSP + r")", dom.split(".")[0], re.I) and "." not in dom:
+                continue
+            if any(dom == d or dom.endswith("." + d) for d in tuple(own_domains) + EMAIL_SKIP):
+                continue
+            out.setdefault(v, ("email", m.start()))
+    res = []
+    for v, (kind, at) in out.items():
+        ctx = re.sub(r"\s+", " ", text[max(0, at - 80): at + 80]).strip()
+        res.append((kind, v, ctx))
+    return res
+
+
+try:
+    import cv2 as _cv2
+    import numpy as _np
+except Exception:
+    _cv2 = None
+
+
+def qr_payments(image_bytes):
+    """UPI ids in a payment QR code image; [] without opencv."""
+    if not _cv2 or not image_bytes:
+        return []
+    try:
+        img = _cv2.imdecode(_np.frombuffer(image_bytes, _np.uint8), _cv2.IMREAD_COLOR)
+        if img is None:
+            return []
+        det = _cv2.QRCodeDetector()
+        ok, texts, _, _ = det.detectAndDecodeMulti(img)
+        texts = list(texts) if ok else []
+        if not texts:
+            t, _, _ = det.detectAndDecode(img)
+            texts = [t] if t else []
+        out = []
+        for t in texts:
+            for kind, v, _ in payments_in(t or ""):
+                if kind in ("upi", "paylink"):
+                    out.append((kind, v))
+        return out
+    except Exception:
+        return []
 
 
 def credits_in(text):
@@ -585,13 +678,45 @@ class Supabase:
             print("fingerprints not saved")
 
     def save_run(self, row):
-        """One row per run with per-term numbers, for /team's search-term stats."""
+        """One row per run with per-term numbers and the scan report."""
         try:
-            r = self.http.post("/piracy_scan_runs", content=json.dumps(row), headers={"Prefer": "return=minimal"})
+            r = self.http.post("/piracy_scan_runs", content=json.dumps(row, default=str), headers={"Prefer": "return=minimal"})
+            if r.status_code >= 300 and "report" in row:
+                print("scan report not saved (run the radar SQL); saving the run without it")
+                r = self.http.post("/piracy_scan_runs", content=json.dumps({k: v for k, v in row.items() if k != "report"}, default=str),
+                                   headers={"Prefer": "return=minimal"})
             if r.status_code >= 300:
                 print("run stats not saved (piracy_scan_runs table missing?)")
         except Exception:
             print("run stats not saved")
+
+    def has_table(self, table):
+        try:
+            return self.http.get("/" + table, params={"select": "*", "limit": "1"}).status_code == 200
+        except Exception:
+            return False
+
+    def patch(self, table, match, values):
+        """Update rows matching {column: value}; False if it failed."""
+        try:
+            params = {k: "eq." + str(v) for k, v in match.items()}
+            r = self.http.patch("/" + table, params=params, content=json.dumps(values, default=str), headers={"Prefer": "return=minimal"})
+            return r.status_code < 300
+        except Exception:
+            return False
+
+    def insert(self, table, rows, ignore_conflict=None):
+        if not rows:
+            return True
+        try:
+            params = {"on_conflict": ignore_conflict} if ignore_conflict else {}
+            pref = "resolution=ignore-duplicates,return=minimal" if ignore_conflict else "return=minimal"
+            r = self.http.post("/" + table, params=params, content=json.dumps(rows, default=str), headers={"Prefer": pref})
+            if r.status_code >= 300:
+                print(f"{table} not saved ({r.status_code}): run its SQL in supabase/schema.sql")
+            return r.status_code < 300
+        except Exception:
+            return False
 
 
 async def pause():
@@ -602,10 +727,14 @@ class Stop(Exception):
     pass
 
 
+CALLS = {"n": 0}          # Telegram account calls made this run (for the scan report)
+
+
 async def call(coro_fn, *a, **kw):
     """Run a Telegram call; short FloodWaits are waited out, long ones end the run."""
     for _ in range(2):
         try:
+            CALLS["n"] += 1
             res = await coro_fn(*a, **kw)
             await pause()
             return res
@@ -732,22 +861,35 @@ async def scan():
     canon = lambda k: alias.get(k, k)
     old_edges = db.all_rows("piracy_edges", "src,dst,kind")
     pirates = set()
-    for row in db.all_rows("piracy_reports", "link"):
+    log_status = {}       # key -> statuses of its takedown log rows
+    for row in db.all_rows("piracy_reports", "link,status"):
         k = key_of_link(row.get("link"))
         if k:
             pirates.add(canon(k))
+            log_status.setdefault(canon(k), set()).add(row.get("status") or "")
     cleared = set()       # finds the team marked "Not piracy": never a known pirate
-    for row in db.all_rows("piracy_candidates", "link,status"):
+    cand_rows = db.all_rows("piracy_candidates", "id,link,status,score,reasons,sample_links,file_names,first_seen_at,last_seen_at")
+    cand_by_link = {r["link"]: r for r in cand_rows if r.get("link")}
+    cand_status = {}      # key -> find status
+    for row in cand_rows:
         k = key_of_link(row.get("link"))
+        if k:
+            cand_status[canon(k)] = row.get("status")
         if k and row.get("status") in ("confirmed", "pending", "hold"):  # notice sent, act later, or investigating
             pirates.add(canon(k))
         elif k and row.get("status") == "dismissed":
             cleared.add(canon(k))
     # Members of pirate networks made in /team count as confirmed too.
-    for row in db.all_rows("piracy_network_members", "link"):
-        k = key_of_link(row.get("link"))
+    net_state = {n["id"]: n for n in db.all_rows("piracy_networks", "id,name,state")}
+    members = db.all_rows("piracy_network_members", "network_id,key,link,kind")
+    nets_of = {}          # key -> network ids it is a member of
+    for row in members:
+        k = key_of_link(row.get("link")) or (row.get("key") if re.match(r"^(user|pay|credit|invite|tg|u):", row.get("key") or "") else None)
         if k:
-            pirates.add(canon(k))
+            nets_of.setdefault(canon(k), set()).add(row.get("network_id"))
+            if (row.get("kind") or "") in ("channel", "group", "invite", "") or k.startswith(("u:", "tg:", "invite:")):
+                pirates.add(canon(k))
+    pirates = {k for k in pirates if not k.startswith(("user:", "pay:", "credit:"))}
     confirmed = set(pirates)  # log, confirmed / act later / on hold, networks: the only chats terms are learned from
     # Earlier high scorers count only with TAAI evidence: links alone spread
     # into other brands' piracy (the first network run, 2026-12-12).
@@ -757,6 +899,162 @@ async def scan():
     own = {"u:" + u for u in OWN_USERNAMES}
     pirates -= own | cleared
     confirmed -= own | cleared
+
+    # Watch list (2026-12-13): every known pirate is read again on a schedule
+    # (high daily, normal every 3 days, low weekly) instead of a random pick,
+    # and from the second read on only its new posts are read.
+    watch_ok = db.has_table("piracy_watch")
+    watch_rows = db.all_rows("piracy_watch", "*") if watch_ok else []
+    watch = {r["key"]: r for r in watch_rows}
+    watch_by_tg = {str(r["tg_id"]): r for r in watch_rows if r.get("tg_id")}
+    watch_by_name = {(r.get("username") or "").lower(): r for r in watch_rows if r.get("username")}
+    hold_nets = {nid for nid, n in net_state.items() if n.get("state") == "investigating"}
+    live_nets = {nid for nid, n in net_state.items() if n.get("state") != "closed"}
+
+    def priority_of(k, wrow=None):
+        n = old_nodes.get(k) or {}
+        if n.get("restricted"):
+            p = "low"
+        elif (log_status.get(k) and log_status[k] - {"removed"}) or cand_status.get(k) in ("confirmed", "pending", "hold") \
+                or (nets_of.get(k, set()) & live_nets):
+            p = "high"
+        elif log_status.get(k):
+            p = "low"     # every log row says removed: a weekly look for a comeback
+        else:
+            p = "normal"
+        if wrow and (wrow.get("quiet_reads") or 0) >= 3 and p != "low":
+            p = "normal" if p == "high" else "low"
+        return p
+
+    def why_watched(k):
+        if log_status.get(k):
+            return "in the takedown log"
+        if cand_status.get(k) in ("confirmed", "pending", "hold"):
+            return {"confirmed": "confirmed find", "pending": "act later", "hold": "on hold"}[cand_status[k]]
+        if nets_of.get(k):
+            return "in a pirate network"
+        return f"{B} evidence seen earlier"
+
+    def parse_ts(v):
+        try:
+            return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        except Exception:
+            return None
+
+    report = {}           # channel key -> one row of the scan report
+    changes = []          # piracy_changes rows
+    watch_upd = {}        # watch key -> row to save
+    stop_reason = None
+    pay_found = {}        # payment value -> what this run saw
+    qr_reads = 0
+
+    pay_ok = db.has_table("piracy_payments")
+    old_pays = {r["value"]: r for r in db.all_rows("piracy_payments", "*")} if pay_ok else {}
+    own_domains = tuple({re.sub(r"^www\.", "", re.sub(r"^https?://", "", str(v or "")).split("/")[0].split("@")[-1]).lower()
+                         for v in (BRAND.get("website"), BRAND.get("platform_url"), BRAND.get("email")) if v} - {""})
+    watch_due_total = watch_done = 0
+    STRONG = (f"Same file as a {B} file", f"{LMS} file names", "Sale or price post", "Private invite link whose name mentions")
+
+    def save_radar():
+        """Watch list, changes, payments, network additions and triage, after a run."""
+        out = {}
+        if watch_ok and watch_upd:
+            db.save_rows("piracy_watch", list(watch_upd.values()), "key")
+        overdue = 0
+        now_dt2 = datetime.now(timezone.utc)
+        for r in watch_rows:
+            if r["key"] in watch_upd or r.get("status") != "active":
+                continue
+            nd = parse_ts(r.get("next_due_at"))
+            if nd and nd < now_dt2:
+                overdue += 1
+        out["watch"] = {"ok": watch_ok, "due": watch_due_total, "looked_up": watch_done, "saved": len(watch_upd),
+                        "overdue_left": overdue + max(0, watch_due_total - watch_done)}
+        if changes and db.has_table("piracy_changes"):
+            db.insert("piracy_changes", changes)
+        out["changes"] = len(changes)
+        # Payments: merged with what earlier runs saw.
+        new_pays, pay_rows = [], []
+        for value, pf in pay_found.items():
+            old = old_pays.get(value) or {}
+            chans = {c.get("key"): c for c in (old.get("channels") or []) if isinstance(c, dict)}
+            chans.update(pf["channels"])
+            if not old:
+                new_pays.append(value)
+            pay_rows.append({"value": value, "kind": old.get("kind") or pf["kind"], "from_qr": bool(old.get("from_qr")) or pf["from_qr"],
+                             "channels": list(chans.values())[:50], "sample_post": old.get("sample_post") or pf["sample_post"],
+                             "context": old.get("context") or pf["context"], "seen_count": (old.get("seen_count") or 0) + pf["count"],
+                             "first_seen_at": old.get("first_seen_at") or now_iso, "last_seen_at": now_iso})
+        if pay_ok and pay_rows:
+            db.save_rows("piracy_payments", pay_rows, "value")
+        out["payments"] = {"seen": len(pay_found), "new": new_pays[:50], "qr_read": qr_reads, "qr_on": bool(_cv2)}
+        # A payment id seen in a channel of a pirate network joins that network.
+        adds = []
+        for value, pf in pay_found.items():
+            for ck, c in pf["channels"].items():
+                for nid in nets_of.get(ck, set()) & live_nets:
+                    if ("pay:" + value) in {canon(m.get("key") or "") for m in members if m.get("network_id") == nid}:
+                        continue
+                    adds.append({"network_id": nid, "key": "pay:" + value, "kind": "payment", "label": value, "link": None, "role": None,
+                                 "note": f"Seen by the scanner in {c['link']} ({pf['kind']})", "added_by": "scanner"})
+        uniq_adds = list({(a["network_id"], a["key"]): a for a in adds}.values())
+        if uniq_adds:
+            db.insert("piracy_network_members", uniq_adds, ignore_conflict="network_id,key")
+        out["network_adds"] = [{"network": net_state.get(a["network_id"], {}).get("name"), "value": a["label"]} for a in uniq_adds][:30]
+        # Triage: weak finds still new a week on (and seen again) are set aside;
+        # new finds tied to a network under investigation go on hold.
+        aside, held = [], []
+        for r in cand_rows:
+            if r.get("status") != "new" or not r.get("link"):
+                continue
+            f = found.get(r["link"])
+            reasons = (f or r).get("reasons") or []
+            sc = (f or r).get("score") or 0
+            first, last = parse_ts(r.get("first_seen_at")), (now_dt2 if f else parse_ts(r.get("last_seen_at")))
+            if not first or not last or any(str(x).startswith(STRONG) for x in reasons) or sc >= 8:
+                continue
+            if (now_dt2 - first).days >= WEAK_ASIDE_DAYS and (last - first).total_seconds() >= 86400:
+                if db.patch("piracy_candidates", {"id": r["id"], "status": "new"},
+                            {"status": "aside", "action_by": "scanner", "action_at": now_iso,
+                             "action_note": f"Set aside by the scanner: seen again after {WEAK_ASIDE_DAYS}+ days with no strong {B} evidence (score {sc})"}):
+                    aside.append({"link": r["link"], "score": sc})
+        hold_keys = {k for k, nids in nets_of.items() if nids & hold_nets} | {k for k, st in cand_status.items() if st == "hold"}
+        if hold_keys:
+            for link_, f in found.items():
+                old = cand_by_link.get(link_)
+                if old and old.get("status") != "new":
+                    continue
+                k = canon(key_of_link(link_) or "")
+                if not k or k in hold_keys:
+                    continue
+                via_k = None
+                for x in neighbours.get(k, set()):
+                    if x in hold_keys:
+                        via_k = x; break
+                    if x.startswith(("user:", "credit:", "pay:")):
+                        hit = next((y for y in neighbours.get(x, set()) if y in hold_keys and y != k), None)
+                        if hit:
+                            via_k = f"{x} -> {hit}"; break
+                if via_k and db.patch("piracy_candidates", {"link": link_}, {
+                        "status": "hold", "action_by": "scanner", "action_at": now_iso,
+                        "action_note": f"On hold by the scanner: linked to something under investigation ({via_k})"}):
+                    held.append({"link": link_, "via": via_k})
+        out["set_aside"] = aside[:50]
+        out["held"] = held[:50]
+        if aside or held:
+            print(f"triage: {len(aside)} weak finds set aside, {len(held)} new finds put on hold")
+        print(f"radar: {len(watch_upd)} watch rows, {len(changes)} changes, {len(pay_found)} payment details "
+              f"({len(new_pays)} new), {len(uniq_adds)} added to networks")
+        return out
+
+    def rep_row(key, **cols):
+        r = report.setdefault(key, {"key": key})
+        r.update({k: v for k, v in cols.items() if v is not None})
+        return r
+
+    def change(wkey, link, title, field, old, new):
+        changes.append({"key": wkey, "link": link, "title": title, "field": field,
+                        "old": None if old is None else str(old)[:500], "new": None if new is None else str(new)[:500], "at": now_iso})
     neighbours = {}       # key -> set of keys it is linked with (either way)
     fwd_pairs = set()     # (a, b) where one forwarded posts of the other
     posted_in = {}        # person key -> channels they uploaded or posted files in
@@ -828,6 +1126,13 @@ async def scan():
         if taken_down(ch):
             seen_ids.add(ch.id)
             note_node(key_of(ch), tg_id=str(ch.id), username=getattr(ch, "username", None), title=ch.title, restricted=True)
+            rep_row(key_of(ch), link=chan_link(ch)[0], title=ch.title, via=via, depth=depth, outcome="blocked",
+                    note="blocked by Telegram")
+            wrow = watch_by_tg.get(str(ch.id))
+            if wrow and wrow.get("status") == "active":
+                change(wrow["key"], wrow.get("link"), ch.title, "blocked", None, "blocked by Telegram")
+                watch_upd[wrow["key"]] = {**wrow, "status": "gone", "priority": "low", "every_days": WATCH_DAYS["low"],
+                                          "last_read_at": now_iso, "next_due_at": (datetime.now(timezone.utc) + timedelta(days=WATCH_DAYS["low"])).isoformat()}
             return
         seen_ids.add(ch.id)
         queue.append((ch, depth, via))
@@ -912,11 +1217,86 @@ async def scan():
                 return (datetime.now(timezone.utc) - seen).days < RECHECK_BLOCKED_DAYS
             except Exception:
                 return False
-        known = sorted(n for n in db.known_usernames() if not recently_blocked(n))
-        # A different part of a long list each day; leaves lookups for the
-        # frontier and for following links found while reading.
+        budget = MAX_RESOLVES - MAX_FRONTIER - 15
+        # Watch list first: due channels, highest priority and most overdue first.
+        now_dt = datetime.now(timezone.utc)
+        plan, planned = [], set()
+        for k in sorted(pirates):
+            if not k.startswith("u:") or k in own:
+                continue
+            wrow = watch_by_name.get(k[2:]) or watch.get(k)
+            if wrow is None and (old_nodes.get(k) or {}).get("tg_id"):
+                wrow = watch_by_tg.get(str(old_nodes[k]["tg_id"]))
+            planned.add(id(wrow) if wrow else k)
+            plan.append((k, wrow))
+        for wrow in watch_rows:
+            if id(wrow) not in planned and (wrow.get("kind") or "") != "invite" and (wrow.get("tg_id") or wrow.get("username")):
+                plan.append((None, wrow))
+        due = []
+        for k, wrow in plan:
+            if wrow and wrow.get("status") == "paused":
+                continue
+            if wrow and wrow.get("status") == "gone" and wrow.get("next_due_at") and parse_ts(wrow["next_due_at"]) and parse_ts(wrow["next_due_at"]) > now_dt:
+                continue
+            nk = k or ("u:" + wrow["username"].lower() if wrow.get("username") else wrow["key"])
+            if nk in cleared:
+                continue
+            pr = priority_of(nk, wrow)
+            nd = parse_ts(wrow.get("next_due_at")) if wrow else None
+            if nd and nd > now_dt:
+                continue
+            if not wrow and nk.startswith("u:") and recently_blocked(nk[2:]):
+                continue
+            due.append(({"high": 0, "normal": 1, "low": 2}[pr], nd or datetime(2000, 1, 1, tzinfo=timezone.utc), nk, wrow, pr, random.random()))
+        due.sort(key=lambda d: (d[0], d[1], d[5]))
+        due = [d[:5] for d in due]
+        watch_due_total = len(due)
+        watch_done = 0
+        for rank, nd, nk, wrow, pr in due:
+            if watch_done >= budget or resolves >= MAX_RESOLVES:
+                break
+            watch_done += 1
+            late = (now_dt - nd).days if nd.year > 2000 else None
+            via = f"watch list ({pr}" + (f", due {late} day{'s' if late != 1 else ''} ago)" if late else ", due)" if late == 0 else ", first read)")
+            name = (wrow or {}).get("username") or (nk[2:] if nk.startswith("u:") else None)
+            ent, gone = None, False
+            if name:
+                resolves += 1
+                try:
+                    ent = await call(client.get_entity, name)
+                except (ValueError, errors.UsernameInvalidError, errors.UsernameNotOccupiedError):
+                    gone = True
+                except Stop:
+                    raise
+                except Exception as e:
+                    print("watch lookup failed:", type(e).__name__)
+            if not isinstance(ent, types.Channel) and wrow and wrow.get("tg_id"):
+                # The username changed or went: the id still finds it if this
+                # session has seen the channel before.
+                try:
+                    ent = await call(client.get_entity, types.PeerChannel(int(wrow["tg_id"])))
+                except Stop:
+                    raise
+                except Exception:
+                    ent = None
+            if isinstance(ent, types.Channel):
+                enqueue(ent, 0, via)
+            elif wrow:
+                wk = wrow["key"]
+                if wrow.get("status") != "gone":
+                    change(wk, wrow.get("link"), wrow.get("title"), "gone", "@" + name if name else wrow.get("link"), "no longer found")
+                rep_row(nk, link=wrow.get("link"), title=wrow.get("title"), via=via, outcome="gone", note="username no longer exists" if gone else "not found")
+                watch_upd[wk] = {**wrow, "status": "gone", "priority": "low", "every_days": WATCH_DAYS["low"], "last_read_at": now_iso,
+                                 "next_due_at": (now_dt + timedelta(days=WATCH_DAYS["low"])).isoformat()}
+            else:
+                rep_row(nk, link="https://t.me/" + nk[2:], via=via, outcome="gone", note="username no longer exists" if gone else "not found")
+        print(f"watch list: {watch_due_total} due, {watch_done} looked up")
+        # Then a different part of the other known channels each day; leaves
+        # lookups for the frontier and for following links found while reading.
+        watched_names = {nk[2:] for _, _, nk, _, _ in due if nk.startswith("u:")} | {k[2:] for k, _ in plan if k}
+        known = sorted(n for n in db.known_usernames() if not recently_blocked(n) and n.lower() not in watched_names)
         random.shuffle(known)
-        for name in known[:MAX_RESOLVES - MAX_FRONTIER - 15]:
+        for name in known[:max(0, budget - watch_done)]:
             await resolve(name, 0, "already in the log")
 
         # Network frontier: public channels known pirates link to that haven't
@@ -947,6 +1327,12 @@ async def scan():
             read += 1
             link, uname = chan_link(ch)
             title = ch.title or ""
+            t0, c0, w0 = time.time(), CALLS["n"], PREVIEW["fetches"]
+            wrow = watch_by_tg.get(str(ch.id)) or (watch_by_name.get(uname.lower()) if uname else None)
+            # Read before and fully searched once: only the posts since then.
+            incremental = bool(wrow and wrow.get("last_post_id") and wrow.get("deep_read_at"))
+            outcome, note = None, None
+            deep_now = False
             reasons, score, samples, files = [], 0, [], []
             about, subs = "", getattr(ch, "participants_count", None)
             linked = None
@@ -973,7 +1359,12 @@ async def scan():
 
             msgs = []
             try:
-                recent = await call(client.get_messages, ch, limit=RECENT_POSTS)
+                if incremental:
+                    recent = await call(client.get_messages, ch, limit=NEW_POSTS_LIMIT, min_id=int(wrow["last_post_id"]))
+                    if recent and len(recent) >= NEW_POSTS_LIMIT:
+                        note = f"{NEW_POSTS_LIMIT}+ new posts: only the newest {NEW_POSTS_LIMIT} read"
+                else:
+                    recent = await call(client.get_messages, ch, limit=RECENT_POSTS)
                 msgs.extend(recent or [])
                 # A hub (several coaching brands' courses) or a known pirate:
                 # check its last DEEP_POSTS posts file by file, so a renamed
@@ -986,9 +1377,9 @@ async def scan():
                 # Search inside the chat: the first 8 terms everywhere; in a
                 # suspicious chat every term, file-name words and learned terms.
                 suspicious = hub or key_of(ch) in pirates or score > 0
-                inside_terms = list(dict.fromkeys((terms + FILE_TERMS + learned_use) if suspicious else terms[:8]))
+                inside_terms = [] if incremental else list(dict.fromkeys((terms + FILE_TERMS + learned_use) if suspicious else terms[:8]))
                 via_web = None
-                if not suspicious and uname and getattr(ch, "broadcast", False):
+                if not suspicious and uname and getattr(ch, "broadcast", False) and inside_terms:
                     via_web = await preview_search(web, uname, inside_terms)
                 if via_web is not None:
                     # Searched through the web preview; the matching posts
@@ -1021,16 +1412,18 @@ async def scan():
                     if batch:
                         st["inside"] += len(batch)
                         chan_terms.setdefault(ch.id, set()).add(term)
-                if (hub or key_of(ch) in pirates or score > 0) and deep_reads < MAX_DEEP:
+                if (hub or key_of(ch) in pirates or score > 0) and deep_reads < MAX_DEEP and not incremental:
                     deep_reads += 1
+                    deep_now = True
                     deep = await call(client.get_messages, ch, limit=DEEP_POSTS, wait_time=1)
                     msgs.extend(deep or [])
             except Stop:
                 raise
             except (errors.ChannelPrivateError, errors.ChatAdminRequiredError):
-                pass
+                outcome, note = "private", "posts can't be read without joining"
             except Exception as e:
                 print("read failed:", type(e).__name__)
+                outcome, note = "error", "read failed: " + type(e).__name__
 
             msgs.extend(post_hits.get(ch.id, []))
             uniq = {m.id: m for m in msgs if m}
@@ -1098,6 +1491,7 @@ async def scan():
             trail = set()
             hit_courses = set()
             sample_msgs = []
+            evidence_msgs = []    # every brand post this read (capped): a dated upload record
             for m in uniq.values():
                 text = m.message or ""
                 fname = (m.file.name if m.file and m.file.name else "") or ""
@@ -1124,6 +1518,8 @@ async def scan():
                 if (taai or lyst or fp is not None) and m.file and getattr(m.document, "thumbs", None) and len(thumbs) < MAX_THUMBS:
                     thumbs.append((m, me, f"{link}/{m.id}"))
                 if taai or lyst or fp is not None or (hits and (score > 0 or len(hits) > 1)):
+                    if len(evidence_msgs) < MAX_EVIDENCE_POSTS:
+                        evidence_msgs.append(m)
                     if len(samples) < 6:
                         samples.append(f"{link}/{m.id}")
                         sample_msgs.append(m)
@@ -1157,6 +1553,12 @@ async def scan():
                 score += min(6, 2 * len(hit_courses)); reasons.append(f"{B} course or lesson titles: " + ", ".join(sorted(hit_courses)[:4]))
             if any(r.startswith("Sale") for r in reasons):
                 score += 2
+            # A watched channel read for its new posts only keeps what earlier
+            # reads saw (the evidence doesn't go away because nothing new came).
+            if incremental:
+                prev = old_nodes.get(key_of(ch)) or {}
+                score = max(score, prev.get("score") or 0)
+                reasons += [r for r in (prev.get("reasons") or []) if not r.startswith(("Linked with", "Same uploader", "Posts signed by"))]
             # Everything above is evidence of TAAI content; below, only links.
             taai_score = score
             if depth > 0:
@@ -1184,10 +1586,14 @@ async def scan():
             # admins; their comment group (read next) usually has the same ones.
             suspect = taai_score > 0 or me in pirates or hub
             people = []
+            admins_now = None
             if suspect and getattr(ch, "megagroup", False) and admin_groups < MAX_ADMIN_GROUPS:
                 admin_groups += 1
                 try:
                     admins = await call(client.get_participants, ch, filter=types.ChannelParticipantsAdmins(), limit=50)
+                    if admins is not None:
+                        admins_now = sorted({f"{u.id}|" + (("@" + u.username) if getattr(u, "username", None) else
+                                             " ".join(x for x in [u.first_name, u.last_name] if x) or str(u.id)) for u in admins if not u.bot})
                     for u in admins or []:
                         if u.bot:
                             continue  # group tools (Rose, SangMata...) are admins of thousands of groups
@@ -1239,7 +1645,7 @@ async def scan():
             # they are now; cloud links from its posts (all of them when the
             # channel has TAAI content, else only the TAAI posts).
             if taai_score >= TAAI_MIN and me not in cleared:
-                for m in sample_msgs:
+                for m in (evidence_msgs if me in pirates else sample_msgs):
                     post = f"{link}/{m.id}"
                     snd = getattr(m, "sender", None)
                     fwd = getattr(getattr(m, "forward", None), "chat", None) or getattr(getattr(m, "forward", None), "sender", None)
@@ -1261,6 +1667,33 @@ async def scan():
                     clouds.setdefault(url, {"url": url[:500], "host": host, "channel_link": link, "channel_title": title,
                                             "post_link": f"{link}/{m.id}", "snippet": (m.message or "")[:300], "last_seen_at": now_iso})
 
+            # Payment details (UPI, phone, email, payment pages, payment QR
+            # codes) in the posts of a channel with brand content or a known pirate.
+            pays_here = 0
+            if (taai_score >= TAAI_MIN or me in pirates) and me not in cleared:
+                pay_texts = [(m, m.message or "") for m in uniq.values()] + [(None, about)]
+                for m, text in pay_texts:
+                    got_pay = [(k, v, c, False) for k, v, c in payments_in(text, own_domains)]
+                    if m is not None and _cv2 and qr_reads < MAX_QR and getattr(m, "photo", None) and \
+                            re.search(r"\b(qr|scan|upi|pay|payment|gpay|phonepe|paytm)\b|₹", text, re.I):
+                        qr_reads += 1
+                        try:
+                            img = await call(client.download_media, m, file=bytes)
+                            got_pay += [(k, v, "QR code in a post", True) for k, v in qr_payments(img)]
+                        except Stop:
+                            raise
+                        except Exception:
+                            pass
+                    for kind, value, ctx, from_qr in got_pay:
+                        post = f"{link}/{m.id}" if m is not None else link
+                        pf = pay_found.setdefault(value, {"kind": kind, "from_qr": False, "channels": {}, "sample_post": post, "context": ctx[:300], "count": 0})
+                        pf["from_qr"] = pf["from_qr"] or from_qr
+                        pf["channels"][me] = {"key": me, "link": link, "title": title}
+                        pf["count"] += 1
+                        pays_here += 1
+                        note_node("pay:" + value, title=value, kind="payment")
+                        note_edge(me, "pay:" + value, "payment", post)
+
             # A find needs real TAAI evidence (TAAI_MIN): a post merely
             # mentioning TAAI (3) isn't enough, teachers' own channels do that.
             # Links to pirates only add to its score.
@@ -1274,9 +1707,72 @@ async def scan():
                     "matched_terms": sorted(chan_terms.get(ch.id, [])),
                     "last_seen_at": datetime.now(timezone.utc).isoformat(),
                 }
+                old_c = cand_by_link.get(link)
+                if incremental and old_c:
+                    # New posts only this time: keep the examples saved before.
+                    found[link]["sample_links"] = list(dict.fromkeys(samples + (old_c.get("sample_links") or [])))[:6]
+                    found[link]["file_names"] = list(dict.fromkeys(files + (old_c.get("file_names") or [])))[:6]
                 if depth < MAX_DEPTH:
                     for name in list(trail) + sorted(other_trail - trail):
                         await resolve(name, depth + 1, "linked from " + link)
+
+            # Watch list, change history and the scan report for this channel.
+            try:
+                ids_read = [m.id for m in uniq.values() if getattr(m, "id", None)]
+                last_id = max(ids_read) if ids_read else None
+                prev_last = int(wrow["last_post_id"]) if wrow and wrow.get("last_post_id") else None
+                new_posts = len([i for i in ids_read if prev_last is None or i > prev_last])
+                brand_posts = len(evidence_msgs)
+                is_find = link in found
+                if wrow:
+                    wk = wrow["key"]
+                    if (wrow.get("last_title") or "") and title and title != wrow.get("last_title"):
+                        change(wk, link, title, "title", wrow.get("last_title"), title)
+                    old_u = (wrow.get("last_username") or "").lower()
+                    if (old_u or uname) and old_u != (uname or "").lower():
+                        change(wk, link, title, "username", "@" + wrow["last_username"] if old_u else "(none)", "@" + uname if uname else "(none)")
+                    os_, ns_ = wrow.get("last_subscribers"), subs
+                    if os_ is not None and ns_ is not None and abs(ns_ - os_) >= max(200, 0.25 * os_):
+                        change(wk, link, title, "subscribers", os_, ns_)
+                    if wrow.get("last_about") is not None and about and about.strip() != (wrow.get("last_about") or "").strip():
+                        change(wk, link, title, "about", wrow.get("last_about"), about)
+                    if admins_now is not None and isinstance(wrow.get("last_admins"), list):
+                        added = sorted(set(admins_now) - set(wrow["last_admins"]))
+                        gone_a = sorted(set(wrow["last_admins"]) - set(admins_now))
+                        if added or gone_a:
+                            change(wk, link, title, "admins", ", ".join(a.split("|", 1)[1] for a in gone_a) or None,
+                                   ", ".join(a.split("|", 1)[1] for a in added) or None)
+                    old_bots = {canon(e["dst"]) for e in old_edges if e.get("kind") == "bot" and canon(e["src"]) == me}
+                    new_bots = sorted({d for (sk, d, kd) in edges if kd == "bot" and sk == me and d not in old_bots})
+                    if new_bots and old_bots is not None and wrow.get("last_read_at"):
+                        change(wk, link, title, "bots", None, ", ".join("@" + b[2:] if b.startswith("u:") else b for b in new_bots[:8]))
+                if outcome is None:
+                    outcome = "find" if is_find else "clean"
+                if (me in pirates or wrow or is_find) and me not in cleared and outcome not in ("private", "error") or (wrow and outcome == "private"):
+                    pr = priority_of(me, wrow)
+                    quiet = 0 if brand_posts else ((wrow or {}).get("quiet_reads") or 0) + 1
+                    if wrow and (wrow.get("quiet_reads") or 0) < 3 <= quiet:
+                        pr = priority_of(me, {"quiet_reads": quiet})
+                    wk = (wrow or {}).get("key") or ("tg:" + str(ch.id))
+                    watch_upd[wk] = {
+                        "key": wk, "link": link, "title": title, "username": uname, "tg_id": str(ch.id),
+                        "kind": "channel" if ch.broadcast else "group", "priority": pr, "every_days": WATCH_DAYS[pr],
+                        "reason": why_watched(me) if me in confirmed else ("new find this scan" if is_find and not wrow else (wrow or {}).get("reason") or why_watched(me)),
+                        "status": "active", "last_read_at": now_iso,
+                        "next_due_at": (datetime.now(timezone.utc) + timedelta(days=WATCH_DAYS[pr], hours=-2)).isoformat(),
+                        "deep_read_at": now_iso if deep_now else (wrow or {}).get("deep_read_at"),
+                        "last_post_id": max(x for x in [last_id, prev_last] if x is not None) if (last_id or prev_last) else None,
+                        "last_title": title, "last_username": uname, "last_subscribers": subs,
+                        "last_about": (about or "")[:1000], "last_admins": admins_now if admins_now is not None else (wrow or {}).get("last_admins"),
+                        "quiet_reads": quiet, "last_new_posts": new_posts, "last_brand_posts": brand_posts,
+                    }
+                rep_row(me, link=link, title=title, via=via, depth=depth, outcome=outcome, note=note,
+                        score=score if outcome == "find" else (taai_score or None), new_posts=new_posts if wrow else None,
+                        posts=len(uniq), brand_posts=brand_posts or None, payments=pays_here or None,
+                        incremental=incremental or None, deep=deep_now or None,
+                        calls=CALLS["n"] - c0, web=(PREVIEW["fetches"] - w0) or None, ms=int((time.time() - t0) * 1000))
+            except Exception as e:  # the radar is extra: never lose a scan over it
+                print("radar step failed:", type(e).__name__, str(e)[:160])
 
         # Credits on video thumbnails ("ripped by", @handles, watermarks):
         # the few people who rip the courses, seen through every copy.
@@ -1285,19 +1781,62 @@ async def scan():
         elif thumbs:
             print(f"{len(thumbs)} thumbnails not read (no ANTHROPIC_API_KEY)")
 
-        # Invite links seen in matching posts: peek without joining
-        for h, via in list(invites.items())[:40]:
+        # Invite links seen in matching posts, plus private invite links of
+        # known pirates (watched: title and member count each run), peeked
+        # without joining.
+        peek = list(invites.items())[:40]
+        watched_inv = []
+        for k in sorted(pirates):
+            if k.startswith("invite:") and k[7:] not in invites:
+                watched_inv.append((k[7:], "watch list (private invite link)"))
+        for r in watch_rows:
+            h = (r.get("key") or "")[7:] if (r.get("key") or "").startswith("invite:") else None
+            if h and r.get("status") == "active" and h not in invites and ("invite:" + h) not in pirates and ("invite:" + h) not in cleared:
+                watched_inv.append((h, "watch list (private invite link)"))
+        random.shuffle(watched_inv)
+        peek += watched_inv[:MAX_WATCH_INVITES]
+        for h, via in peek:
+            ik = "invite:" + h
+            wrow = watch.get(ik)
+            ilink = "https://t.me/+" + h
+            expired = False
             try:
                 inv = await call(client, functions.messages.CheckChatInviteRequest(hash=h))
             except Stop:
                 raise
             except (errors.InviteHashExpiredError, errors.InviteHashInvalidError):
-                continue
+                inv, expired = None, True
             except Exception:
+                continue
+            if expired or inv is None:
+                rep_row(ik, link=ilink, via=via, outcome="gone", note="invite link expired or revoked")
+                if wrow and wrow.get("status") != "gone":
+                    change(ik, ilink, wrow.get("title"), "invite", wrow.get("last_title"), "invite link expired or revoked")
+                    watch_upd[ik] = {**wrow, "status": "gone", "last_read_at": now_iso,
+                                     "next_due_at": (datetime.now(timezone.utc) + timedelta(days=WATCH_DAYS["low"])).isoformat()}
                 continue
             title = getattr(inv, "title", None) or getattr(getattr(inv, "chat", None), "title", "") or ""
             subs = getattr(inv, "participants_count", None)
+            if subs is None and getattr(inv, "chat", None) is not None:
+                subs = getattr(inv.chat, "participants_count", None)
             note_node("invite:" + h, title=title or None, kind="invite", subscribers=subs)
+            if ik in pirates or wrow:
+                if wrow:
+                    if wrow.get("last_title") and title and title != wrow["last_title"]:
+                        change(ik, ilink, title, "title", wrow["last_title"], title)
+                    os_ = wrow.get("last_subscribers")
+                    if os_ is not None and subs is not None and abs(subs - os_) >= max(200, 0.25 * os_):
+                        change(ik, ilink, title, "subscribers", os_, subs)
+                pr = priority_of(ik, wrow)
+                watch_upd[ik] = {
+                    "key": ik, "link": ilink, "title": title or (wrow or {}).get("title"), "username": None, "tg_id": None,
+                    "kind": "invite", "priority": pr, "every_days": WATCH_DAYS[pr], "reason": why_watched(ik), "status": "active",
+                    "last_read_at": now_iso, "next_due_at": (datetime.now(timezone.utc) + timedelta(days=WATCH_DAYS[pr], hours=-2)).isoformat(),
+                    "deep_read_at": None, "last_post_id": None, "last_title": title or None, "last_username": None,
+                    "last_subscribers": subs, "last_about": None, "last_admins": None, "quiet_reads": 0,
+                    "last_new_posts": None, "last_brand_posts": None,
+                }
+            rep_row(ik, link=ilink, title=title, via=via, outcome="invite", note=f"{subs} members" if subs is not None else None)
             score = (5 if mentions_taai(title) else 0) + (4 if mentions_manoj(title) else 0) + (2 if course_hits(title) else 0) + 1
             if score >= MIN_SCORE:
                 link = "https://t.me/+" + h
@@ -1309,8 +1848,14 @@ async def scan():
                 }
     except Stop as e:
         print(str(e))
+        stop_reason = str(e)
     finally:
         db.save(list(found.values()))
+        try:
+            radar = save_radar()
+        except Exception as e:
+            print("radar not saved:", type(e).__name__, str(e)[:200])
+            radar = {}
         db.save_graph(nodes, edges)
         db.save_fingerprints(list(new_fps.values()))
         db.save_rows("piracy_captures", list(captures.values()), "post_link", keep_first=True)
@@ -1339,9 +1884,15 @@ async def scan():
                 print("learned terms:", ", ".join(r["term"] for r in new_terms.values()))
         elif new_terms:
             print(f"{len(new_terms)} terms could be learned, but piracy_learned_terms doesn't exist yet (run its SQL)")
+        unread = [{"link": chan_link(c)[0], "title": c.title, "via": v} for c, _, v in queue[:100]]
+        rows = sorted(report.values(), key=lambda r: ({"find": 0, "gone": 1, "blocked": 2, "private": 3, "error": 4, "invite": 5}.get(r.get("outcome"), 6), -(r.get("score") or 0)))
         db.save_run({
             "duration_s": int(time.time() - started), "candidates": len(found), "lookups": resolves,
             "post_searches": post_searches, "term_stats": term_stats,
+            "report": {"v": 1, "brand": B, "channels": rows[:400], "unread": unread, "unread_count": len(queue), "stop": stop_reason,
+                       "calls": CALLS["n"], "preview": dict(PREVIEW), "deep_reads": deep_reads,
+                       "captures": len(captures), "clouds": len(clouds), "network": {"nodes": len(nodes), "edges": len(edges)},
+                       **radar},
         })
         await client.disconnect()
         await web.aclose()

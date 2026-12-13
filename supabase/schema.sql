@@ -1973,3 +1973,74 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_drafts TO service_role;
 -- details, saved from /team > Piracy > Settings over the built-in defaults
 -- (netlify/functions/lib/piracy-brand-default.json). Read by the scanner too.
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_brand JSONB;
+
+-- Piracy radar (2026-12-13): scan reports, a watch list with due dates,
+-- change history, payment details seen in pirate posts, dismissed network
+-- suggestions. Written by the scanner, read in /team > Piracy > Review.
+ALTER TABLE piracy_scan_runs ADD COLUMN IF NOT EXISTS report JSONB;
+
+CREATE TABLE IF NOT EXISTS piracy_watch (
+  key              TEXT PRIMARY KEY,     -- tg:<channel id>, else u:<username> or invite:<hash>
+  link             TEXT,
+  title            TEXT,
+  username         TEXT,
+  tg_id            TEXT,
+  kind             TEXT,                 -- channel | group | invite
+  priority         TEXT NOT NULL DEFAULT 'normal',   -- high (daily) | normal (3 days) | low (weekly)
+  every_days       INTEGER NOT NULL DEFAULT 3,
+  reason           TEXT,
+  status           TEXT NOT NULL DEFAULT 'active',   -- active | gone | paused
+  last_read_at     TIMESTAMPTZ,
+  next_due_at      TIMESTAMPTZ,
+  deep_read_at     TIMESTAMPTZ,
+  last_post_id     BIGINT,
+  last_title       TEXT,
+  last_username    TEXT,
+  last_subscribers INTEGER,
+  last_about       TEXT,
+  last_admins      JSONB,
+  quiet_reads      INTEGER NOT NULL DEFAULT 0,
+  last_new_posts   INTEGER,
+  last_brand_posts INTEGER,
+  added_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS piracy_watch_due ON piracy_watch (next_due_at);
+ALTER TABLE piracy_watch ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_watch TO service_role;
+
+CREATE TABLE IF NOT EXISTS piracy_changes (
+  id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  key    TEXT NOT NULL,          -- piracy_watch.key
+  link   TEXT,
+  title  TEXT,
+  field  TEXT NOT NULL,          -- title | username | subscribers | about | admins | bots | gone | invite
+  old    TEXT,
+  new    TEXT,
+  at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS piracy_changes_key ON piracy_changes (key, at DESC);
+CREATE INDEX IF NOT EXISTS piracy_changes_at ON piracy_changes (at DESC);
+ALTER TABLE piracy_changes ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_changes TO service_role;
+
+CREATE TABLE IF NOT EXISTS piracy_payments (
+  value         TEXT PRIMARY KEY,      -- lowercased UPI id, 10-digit phone, email or payment link
+  kind          TEXT NOT NULL,         -- upi | phone | email | paylink
+  from_qr       BOOLEAN NOT NULL DEFAULT false,
+  channels      JSONB NOT NULL DEFAULT '[]'::jsonb,   -- [{key, link, title}]
+  sample_post   TEXT,
+  context       TEXT,
+  seen_count    INTEGER NOT NULL DEFAULT 0,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE piracy_payments ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_payments TO service_role;
+
+CREATE TABLE IF NOT EXISTS piracy_suggestions_dismissed (
+  sig  TEXT PRIMARY KEY,               -- sorted channel keys of the suggested group
+  by_email TEXT,
+  at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE piracy_suggestions_dismissed ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_suggestions_dismissed TO service_role;

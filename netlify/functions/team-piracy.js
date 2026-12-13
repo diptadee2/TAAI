@@ -58,7 +58,7 @@ export async function handler(event, context) {
     } catch (e) { /* table not added yet */ }
     let runs = [];
     try {
-      const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('*')
+      const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
         .order('ran_at', { ascending: false }).limit(60);
       if (!rErr) runs = r || [];
     } catch (e) { /* table not added yet */ }
@@ -189,7 +189,7 @@ export async function handler(event, context) {
 
   if (event.httpMethod === 'PATCH' && body.candidate) {
     // pending = piracy, act later; hold = investigation going on (2026-12-13).
-    if (!body.id || !['new', 'pending', 'hold', 'confirmed', 'dismissed'].includes(body.status)) return json(400, { error: 'id and a valid status required' });
+    if (!body.id || !['new', 'pending', 'hold', 'confirmed', 'dismissed', 'aside'].includes(body.status)) return json(400, { error: 'id and a valid status required' });
     const { data: before } = await supabase.from('piracy_candidates').select('*').eq('id', body.id).maybeSingle();
     if (body.status === 'confirmed' && before && before.status === 'hold') return json(409, { error: 'This find is on hold for an investigation. Release the hold first.', hold: true });
     const patch = { status: body.status, reviewed_at: body.status === 'new' ? null : new Date().toISOString() };
