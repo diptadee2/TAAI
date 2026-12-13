@@ -2335,6 +2335,26 @@ html body #root .quiz-subs + .ts-plan-btn { margin-top: 24px; }
 html body #root .ts-plans-footer a { display: inline-flex !important; align-items: center; gap: 5px; border-bottom: 0 !important; text-decoration: none !important; }
 html body #root .ts-plans-footer a .mail-us-t { border-bottom: 2px solid var(--nb-ink); line-height: 1.25; }
 </style>
+<style>
+html body #root .feat-f .frk-short { display: none; }
+/* Phones: rank card was 743px tall vs 450-550 for its swipe-row neighbours, leaving empty space under
+   them (2026-12-14, "unnecessary negative space"). Rank number and its chip share a line, the
+   leaderboard shows the rows around "you", tighter gaps. */
+@media (max-width: 600px) {
+  html body #root .features-bento > .feat-f.feat-f { gap: 14px; }
+  html body #root .feat-f .frk-air { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 8px; margin-top: 4px; }
+  html body #root .feat-f .frk-air > .feat-rank-cap { grid-column: 1 / -1; justify-self: start; }
+  html body #root .feat-f .frk-air > .frk-delta { justify-self: start; }
+  html body #root .feat-f .frk-air .feat-rank-num { font-size: 46px !important; }
+  html body #root .feat-f .frk-long { display: none; }
+  html body #root .feat-f .frk-short { display: inline; }
+  html body #root .feat-f .feat-rank-board > .feat-rank-row:nth-child(2),
+  html body #root .feat-f .feat-rank-board > .feat-rank-row:nth-child(3) { display: none !important; }
+}
+@media (max-width: 360px) {
+  html body #root .feat-f .frk-air > .frk-delta { grid-column: 1 / -1; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -2849,7 +2869,7 @@ function RankTrend() {
   const last = RANK_TREND.length - 1;
   return (
     <div className="frk-trend">
-      <div className="feat-rank-cap">Your rank among TAAI students, test by test</div>
+      <div className="feat-rank-cap"><span className="frk-long">Your rank among TAAI students, test by test</span><span className="frk-short">Your rank, test by test</span></div>
       <svg className="frk-chart" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label="Rank among TAAI students goes from 214 after test 1 to 4 after test 6">
         {[100, 10].map(g => (
           <g key={g}>
@@ -3020,7 +3040,7 @@ function Features() {
           <div className="feat feat-f fade-in" ref={rankRef}>
             <div className="frk-main">
               <div className="feat-title">Rank among TAAI students</div>
-              <div className="feat-desc">See how you rank among every TAAI student who attempted the same test, and watch yourself climb test after test.</div>
+              <div className="feat-desc"><span className="frk-long">See how you rank among every TAAI student who attempted the same test, and watch yourself climb test after test.</span><span className="frk-short">See where you rank among TAAI students in every test.</span></div>
               <div className="frk-air">
                 <div className="feat-rank-cap">Your rank, this test</div>
                 <div className="feat-rank-num">#{rankNum.toLocaleString('en-IN')}</div>
