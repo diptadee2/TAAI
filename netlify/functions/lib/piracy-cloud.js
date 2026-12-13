@@ -60,7 +60,7 @@ async function checkOnce(url, timeoutMs) {
     if (r.status === 404) return { status: 'removed', note: 'Google Drive: not found (deleted)' };
     if (/accounts\.google\.com/.test(r.url)) return { status: 'unchecked', note: 'Google Drive: sign-in needed (access restricted or removed)' };
     if (/violat\w* (of )?our Terms of Service|in violation of our Terms/i.test(r.text)) return { status: 'removed', note: 'Google Drive: blocked for breaking its terms' };
-    if (r.status === 200 && / - Google (Drive|Docs|Sheets|Slides)$/i.test(titleOf(r.text))) return { status: 'up', note: 'Google Drive: still shared (' + titleOf(r.text).replace(/ - Google \w+$/, '').slice(0, 80) + ')' };
+    if (r.status === 200 && / [-–—] Google (Drive|Docs|Sheets|Slides|Forms)$/i.test(titleOf(r.text))) return { status: 'up', note: 'Google Drive: still shared (' + titleOf(r.text).replace(/ [-–—] Google \w+$/, '').slice(0, 80) + ')' };
     return { status: 'unchecked', note: 'Google Drive answered ' + r.status };
   }
   if (/mediafire\.com$/.test(h)) {
