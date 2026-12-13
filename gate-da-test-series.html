@@ -2299,6 +2299,11 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body #root .feat-palette-q.pq-clickable::after { content: ''; position: absolute; inset: -4px; }
 }
 </style>
+<style>
+/* Test Series card: space between the "Test breakdown" box and Enrol now on
+   phones and small tablets too (the 769px+ rule above only covered desktop). 2026-12-13 */
+html body #root .quiz-subs + .ts-plan-btn { margin-top: 24px; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
