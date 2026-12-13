@@ -2728,6 +2728,27 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
   html body #root .prep-projects .prep-ctas:not(#_) { order: 2; }
 }
 </style>
+<style>
+/* Hero buttons (2026-12-13, "make these buttons symmetrical, feel more link
+   buttons and minimal"): Learn more and Free lectures are two equal halves of
+   one row; the syllabus guide is a plain text link under them, as wide as the
+   pair, instead of a boxed card. */
+html body #root .hero-cta { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 440px; }
+html body #root .hero-cta .btn { width: 100%; box-sizing: border-box; justify-content: center; margin: 0; white-space: nowrap; }
+html body #root .hero-guide-link { display: flex !important; align-items: center; gap: 8px !important; width: 100%; max-width: 440px; box-sizing: border-box;
+  padding: 0 !important; margin: -16px 0 28px !important; background: none !important; border: 0 !important; box-shadow: none !important;
+  font-size: 14.5px; font-weight: 600; line-height: 1.4; text-decoration: none !important; transform: none !important; }
+html body #root .hero-guide-link { gap: 10px !important; }
+html body #root .hero-guide-link .hero-guide-new { flex: 0 0 auto; background: var(--nb-ink); color: var(--nb-yellow) !important; font: 700 10.5px/1 'DM Mono', ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; padding: 5px 7px 4px; }
+html body #root .hero-guide-link .hero-guide-text { flex: 1 1 auto; min-width: 0; text-wrap: balance; }
+html body #root .hero-guide-link > svg:last-child { flex: 0 0 auto; width: 15px; height: 15px; transition: transform .2s; }
+html body #root .hero-guide-link { background-image: linear-gradient(var(--nb-ink), var(--nb-ink)) !important; background-repeat: no-repeat !important; background-size: 100% 2px !important; background-position: 0 100% !important; padding-bottom: 6px !important; }
+@media (hover: hover) and (pointer: fine) {
+  html body #root .hero-guide-link:hover { box-shadow: none !important; transform: none !important; }
+  html body #root .hero-guide-link:hover > svg:last-child { transform: translateX(4px); }
+}
+@media (max-width: 380px) { html body #root .hero-cta { gap: 8px; } html body #root .hero-cta .btn-lg { padding-left: 10px !important; padding-right: 10px !important; font-size: 14px !important; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -3008,7 +3029,7 @@ function Hero() {
               <span className="swap-hover">Machine Learning</span>
             </a>
           </div>
-          <a href="/blogs/gate-da-syllabus-2027" className="hero-guide-link"><Icon.Book size={15} /> New: GATE DA 2027 syllabus & subject-wise weightage guide <Icon.ArrowRight size={13} /></a>
+          <a href="/blogs/gate-da-syllabus-2027" className="hero-guide-link"><span className="hero-guide-new">New</span><span className="hero-guide-text">GATE DA 2027 syllabus & subject‑wise weightage guide</span><Icon.ArrowRight size={15} /></a>
         </div>
 
         <div className="hero-visual" style={{ display: 'flex', flexDirection: 'column', gap: 20, aspectRatio: 'unset', justifySelf: 'end', alignSelf: 'center' }}>
