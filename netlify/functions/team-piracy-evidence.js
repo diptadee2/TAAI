@@ -126,7 +126,7 @@ async function checkLinks(s, who, body) {
   const started = Date.now();
   const results = await pool(links, 8, async (link) => {
     if (Date.now() - started > 7500) return { link, status: 'error', note: 'Not checked (out of time), try again' };
-    const r = await checkTgLink(link, null, 6000);
+    const r = await checkTgLink(link, null, 6000, started + 8500);
     return { link, status: r.status, note: r.note };
   });
   const at = new Date().toISOString();

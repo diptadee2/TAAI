@@ -10,6 +10,7 @@
 //          Adds or updates one log row per link (a link reported again keeps
 //          its row: times_reported +1, last_reported_on / notice_label updated).
 // POST   /api/team-piracy {action:'check', ids?} -> runs the Telegram check now
+// POST   /api/team-piracy {action:'check_clouds', urls?} -> cloud links still up? (new/reported ones, or urls)
 // PATCH  /api/team-piracy {id, status?, notes?}  -> manual status / notes
 // DELETE /api/team-piracy?id=<uuid>
 import { getSupabase, json, requireAdmin } from './lib/supabase.js';
@@ -19,6 +20,7 @@ import { holdConflict } from './lib/piracy-hold.js';
 import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
 import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
+import { checkCloudLinks } from './lib/piracy-cloud.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
 
@@ -79,6 +81,16 @@ export async function handler(event, context) {
     try {
       const { data: cl, error: clErr } = await supabase.from('piracy_cloud_links').select('*').order('first_seen_at', { ascending: false }).limit(1000);
       if (!clErr) { clouds = cl || []; cloudsReady = true; }
+      // Latest "still up?" result per cloud link (2026-12-13), from the shared check history.
+      if (cloudsReady && clouds.length) {
+        const { data: ck, error: ckErr } = await supabase.from('piracy_link_checks').select('link, status, note, checked_at')
+          .not('link', 'like', 'https://t.me/%').order('checked_at', { ascending: false }).limit(3000);
+        if (!ckErr) {
+          const last = new Map();
+          for (const c of ck || []) if (!last.has(c.link)) last.set(c.link, c);
+          clouds.forEach(c => { const x = last.get(c.url); if (x) c.check = { status: x.status, note: x.note, at: x.checked_at }; });
+        }
+      }
     } catch (e) { /* table not added yet */ }
     // Search terms the scanner learned from confirmed pirate chats (2026-12-13).
     let learned = [], learnedReady = false;
@@ -114,6 +126,15 @@ export async function handler(event, context) {
       await piracyAudit(supabase, actorOf(auth), 'links_checked', ids ? ids.length + ' links' : 'all links', { ids, result: summarize(result) });
       return json(200, result);
     } catch (e) { return json(500, { error: e.message }); }
+  }
+
+  if (event.httpMethod === 'POST' && body.action === 'check_clouds') {
+    try {
+      const urls = Array.isArray(body.urls) ? body.urls.filter(u => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, 40) : null;
+      const r = await checkCloudLinks(supabase, { urls, budgetMs: 8000, actor: actorOf(auth) });
+      await piracyAudit(supabase, actorOf(auth), 'cloud_links_checked', r.checked + ' of ' + r.total + ' cloud links', { up: r.up, removed: r.removed, unchecked: r.unchecked, error: r.error });
+      return json(200, r);
+    } catch (e) { return json(/piracy_link_checks/.test(e.message) ? 409 : 500, { error: e.message }); }
   }
 
   if (event.httpMethod === 'POST' && body.action === 'add') {

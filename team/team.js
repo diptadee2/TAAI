@@ -8623,7 +8623,7 @@
     network_created: 'Created a pirate network', network_changed: 'Changed a pirate network', network_deleted: 'Deleted a pirate network',
     network_member_added: 'Added to a pirate network', network_member_removed: 'Removed from a pirate network',
     draft_created: 'Started a notice draft', draft_sent: 'Marked a notice as sent', draft_discarded: 'Discarded a notice draft', draft_reopened: 'Reopened a notice draft'
-  };
+  , brand_changed: 'Brand profile changed', cloud_links_checked: 'Cloud links checked'};
   // Network (2026-12-12): who forwards from, links to or looks like whom
   // (team-piracy-graph.js, lib/piracy-graph.js). Drawn with a small force
   // layout in the browser, no library.
@@ -9655,6 +9655,18 @@
     document.querySelectorAll('.js-ev-open-scanner').forEach(function (b) {
       b.addEventListener('click', function () { p.sub = 'evidence'; p.ev.view = 'scanner'; p.ev.q = b.getAttribute('data-link'); p.msg = null; render(); window.scrollTo(0, 0); });
     });
+    var cc = document.getElementById('pir-cloud-check');
+    if (cc) cc.addEventListener('click', function () {
+      p.cloudChecking = true; p.error = null; render();
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'check_clouds' }) }).then(function (r) {
+        var byUrl = {}; (r.results || []).forEach(function (x) { byUrl[x.url] = x; });
+        var at = new Date().toISOString();
+        (p.clouds || []).forEach(function (c) { var x = byUrl[c.url]; if (!x) return; c.check = { status: x.status, note: x.note, at: at }; if (x.status === 'removed' && (c.status === 'new' || c.status === 'reported')) c.status = 'removed'; });
+        p.cloudChecking = false;
+        p.msg = 'Checked ' + r.checked + ' of ' + r.total + ' cloud links: ' + r.up + ' still up, ' + r.removed + ' removed, ' + r.unchecked + " can't be confirmed" + (r.error ? ', ' + r.error + ' failed' : '') + (r.checked < r.total ? '. Press again for the rest.' : '.');
+        render();
+      }).catch(function (err) { p.cloudChecking = false; p.error = err.message; render(); });
+    });
     var cf = document.getElementById('pir-cloud-filter');
     if (cf) cf.addEventListener('change', function () { p.cloudFilter = cf.value; render(); });
     document.querySelectorAll('.js-pir-cloud').forEach(function (b) {
@@ -9877,14 +9889,16 @@
       '<div class="field-hint" style="margin-bottom:8px;">Google Drive, Mega, TeraBox and similar links found in pirate posts. Each one can be reported to that service as well as to Telegram (Google Drive: the Report form button; others: the copyright or DMCA page linked in the service\'s site footer). Open it first: it may be dead or not ' + escapeHtml(pirB().name) + '\'s.</div>' +
       '<div class="chal-toolbar"><select id="pir-cloud-filter">' + [['new', 'New'], ['reported', 'Reported'], ['removed', 'Removed'], ['ignored', 'Not ours / dead']].map(function (o) {
         return '<option value="' + o[0] + '"' + (f === o[0] ? ' selected' : '') + '>' + o[1] + ' (' + (counts[o[0]] || 0) + ')</option>';
-      }).join('') + '</select></div>' +
+      }).join('') + '</select>' +
+        (counts['new'] + counts.reported ? '<button type="button" class="btn" id="pir-cloud-check"' + (p.cloudChecking ? ' disabled' : '') + '>' + (p.cloudChecking ? 'Checking…' : 'Still up? Check new and reported') + '</button>' : '') + '</div>' +
+      '<div class="field-hint" style="margin:-4px 0 8px;">Checked from outside every morning after the Telegram links: Google Drive, Mega, MediaFire, Dropbox and pixeldrain can be confirmed; a removed link moves to Removed by itself. TeraBox and others can\'t be confirmed from outside.</div>' +
       (list.length ? '<div class="students-table-wrap"><table class="students-table sitedata-table"><thead><tr><th>Link</th><th>Found in</th><th>First seen</th><th></th></tr></thead><tbody>' +
         list.map(function (c) {
           var rep2 = cloudReportUrl(c.host);
           return '<tr><td class="pir-link-cell"><div class="pir-name">' + escapeHtml(c.host) + '</div><a href="' + escapeHtml(c.url) + '" target="_blank" rel="noopener noreferrer nofollow">' + escapeHtml(c.url.replace(/^https?:\/\//, '').slice(0, 70)) + '</a>' +
               (c.snippet ? '<div class="field-hint">' + escapeHtml(c.snippet.slice(0, 140)) + '</div>' : '') + '</td>' +
             '<td>' + escapeHtml(c.channel_title || '') + '<div class="field-hint"><a href="' + escapeHtml(c.post_link || c.channel_link) + '" target="_blank" rel="noopener noreferrer">post</a></div></td>' +
-            '<td>' + escapeHtml(fmtIstDateTime(c.first_seen_at)) + '</td>' +
+            '<td>' + escapeHtml(fmtIstDateTime(c.first_seen_at)) + (c.check ? '<div class="field-hint"><span class="ev-live" style="--c:' + ({ up: '#dc2626', removed: '#16a34a' }[c.check.status] || '#78716c') + '">' + escapeHtml({ up: 'Still up', removed: 'Removed', unchecked: "Can't confirm", error: 'Check failed' }[c.check.status] || c.check.status) + '</span> ' + escapeHtml(fmtIstDateTime(c.check.at)) + '<br>' + escapeHtml(c.check.note || '') + '</div>' : '') + '</td>' +
             '<td class="pir-actions">' + (rep2 ? '<a class="btn btn-small" href="' + rep2 + '" target="_blank" rel="noopener noreferrer">Report form</a>' : '') +
               [['reported', 'Reported'], ['removed', 'Removed'], ['ignored', 'Not ours'], ['new', 'Back to new']].filter(function (o) { return o[0] !== c.status; }).map(function (o) {
                 return '<button type="button" class="btn btn-small js-pir-cloud" data-url="' + escapeHtml(c.url) + '" data-status="' + o[0] + '">' + o[1] + '</button>';

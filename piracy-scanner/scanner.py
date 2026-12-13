@@ -402,6 +402,42 @@ def person_word_in(text):
     return any(p and p in t for p in (norm(x).split()[0] for x in BRAND.get("people", []) if norm(x).split()))
 
 
+# ── Web preview search (2026-12-13) ────────────────────────────────────────
+# Public broadcast channels can be searched through Telegram's web preview
+# (https://t.me/s/<name>?q=<term>) with no account at all. For channels that
+# don't look suspicious, the routine in-chat searches go through the preview
+# and only the matching posts are then fetched with ONE account call, instead
+# of one account search per term. That saves most of the account's calls, so
+# Telegram slows it down less. When the preview is off (most pirate channels
+# turn it off), the account searches as before.
+PREVIEW_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+MAX_PREVIEW_FETCHES = 1200   # web pages read per run
+PREVIEW_PAUSE = (0.3, 0.8)
+PREVIEW = {"fetches": 0, "channels": 0, "saved": 0, "off": 0}
+POST_RE = re.compile(r'data-post="([A-Za-z0-9_]{4,32})/(\d+)"')
+
+
+async def preview_search(web, uname, terms):
+    """{term: [post ids]} from the web preview, or None if it can't be used
+    (preview off, out of page reads, or Telegram didn't answer)."""
+    out = {}
+    for i, term in enumerate(terms):
+        if PREVIEW["fetches"] >= MAX_PREVIEW_FETCHES:
+            return out if i else None
+        try:
+            r = await web.get(f"https://t.me/s/{uname}", params={"q": term})
+        except Exception:
+            return out if i else None
+        PREVIEW["fetches"] += 1
+        if r.status_code != 200:
+            if i == 0:
+                PREVIEW["off"] += 1
+            return out if i else None
+        out[term] = sorted({int(n) for u, n in POST_RE.findall(r.text) if u.lower() == uname.lower()})[:POSTS_PER_SEARCH]
+        await asyncio.sleep(random.uniform(*PREVIEW_PAUSE))
+    return out
+
+
 class Supabase:
     def __init__(self):
         self.http = httpx.Client(
@@ -744,6 +780,7 @@ async def scan():
     fps = db.fingerprints()   # size in bytes -> file name it was learned from
     new_fps = {}
     deep_reads = 0
+    web = httpx.AsyncClient(timeout=10, headers={"user-agent": PREVIEW_UA, "accept-language": "en"}, follow_redirects=False)
     print(f"fingerprints: {len(fps)} known {B} files")
     nodes = {}            # key -> row to save
     edges = {}            # (src, dst, kind) -> row to save
@@ -949,8 +986,34 @@ async def scan():
                 # Search inside the chat: the first 8 terms everywhere; in a
                 # suspicious chat every term, file-name words and learned terms.
                 suspicious = hub or key_of(ch) in pirates or score > 0
-                inside_terms = (terms + FILE_TERMS + learned_use) if suspicious else terms[:8]
-                for term in dict.fromkeys(inside_terms):
+                inside_terms = list(dict.fromkeys((terms + FILE_TERMS + learned_use) if suspicious else terms[:8]))
+                via_web = None
+                if not suspicious and uname and getattr(ch, "broadcast", False):
+                    via_web = await preview_search(web, uname, inside_terms)
+                if via_web is not None:
+                    # Searched through the web preview; the matching posts
+                    # (if any) come in one account call.
+                    PREVIEW["channels"] += 1
+                    ids = sorted({i for v in via_web.values() for i in v})[:100]
+                    got = {}
+                    if ids:
+                        for m in (await call(client.get_messages, ch, ids=ids)) or []:
+                            if m:
+                                got[m.id] = m
+                        msgs.extend(got.values())
+                    PREVIEW["saved"] += len(inside_terms) - (1 if ids else 0)
+                    rest = [t for t in inside_terms if t not in via_web]
+                    for term in inside_terms:
+                        st = term_stats.setdefault(term, {"name": 0, "posts": 0, "inside": 0, "finds": 0, "searched": 0})
+                        if term in via_web:
+                            st["searched"] = st.get("searched", 0) + 1
+                            hit = [i for i in via_web[term] if i in got]
+                            if hit:
+                                st["inside"] += len(hit)
+                                chan_terms.setdefault(ch.id, set()).add(term)
+                else:
+                    rest = inside_terms
+                for term in rest:
                     batch = await call(client.get_messages, ch, limit=POSTS_PER_SEARCH, search=term)
                     msgs.extend(batch or [])
                     st = term_stats.setdefault(term, {"name": 0, "posts": 0, "inside": 0, "finds": 0, "searched": 0})
@@ -1281,6 +1344,9 @@ async def scan():
             "post_searches": post_searches, "term_stats": term_stats,
         })
         await client.disconnect()
+        await web.aclose()
+    print(f"web preview: {PREVIEW['channels']} channels searched without the account ({PREVIEW['fetches']} pages, "
+          f"{PREVIEW['saved']} account searches saved), preview off for {PREVIEW['off']}")
     print(f"done in {int(time.time() - started)}s: {len(found)} candidates, {resolves} lookups, {post_searches} post searches, "
           f"network +{len(nodes)} channels / {len(edges)} links saved, {deep_reads} read deeply, {len(new_fps)} new fingerprints, "
           f"{len(captures)} posts saved as evidence, {len(clouds)} cloud links")

@@ -57,6 +57,17 @@ let manifest = { files: [] };
   if (data) manifest = JSON.parse(await data.text());
 }
 const have = new Set(manifest.files.map(f => f.path));
+// A page that doesn't settle is loaded once more after a short wait
+// (2026-12-13): Telegram's pages sometimes hang on a slow asset.
+async function gotoRetry(page, url) {
+  try {
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+  } catch (e) {
+    await new Promise(r => setTimeout(r, 3000));
+    await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+  }
+}
+
 async function saveManifest() {
   manifest.updated_at = new Date().toISOString();
   manifest.files.sort((a, b) => a.path.localeCompare(b.path));
@@ -96,7 +107,7 @@ try {
     if (!m[1].startsWith('c/')) {
       status = 'gone';
       try {
-        await page.goto(`https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`, { waitUntil: 'networkidle', timeout: 30000 });
+        await gotoRetry(page, `https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`);
         const ok = await page.locator('.tgme_widget_message').count() && !(await page.locator('.tgme_widget_message_error').count());
         if (ok) {
           await page.evaluate(({ link, when, rec }) => {
@@ -139,7 +150,7 @@ try {
       else if (chk.status === 'up' || chk.status === 'moved') {
         try {
           const url = type === 'message' ? q.link + '?embed=1&mode=tme' : q.link;
-          await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
+          await gotoRetry(page, url);
           const days = q.report_date ? Math.floor((Date.parse(day) - Date.parse(q.report_date)) / 86400000) : null;
           const lines = ['Captured ' + ist(new Date()) + ' by TAAI from ' + q.link];
           if (q.reason === 'still_up') lines.push('Still up' + (days != null && days >= 0 ? ' ' + days + ' day' + (days === 1 ? '' : 's') + ' after the takedown notice of ' + q.report_date : '') + '. Telegram page check: ' + chk.note);

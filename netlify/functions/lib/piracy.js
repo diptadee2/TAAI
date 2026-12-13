@@ -16,7 +16,7 @@
 import crypto from 'node:crypto';
 
 export const PIRACY_TABLE = 'piracy_reports';
-const UA = 'Mozilla/5.0 (compatible; TAAI-takedown-check/1.0)';
+const UA = 'Mozilla/5.0 (compatible; takedown-check/1.0)';
 
 // Turn anything a person pastes (@user, t.me/user, telegram.me links, Bot-API
 // ids like -1002230080912) into one canonical https://t.me/... link, so the
@@ -72,7 +72,20 @@ function decodeEntities(s) {
 
 // Checks one link. Returns { status, note, title?, subscribers? } where status
 // is 'up' | 'removed' | 'moved' | 'unchecked' | 'error'.
-export async function checkTgLink(link, expectedTitle, timeoutMs = 7000) {
+// One retry (2026-12-13): a slow answer or an odd page from Telegram is
+// usually a blip, so it's asked again once after a short wait (with a
+// shorter timeout) before the check counts as an error.
+// `deadline` (epoch ms): the retry only happens if it can finish before then.
+export async function checkTgLink(link, expectedTitle, timeoutMs = 7000, deadline = null) {
+  const first = await checkTgLinkOnce(link, expectedTitle, timeoutMs);
+  if (first.status !== 'error') return first;
+  if (deadline && Date.now() + 4700 > deadline) return first;
+  await new Promise(res => setTimeout(res, 600));
+  const second = await checkTgLinkOnce(link, expectedTitle, Math.min(timeoutMs, 4000));
+  return second.status === 'error' ? first : second;
+}
+
+async function checkTgLinkOnce(link, expectedTitle, timeoutMs) {
   const type = tgLinkType(link);
   if (type === 'private') return { status: 'unchecked', note: "Private channel, can't be checked from outside" };
   try {
@@ -126,7 +139,7 @@ export async function checkPiracyLinks(supabase, { ids = null, concurrency = 8, 
     while (i < rows.length) {
       const row = rows[i++];
       if (Date.now() - started > budgetMs) { results.skipped++; continue; }
-      const r = await checkTgLink(row.link, row.expected_title);
+      const r = await checkTgLink(row.link, row.expected_title, 7000, started + budgetMs + 4000);
       const patch = { checked_at: new Date().toISOString(), check_note: r.note };
       if (r.status !== 'error') patch.status = r.status;
       if (r.subscribers != null) patch.subscribers = r.subscribers;
