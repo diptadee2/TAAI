@@ -41,8 +41,6 @@
 # it. Deliberately a daily check rather than a single once-a-week firing
 # — self-healing if a run fails, and idempotent either way. See
 # weekly-rank-snapshot.js's own comment for why.
-# Daily check of reported Telegram piracy links (09:00 IST); the weekly
-# 'piracy_status' scheduled post in /team reads the results.
 # Competitor YouTube monitor for /team > Competitors (2026-11-24), every 6 hours.
 [functions."yt-monitor"]
   schedule = "0 */6 * * *"
@@ -61,9 +59,6 @@
 # 20:45 IST).
 [functions."web-monitor"]
   schedule = "15 3,15 * * *"
-
-[functions."piracy-check"]
-  schedule = "30 3 * * *"
 
 # Copies the private 2 AM Club archive into Google Drive once a day
 # (22:30 UTC = 04:00 IST). See netlify/functions/club-archive-drive.js.

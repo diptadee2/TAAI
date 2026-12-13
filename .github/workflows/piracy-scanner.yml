@@ -1,4 +1,4 @@
-# Daily Telegram piracy scan (2026-11-12). Runs piracy-scanner/scanner.py on
+# Telegram piracy scan (2026-11-12), manual only since 2026-12-14. Runs piracy-scanner/scanner.py on
 # GitHub's machines (free), so no server is needed. Finds go to Supabase and
 # show in /team > Piracy > Found. Needs these repository secrets:
 # TG_API_ID, TG_API_HASH, TG_SESSION (from piracy-scanner/login.py),
@@ -6,10 +6,9 @@
 # prints channel names or links in the log.
 name: Piracy scanner
 
+# Manual only (2026-12-14): no daily schedule, run it from the "Run workflow" button.
 on:
-  schedule:
-    - cron: '0 2 * * *'   # 07:30 IST
-  workflow_dispatch: {}    # "Run workflow" button on GitHub
+  workflow_dispatch: {}
 
 jobs:
   scan:
