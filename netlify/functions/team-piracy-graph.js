@@ -6,6 +6,7 @@
 import { getSupabase, json, fetchAllRows } from './lib/supabase.js';
 import { requireSection } from './lib/team-access.js';
 import { buildGraph } from './lib/piracy-graph.js';
+import { loadBrand } from './lib/piracy-brand.js';
 
 export async function handler(event, context) {
   const auth = await requireSection(context, 'piracy');
@@ -39,7 +40,8 @@ export async function handler(event, context) {
       const names = new Map(nets.map(n => [n.id, n.name]));
       members = mem.map(m => Object.assign(m, { network_name: names.get(m.network_id) }));
     } catch (e) { /* tables not added yet */ }
-    return json(200, { ready, graph: buildGraph({ nodes, edges, reports, candidates, members }) });
+    const { brand } = await loadBrand(s);
+    return json(200, { ready, graph: buildGraph({ nodes, edges, reports, candidates, members, brand }) });
   } catch (e) {
     return json(500, { error: e.message });
   }

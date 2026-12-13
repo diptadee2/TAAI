@@ -1967,3 +1967,9 @@ CREATE TABLE IF NOT EXISTS piracy_drafts (
 );
 ALTER TABLE piracy_drafts ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_drafts TO service_role;
+
+-- Anti-piracy brand profile (2026-12-13): the protected brand's name, people,
+-- course titles, own channels, LMS watermark, default search terms and notice
+-- details, saved from /team > Piracy > Settings over the built-in defaults
+-- (netlify/functions/lib/piracy-brand-default.json). Read by the scanner too.
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_brand JSONB;

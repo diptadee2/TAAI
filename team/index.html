@@ -820,6 +820,17 @@
   .pool-add input, .pool-add select { width: 100%; min-width: 0; }
   .pool-sec > summary, .pool-net > summary { text-transform: none; }
   .pool-list > li > .pool-sel { align-self: flex-start; }
+  .pir-tabs-more { display: flex; gap: 2px; padding-left: 10px; }
+  @media (max-width: 600px) { .tabs.subtabs.pir-tabs { flex-wrap: wrap; overflow: visible; } .tabs.pir-tabs .tab-btn { padding-left: 10px; padding-right: 10px; } .pir-tabs-more { padding-left: 0; } }
+  .pir-tabs-more .tab-btn { font-size: 12px; opacity: .8; }
+  .pir-subswitch { display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 18px; }
+  .pir-subswitch button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft, #aaa); cursor: pointer; }
+  .pir-subswitch button.active { background: var(--ink, #eee); color: var(--bg, #111); border-color: var(--ink, #eee); }
+  #brand-save { white-space: nowrap; }
+  .pir-summary { font-size: 13.5px; line-height: 1.6; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  .pir-more { margin: 2px 0 8px; font-size: 13px; }
+  .pir-more > summary { cursor: pointer; color: var(--ink-soft, #aaa); font-size: 12.5px; padding: 2px 0; }
+  .pir-more[open] > summary { margin-bottom: 6px; }
   .pir-selbar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--purple, #a78bfa); border-radius: 10px; background: var(--bg, #111); margin: 0 0 12px; font-size: 13px; }
   .pir-draftbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
   .pir-modal { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }

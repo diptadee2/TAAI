@@ -1,0 +1,171 @@
+{
+ "_comment": "Default anti-piracy brand profile. /team > Piracy > Settings saves changes over this (site_settings.piracy_brand). Read by the scanner (piracy-scanner/scanner.py), the server (netlify/functions/lib/piracy-brand.js) and /team.",
+ "name": "TAAI",
+ "full_name": "TAAI (Tomorrow's Architect of AI)",
+ "owner_name": "Manoj Kumar",
+ "owner_title": "Proprietor",
+ "email": "support@taai.live",
+ "website": "https://taai.live",
+ "platform_url": "https://learn.taai.live/learn",
+ "content": "paid GATE DA course content",
+ "works": "TAAI's paid GATE DA (Data Science and Artificial Intelligence) courses: recorded lectures, PDFs, notes and tests",
+ "about": "an online GATE Data Science and AI exam preparation company in India",
+ "address": "",
+ "aliases": [
+  "TAAI"
+ ],
+ "people": [
+  "Manoj Kumar"
+ ],
+ "context_words": [
+  "gate",
+  "da"
+ ],
+ "course_titles": [
+  "linear algebra -gate da",
+  "probability -gate da",
+  "statistics - gate da",
+  "calculus and optimization -gate da",
+  "maths +ml bundle",
+  "mathematics bundle -gate da",
+  "gate da maths practice quizzes",
+  "gate da ml&ai practice quizzes",
+  "taai full length tests",
+  "say hi to ml",
+  "hello to machine learning",
+  "linear algebra p.o.v",
+  "solution existence-1",
+  "imp concept of matrix multiplication",
+  "complete analysis of ab",
+  "rank - 1 representation of svd",
+  "computational cost of gaussian elimination",
+  "grouping & distribution",
+  "why do we need counting",
+  "basics - 1 (optional - use for revision)",
+  "module 4 and 5 combined notes",
+  "mixed subject wise tests(mini flts)",
+  "cse portion test series (gate da)",
+  "taai - gate da",
+  "tomorrow's architect of ai"
+ ],
+ "file_words": [
+  "Lecture",
+  "Linear Algebra",
+  "Probability",
+  "Calculus",
+  "Machine Learning",
+  "Data Structures"
+ ],
+ "lms_name": "Learnyst",
+ "lms_marks": [
+  "lyst"
+ ],
+ "price_hints": [
+  "25k"
+ ],
+ "own_channels": [
+  "manojgateda",
+  "manoj_gate_dsai"
+ ],
+ "search_terms": [
+  "TAAI",
+  "TAAI GATE",
+  "TAAI GATE DA",
+  "Taai course",
+  "TAAI Manoj",
+  "Manoj Kumar GATE DA",
+  "GATE DA 2027 course",
+  "GATE DA 2028 course",
+  "GATE DA full course free",
+  "Maths ML Bundle GATE DA",
+  "Linear Algebra -GATE DA",
+  "Probability -GATE DA",
+  "Statistics - GATE DA",
+  "Calculus and Optimization -GATE DA",
+  "GATE DA Maths Practice Quizzes",
+  "TAAI Full Length Tests",
+  "Say Hi to ML"
+ ],
+ "other_brands": [
+  "unacademy",
+  "physics wallah",
+  "physicswallah",
+  "pw skills",
+  "gate wallah",
+  "go classes",
+  "goclasses",
+  "applied roots",
+  "appliedroots",
+  "made easy",
+  "ace academy",
+  "byjus",
+  "byju's",
+  "scaler",
+  "parakram",
+  "knowledge gate",
+  "ravindrababu",
+  "ravula",
+  "the gate academy",
+  "gateforum",
+  "testbook",
+  "eckovation",
+  "coding ninjas",
+  "codingninjas",
+  "geeksforgeeks",
+  "gfg",
+  "campusx",
+  "krish naik",
+  "ineuron",
+  "upgrad",
+  "great learning",
+  "simplilearn",
+  "edureka",
+  "udemy",
+  "coursera",
+  "pw gate",
+  "kreatryx",
+  "ies master"
+ ],
+ "courses": [
+  [
+   "https://learn.taai.live/learn/Maths--ML---AI-Bundle---GATE-2026",
+   "Maths + ML Bundle"
+  ],
+  [
+   "https://learn.taai.live/learn/batch/GATE-2028",
+   "GATE 2028 Full Course"
+  ],
+  [
+   "https://learn.taai.live/learn/batch/GATE-2027/content",
+   "GATE 2027 Full Course"
+  ],
+  [
+   "https://learn.taai.live/learn/Mathematics-Course-by-manoj-sir-gate-2026-gateda",
+   "Mathematics Bundle"
+  ],
+  [
+   "https://learn.taai.live/learn/Probability",
+   "Probability"
+  ],
+  [
+   "https://learn.taai.live/learn/Linear-Algebra--Mathematics-",
+   "Linear Algebra"
+  ],
+  [
+   "https://learn.taai.live/learn/Statistics",
+   "Statistics"
+  ],
+  [
+   "https://learn.taai.live/learn/Calculus-and-Optimization",
+   "Calculus and Optimization"
+  ],
+  [
+   "https://learn.taai.live/learn/Python-Programming",
+   "Python Programming"
+  ],
+  [
+   "https://learn.taai.live/learn/Test-Series",
+   "Test Series"
+  ]
+ ]
+}

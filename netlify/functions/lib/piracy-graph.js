@@ -5,16 +5,12 @@
 // channels that never say "TAAI" but sit next to known pirates.
 // Pure function, no database access: team-piracy-graph.js feeds it rows.
 import { identityOf, buildFamilies } from './piracy-reupload.js';
+import { mergeBrand, evidencePrefixes, ownKeys } from './piracy-brand.js';
 
-// TAAI's own Telegram: never a pirate or a suspect. Keep in step with
-// OWN_USERNAMES in piracy-scanner/scanner.py.
-export const OWN_KEYS = new Set(['u:manojgateda', 'u:manoj_gate_dsai']);
+// The brand's own Telegram (never a pirate or a suspect) and the reasons that
+// are evidence of its content come from the brand profile (lib/piracy-brand.js,
+// the same profile the scanner uses). Links alone spread into other brands' piracy.
 const MAX_NODES = 400;
-// Reasons that are evidence of TAAI content. Keep in step with TAAI_EVIDENCE
-// in piracy-scanner/scanner.py. Links alone spread into other brands' piracy.
-const TAAI_EVIDENCE = ['TAAI in the channel', 'Manoj Kumar in the channel', 'Posts mention TAAI', 'Sale or price post mentioning TAAI',
-  'TAAI course or lesson titles', 'Same file as a TAAI file', 'Learnyst file names with TAAI'];
-const hasTaai = (reasons) => (reasons || []).some(r => TAAI_EVIDENCE.some(t => String(r).startsWith(t)));
 
 // Log identities use c:<id> for t.me/c/<id>; the scanner uses tg:<id> (same id).
 const toKey = (id) => (id && id.startsWith('c:') ? 'tg:' + id.slice(2) : id);
@@ -25,7 +21,11 @@ const linkOf = (k, username) => (username ? 'https://t.me/' + username : k.start
 // video thumbnails: the same credit across channels ties the copies together.
 const typeOf = (k, kind) => (k.startsWith('credit:') ? 'credit' : kind === 'bot' || /^u:\w*bot$/i.test(k) ? 'bot' : kind === 'user' || k.startsWith('user:') ? 'person' : 'channel');
 
-export function buildGraph({ nodes = [], edges = [], reports = [], candidates = [], members = [] }) {
+export function buildGraph({ nodes = [], edges = [], reports = [], candidates = [], members = [], brand = null }) {
+  const B = brand || mergeBrand(null);
+  const OWN_KEYS = ownKeys(B);
+  const EVIDENCE = evidencePrefixes(B);
+  const hasTaai = (reasons) => (reasons || []).some(r => EVIDENCE.some(t => String(r).startsWith(t)));
   const alias = new Map();
   nodes.forEach(n => {
     if (n.key.startsWith('user:')) { if (n.username) alias.set('u:' + n.username.toLowerCase(), n.key); }

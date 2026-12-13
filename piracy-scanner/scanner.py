@@ -100,7 +100,7 @@ POSTS_PER_SEARCH = 30
 # every search term is used, plus these file-name words (2026-12-13): TAAI
 # files are often posted with no TAAI wording at all, and whatever they bring
 # up is matched against the file fingerprints and TAAI evidence as usual.
-FILE_TERMS = ["Lecture", "Linear Algebra", "Probability", "Calculus", "Machine Learning", "Data Structures"]
+FILE_TERMS = []           # brand profile "file_words" (set by apply_brand)
 # Learned terms (2026-12-13, piracy_learned_terms): distinctive file names and
 # hashtags of TAAI posts in CONFIRMED pirate chats (takedown log or marked
 # confirmed), searched inside suspicious chats on later runs. A term that
@@ -127,37 +127,17 @@ CREDIT_RE = re.compile(CREDIT_WORDS + r"\s*[:\-–=]?\s*(@?[A-Za-z0-9_][\w .&-]{
 
 # Other coaching brands: a channel sharing several of them is a piracy hub,
 # where TAAI files can sit renamed among everyone else's.
-OTHER_BRANDS = ["unacademy", "physics wallah", "physicswallah", "pw skills", "gate wallah", "go classes", "goclasses",
-                "applied roots", "appliedroots", "made easy", "ace academy", "byjus", "byju's", "scaler", "parakram",
-                "knowledge gate", "ravindrababu", "ravula", "the gate academy", "gateforum", "testbook", "eckovation",
-                "coding ninjas", "codingninjas", "geeksforgeeks", "gfg", "campusx", "krish naik", "ineuron", "upgrad",
-                "great learning", "simplilearn", "edureka", "udemy", "coursera", "pw gate", "kreatryx", "ies master"]
+OTHER_BRANDS = []         # brand profile "other_brands"
 MAX_DEPTH = 2
 PAUSE = (1.5, 3.5)         # seconds between Telegram calls
 MAX_POST_SEARCHES = 5      # "search public posts" per run (the account gets 10 free a day; leave 5 for manual use)
 
 # Used when /team has no search terms saved (site_settings.piracy_terms).
-DEFAULT_TERMS = [
-    "TAAI", "TAAI GATE", "TAAI GATE DA", "Taai course", "TAAI Manoj", "Manoj Kumar GATE DA",
-    "GATE DA 2027 course", "GATE DA 2028 course", "GATE DA full course free",
-    "Maths ML Bundle GATE DA", "Linear Algebra -GATE DA", "Probability -GATE DA",
-    "Statistics - GATE DA", "Calculus and Optimization -GATE DA",
-    "GATE DA Maths Practice Quizzes", "TAAI Full Length Tests", "Say Hi to ML",
-]
+DEFAULT_TERMS = []        # brand profile "search_terms"
 
 # Words that only score when they appear together with a TAAI/Manoj mention,
 # because on their own they are common in every GATE channel.
-COURSE_HINTS = [
-    "linear algebra -gate da", "probability -gate da", "statistics - gate da",
-    "calculus and optimization -gate da", "maths +ml bundle", "mathematics bundle -gate da",
-    "gate da maths practice quizzes", "gate da ml&ai practice quizzes", "taai full length tests",
-    "say hi to ml", "hello to machine learning", "linear algebra p.o.v", "solution existence-1",
-    "imp concept of matrix multiplication", "complete analysis of ab", "rank - 1 representation of svd",
-    "computational cost of gaussian elimination", "grouping & distribution", "why do we need counting",
-    "basics - 1 (optional - use for revision)", "module 4 and 5 combined notes",
-    "mixed subject wise tests(mini flts)", "cse portion test series (gate da)",
-    "taai - gate da", "tomorrow's architect of ai",
-]
+COURSE_HINTS = []         # brand profile "course_titles" (lowercased)
 
 # "l" is deliberately NOT mapped to "i": it would turn the common word "taal" into "taai".
 LOOKALIKE = str.maketrans({"1": "i", "!": "i", "|": "i", "@": "a", "4": "a", "0": "o", "$": "s"})
@@ -176,21 +156,28 @@ def squash(text):
 
 
 def mentions_taai(text):
-    """True for TAAI, T*AI, T.A.A.I, T A A I, TAA1, ta@i … but not for words that
-    merely contain the letters (checked on word-ish boundaries first)."""
+    """True for the brand name (TAAI), T*AI, T.A.A.I, T A A I, TAA1, ta@i ... but
+    not for words that merely contain the letters (checked on word-ish
+    boundaries first). Built from the brand profile's aliases (apply_brand)."""
     n = norm(text).translate(LOOKALIKE)
-    if re.search(r"(?<![a-z])t[\W_]{0,2}a[\W_]{0,2}a[\W_]{0,2}i(?![a-z])", n):
+    if any(r.search(n) for r in BRAND_RE["spaced"]):
         return True
     # A symbol standing in for a letter (T*AI, T#AI, TA*I), only counted next
-    # to GATE/DA/Manoj so a stray "t*ai" elsewhere doesn't match.
-    if re.search(r"(?<![a-z])(t[*#_.\-]{1,2}a?a?[*#_.\-]?i|ta[*#_.\-]{1,2}a?i)(?![a-z])", n) and re.search(r"gate|\bda\b|manoj", n):
+    # to a context word or a person's first name (GATE/DA/Manoj for TAAI).
+    if BRAND_RE["context"] and any(r.search(n) for r in BRAND_RE["symbol"]) and BRAND_RE["context"].search(n):
         return True
-    return "taaigate" in squash(text) or "taaimanoj" in squash(text)
+    sq = squash(text)
+    return any(c in sq for c in BRAND_RE["joined"])
 
 
 def mentions_manoj(text):
+    """The brand's person (Manoj Kumar) next to a context word or the brand name.
+    Returns the person's name, or None."""
     s = squash(text)
-    return "manojkumar" in s and ("gate" in s or "da" in s or "taai" in s)
+    for name, sq in BRAND_RE["people"]:
+        if sq in s and any(w in s for w in BRAND_RE["near"]):
+            return name
+    return None
 
 
 def course_hits(text):
@@ -203,7 +190,7 @@ AT_RE = re.compile(r"(?<![\w@])@([A-Za-z0-9_]{5,32})")
 SKIP_USERNAMES = {"joinchat", "share", "addstickers", "proxy", "iv", "s", "c"}
 # TAAI's own Telegram (lowercase usernames; both confirmed 2026-12-12). Never flagged: the first real run
 # (2026-12-12) listed @ManojGateDA, the group the website links to, as a find.
-OWN_USERNAMES = {"manojgateda", "manoj_gate_dsai"}
+OWN_USERNAMES = set()     # brand profile "own_channels" (lowercase)
 
 
 def taken_down(ch):
@@ -245,8 +232,7 @@ def key_of_link(link):
 
 # Reasons that are evidence of TAAI content (not just links to pirates, and
 # not Learnyst file names alone: many creators sell through Learnyst).
-TAAI_EVIDENCE = ("TAAI in the channel", "Manoj Kumar in the channel", "Posts mention TAAI", "Sale or price post mentioning TAAI",
-                 "TAAI course or lesson titles", "Same file as a TAAI file", "Learnyst file names with TAAI")
+TAAI_EVIDENCE = ()        # set by apply_brand (evidence_prefixes)
 
 
 def has_taai_evidence(reasons):
@@ -274,7 +260,7 @@ def credits_in(text):
         v = re.split(r"[\n|,;]| {2,}| (?:join|for|on|in|and|at|from)\b", v, maxsplit=1, flags=re.I)[0].strip(" .-&")
         if v.startswith("@") and re.fullmatch(r"@[A-Za-z0-9_]{5,32}", v):
             out.add(("u", v[1:]))
-        elif not v.startswith("@") and 3 <= len(v) <= 40 and not mentions_taai(v) and "manoj" not in v.lower():
+        elif not v.startswith("@") and 3 <= len(v) <= 40 and not mentions_taai(v) and not person_word_in(v):
             out.add(("credit", v))
     return out
 
@@ -325,6 +311,97 @@ def learnable_terms(fname, text):
     return keep
 
 
+# ── Brand profile (2026-12-13) ─────────────────────────────────────────────
+# Everything specific to the brand being protected (its name, people, course
+# titles, own channels, LMS watermark, default search terms) comes from one
+# profile: netlify/functions/lib/piracy-brand-default.json, with whatever
+# /team > Piracy > Settings saved (site_settings.piracy_brand) on top. Reason
+# texts carry the brand name; evidence_prefixes() must match the server's
+# (lib/piracy-brand.js).
+BRAND_DEFAULT_PATH = os.path.join(HERE, "..", "netlify", "functions", "lib", "piracy-brand-default.json")
+BRAND = {}
+B = "TAAI"
+LMS = "Learnyst"
+LMS_MARKS = ()
+PRICE_HINT_RE = None
+BRAND_RE = {"spaced": [], "symbol": [], "context": None, "joined": [], "people": [], "near": []}
+BRAND_LIST_FIELDS = ("aliases", "people", "context_words", "course_titles", "file_words", "lms_marks", "price_hints",
+                     "own_channels", "search_terms", "other_brands")
+
+
+def merge_brand(saved):
+    base = json.load(open(BRAND_DEFAULT_PATH, encoding="utf-8"))
+    out = dict(base)
+    for k, v in (saved or {}).items():
+        if k.startswith("_") or k not in base:
+            continue
+        if k in BRAND_LIST_FIELDS:
+            v = [str(x).strip() for x in (v or []) if str(x).strip()] if isinstance(v, list) else None
+            if v:
+                out[k] = v
+        elif k == "courses":
+            if isinstance(v, list) and v:
+                out[k] = v
+        elif isinstance(v, str) and (v.strip() or k == "address"):
+            out[k] = v.strip()
+    return out
+
+
+def evidence_prefixes(b):
+    name = b["name"]
+    return tuple([f"{name} in the channel"] + [f"{p} in the channel" for p in b["people"]] + [
+        f"Posts mention {name}", f"Sale or price post mentioning {name}", f"{name} course or lesson titles",
+        f"Same file as a {name} file", f"{b['lms_name']} file names with {name}"])
+
+
+def apply_brand(saved=None):
+    global BRAND, B, LMS, LMS_MARKS, PRICE_HINT_RE, FILE_TERMS, OTHER_BRANDS, DEFAULT_TERMS, COURSE_HINTS
+    global TAAI_EVIDENCE, OWN_USERNAMES, GENERIC_WORDS
+    b = merge_brand(saved)
+    BRAND, B, LMS = b, b["name"], b["lms_name"] or "LMS"
+    LMS_MARKS = tuple(m.lower() for m in b["lms_marks"])
+    PRICE_HINT_RE = re.compile("|".join(re.escape(h) for h in b["price_hints"]), re.I) if b["price_hints"] else None
+    FILE_TERMS = list(b["file_words"])
+    OTHER_BRANDS = [x.lower() for x in b["other_brands"]]
+    DEFAULT_TERMS = list(b["search_terms"])
+    COURSE_HINTS = [norm(x) for x in b["course_titles"]]
+    TAAI_EVIDENCE = evidence_prefixes(b)
+    OWN_USERNAMES = {x.lower().lstrip("@") for x in b["own_channels"]}
+    GENERIC_WORDS = GENERIC_WORDS | {w.lower() for w in b["context_words"]}
+    sep, sym = r"[\W_]{0,2}", r"[*#_.\-]"
+    firsts = [norm(p).split()[0] for p in b["people"] if norm(p).split()]
+    ctx = [w.lower() for w in b["context_words"]] + firsts
+    BRAND_RE["context"] = re.compile("|".join((r"\b" + re.escape(w) + r"\b") if len(w) <= 3 else re.escape(w) for w in ctx)) if ctx else None
+    spaced, symbol, joined = [], [], []
+    for alias in b["aliases"]:
+        letters = [c for c in squash(alias)]
+        if len(letters) < 3:
+            continue
+        if len(letters) >= 7:
+            joined.append("".join(letters))      # long names: anywhere, letters only
+            continue
+        spaced.append(re.compile(r"(?<![a-z])" + sep.join(letters) + r"(?![a-z])"))
+        alts = []
+        for i in range(1, len(letters) - 1):
+            alts.append("".join(letters[:i]) + sym + "{1,2}" + "".join(c + "?" for c in letters[i:-1]) + sym + "?" + letters[-1])
+        symbol.append(re.compile(r"(?<![a-z])(" + "|".join(alts) + r")(?![a-z])"))
+        joined += ["".join(letters) + squash(w) for w in [w for w in b["context_words"] if len(w) >= 4] + firsts]
+    BRAND_RE.update(spaced=spaced, symbol=symbol, joined=joined)
+    BRAND_RE["people"] = [(p, squash(p)) for p in b["people"] if len(squash(p)) >= 5]
+    BRAND_RE["near"] = [squash(w) for w in b["context_words"] if squash(w)] + [squash(a) for a in b["aliases"] if squash(a)]
+    return b
+
+
+def has_lms_mark(text):
+    t = (text or "").lower()
+    return any(m in t for m in LMS_MARKS)
+
+
+def person_word_in(text):
+    t = (text or "").lower()
+    return any(p and p in t for p in (norm(x).split()[0] for x in BRAND.get("people", []) if norm(x).split()))
+
+
 class Supabase:
     def __init__(self):
         self.http = httpx.Client(
@@ -342,6 +419,16 @@ class Supabase:
             return terms or DEFAULT_TERMS
         except Exception:
             return DEFAULT_TERMS
+
+    def brand(self):
+        """Saved brand profile (site_settings.piracy_brand), or None."""
+        try:
+            r = self.http.get("/site_settings", params={"id": "eq.main", "select": "piracy_brand"})
+            rows = r.json() if r.status_code == 200 else []
+            v = rows[0].get("piracy_brand") if rows else None
+            return v if isinstance(v, dict) else None
+        except Exception:
+            return None
 
     def learned_terms(self):
         """Active learned terms, most useful first; [] if the table isn't there yet."""
@@ -567,6 +654,7 @@ async def scan():
     if not (API_ID and API_HASH and SUPABASE_URL and SUPABASE_KEY):
         sys.exit("Missing or wrong values in .env: fill in TG_API_ID (numbers only), TG_API_HASH, TG_PHONE, SUPABASE_URL and SUPABASE_SERVICE_KEY.")
     db = Supabase()
+    apply_brand(db.brand())
     terms = db.terms()
     if SESSION:
         client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)
@@ -574,10 +662,10 @@ async def scan():
         if not await client.is_user_authorized():
             sys.exit("TG_SESSION is no longer logged in. Run login.py again and update the secret.")
     else:
-        client = TelegramClient(os.path.join(HERE, "taai-scanner"), API_ID, API_HASH)
+        client = TelegramClient(os.path.join(HERE, os.environ.get("TG_SESSION_FILE", "taai-scanner")), API_ID, API_HASH)
         await client.start(phone=PHONE)
     started = time.time()
-    print(f"scan started, {len(terms)} terms")
+    print(f"scan started for {B}, {len(terms)} terms")
 
     queue = []            # (entity, depth, via)
     seen_ids = set()
@@ -656,7 +744,7 @@ async def scan():
     fps = db.fingerprints()   # size in bytes -> file name it was learned from
     new_fps = {}
     deep_reads = 0
-    print(f"fingerprints: {len(fps)} known TAAI files")
+    print(f"fingerprints: {len(fps)} known {B} files")
     nodes = {}            # key -> row to save
     edges = {}            # (src, dst, kind) -> row to save
     print(f"network: {len(old_nodes)} channels, {len(old_edges)} links, {len(pirates)} known pirates")
@@ -841,9 +929,10 @@ async def scan():
 
             name_text = f"{title} {uname or ''} {about}"
             if mentions_taai(name_text):
-                score += 5; reasons.append("TAAI in the channel name or description")
-            if mentions_manoj(name_text):
-                score += 4; reasons.append("Manoj Kumar in the channel name or description")
+                score += 5; reasons.append(f"{B} in the channel name or description")
+            who = mentions_manoj(name_text)
+            if who:
+                score += 4; reasons.append(f"{who} in the channel name or description")
 
             msgs = []
             try:
@@ -924,10 +1013,10 @@ async def scan():
                     blob = (m.message or "") + " " + ((m.file.name if m.file and m.file.name else "") or "")
                     hits = course_hits(blob)
                     fsize = (m.file.size or 0) if m.file else 0
-                    taai_post = (mentions_taai(blob) or mentions_manoj(blob) or ("lyst" in blob.lower() and score > 0) or (hits and (score > 0 or len(hits) > 1))
+                    taai_post = (mentions_taai(blob) or mentions_manoj(blob) or (has_lms_mark(blob) and score > 0) or (hits and (score > 0 or len(hits) > 1))
                                  or (fsize >= FP_MIN_BYTES and fsize in fps))
                     # A TAAI file, or a sale post: not someone merely talking about TAAI.
-                    sells = re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b|\bdm\b|25k", m.message or "", re.I)
+                    sells = re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b|\bdm\b", m.message or "", re.I) or (PRICE_HINT_RE and PRICE_HINT_RE.search(m.message or ""))
                     upload = taai_post and (m.file or sells)
                     if upload or (m.file and me in pirates):
                         note_edge(note_person(sid.user_id, getattr(m, "sender", None)), me, "uploaded" if upload else "posted", sample)
@@ -952,11 +1041,11 @@ async def scan():
                 blob = text + " " + fname
                 taai = mentions_taai(blob) or mentions_manoj(blob)
                 hits = course_hits(blob)
-                lyst = "lyst" in fname.lower() and (score > 0 or taai or bool(hits))  # Learnyst + TAAI context
+                lyst = has_lms_mark(fname) and (score > 0 or taai or bool(hits))  # LMS watermark (Learnyst "lyst") + brand context
                 size = (m.file.size or 0) if m.file else 0
                 fp = fps.get(size) if size >= FP_MIN_BYTES else None
                 if fp is not None:
-                    reasons.append("Same file as a TAAI file seen before" + (f" ({fp[:60]})" if fp else "") + ", even if renamed")
+                    reasons.append(f"Same file as a {B} file seen before" + (f" ({fp[:60]})" if fp else "") + ", even if renamed")
                 # Learn: a file whose NAME is clearly TAAI's (not just a caption).
                 if size >= FP_MIN_BYTES and fp is None and (lyst or mentions_taai(fname) or course_hits(fname)):
                     new_fps[size] = {"size_bytes": size, "name": fname[:200], "duration_s": int(getattr(m.file, "duration", 0) or 0) or None,
@@ -978,8 +1067,8 @@ async def scan():
                     if fname and len(files) < 6:
                         files.append(fname)
                     hit_courses.update(hits)
-                    if taai and re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b|25k", text, re.I):
-                        reasons.append("Sale or price post mentioning TAAI")
+                    if taai and (re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b", text, re.I) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text))):
+                        reasons.append(f"Sale or price post mentioning {B}")
                     trail |= links_in(m)
                     if m.fwd_from and isinstance(getattr(m.fwd_from, "from_id", None), types.PeerChannel):
                         try:
@@ -991,18 +1080,18 @@ async def scan():
                         except Exception:
                             pass
                 if lyst:
-                    reasons.append("Learnyst file names with TAAI (lyst…)")
+                    reasons.append(f"{LMS} file names with {B}" + (f" ({LMS_MARKS[0]}…)" if LMS_MARKS else ""))
                 if taai:
-                    reasons.append("Posts mention TAAI")
+                    reasons.append(f"Posts mention {B}")
 
-            if any("Posts mention TAAI" == r for r in reasons):
+            if any(f"Posts mention {B}" == r for r in reasons):
                 score += 3
-            if any(r.startswith("Learnyst") for r in reasons):
+            if any(r.startswith(f"{LMS} file names") for r in reasons):
                 score += 4
-            if any(r.startswith("Same file as a TAAI file") for r in reasons):
+            if any(r.startswith(f"Same file as a {B} file") for r in reasons):
                 score += 6
             if hit_courses:
-                score += min(6, 2 * len(hit_courses)); reasons.append("TAAI course or lesson titles: " + ", ".join(sorted(hit_courses)[:4]))
+                score += min(6, 2 * len(hit_courses)); reasons.append(f"{B} course or lesson titles: " + ", ".join(sorted(hit_courses)[:4]))
             if any(r.startswith("Sale") for r in reasons):
                 score += 2
             # Everything above is evidence of TAAI content; below, only links.
@@ -1151,7 +1240,7 @@ async def scan():
                 link = "https://t.me/+" + h
                 found[link] = {
                     "link": link, "kind": "invite", "title": title, "username": None, "tg_id": None,
-                    "subscribers": subs, "score": score, "reasons": ["Private invite link whose name mentions TAAI"],
+                    "subscribers": subs, "score": score, "reasons": [f"Private invite link whose name mentions {B}"],
                     "sample_links": [], "file_names": [], "found_via": via, "matched_terms": [],
                     "last_seen_at": datetime.now(timezone.utc).isoformat(),
                 }

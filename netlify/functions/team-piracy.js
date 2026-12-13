@@ -3,6 +3,7 @@
 //          families: channels that look like the same pirate (lib/piracy-reupload.js),
 //          famOf: { <link>: index into families } for every log row and find.
 // PATCH  /api/team-piracy {id, candidate:true, status} -> review a scanner find
+// PATCH  /api/team-piracy {brand:{...}} -> save the brand profile (site_settings.piracy_brand)
 // PATCH  /api/team-piracy {cloud:true, url, status} -> cloud link: new | reported | removed | ignored
 // POST   /api/team-piracy {action:'add', notice_label, reported_on, items:[...]}
 //          items: { link, kind, scope, channel_name, subscribers, role }
@@ -17,6 +18,7 @@ import { PIRACY_TABLE, checkPiracyLinks, addPiracyItems, piracyIngestKey } from 
 import { holdConflict } from './lib/piracy-hold.js';
 import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
+import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
 
@@ -84,7 +86,9 @@ export async function handler(event, context) {
       const { data: lt, error: ltErr } = await supabase.from('piracy_learned_terms').select('*').order('learned_at', { ascending: false }).limit(500);
       if (!ltErr) { learned = lt || []; learnedReady = true; }
     } catch (e) { /* table not added yet */ }
-    if (error) return json(200, { rows: [], signature, terms, candidates, candidatesReady, runs, ingest, error: error.message });
+    const bp = await loadBrand(supabase);
+    const brand = { profile: bp.brand, saved: bp.saved, ready: bp.ready, defaults: brandDefaults() };
+    if (error) return json(200, { rows: [], signature, terms, candidates, candidatesReady, runs, ingest, brand, error: error.message });
     // Re-upload families: pure computation on what was just read (about 10 ms
     // for 240 log rows), so it can't break the tab: on any error, none.
     let families = [], famOf = {};
@@ -97,7 +101,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand });
   }
 
   let body;
@@ -129,6 +133,18 @@ export async function handler(event, context) {
 
   // Scanner finds: mark reviewed ('confirmed' once turned into a notice,
   // 'dismissed' when it isn't piracy, 'new' to undo).
+  // Brand profile (2026-12-13): only known fields, merged over the defaults
+  // when read. Sending {brand:null} goes back to the defaults.
+  if (event.httpMethod === 'PATCH' && Object.prototype.hasOwnProperty.call(body, 'brand')) {
+    const clean = body.brand === null ? null : cleanBrand(body.brand);
+    const before = await loadBrand(supabase);
+    const { error } = await supabase.from('site_settings').update({ piracy_brand: clean }).eq('id', 'main');
+    if (error) return json(/piracy_brand/.test(error.message) ? 409 : 500, { error: /piracy_brand/.test(error.message) ? 'Run the piracy_brand SQL at the end of supabase/schema.sql first.' : error.message });
+    const changed = clean ? Object.keys(clean).filter(k => JSON.stringify(clean[k]) !== JSON.stringify((before.saved || {})[k])) : ['reset'];
+    await piracyAudit(supabase, actorOf(auth), 'brand_changed', changed.join(', ').slice(0, 200) || 'no change', { fields: changed });
+    return json(200, { ok: true, brand: { profile: mergeBrand(clean), saved: clean, ready: true, defaults: brandDefaults() } });
+  }
+
   if (event.httpMethod === 'PATCH' && body.cloud) {
     if (!body.url || !['new', 'reported', 'removed', 'ignored'].includes(body.status)) return json(400, { error: 'url and a valid status required' });
     const { data: before } = await supabase.from('piracy_cloud_links').select('status').eq('url', body.url).maybeSingle();
