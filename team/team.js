@@ -7832,91 +7832,80 @@
   function renderPiracyPool() {
     var p = state.piracy, c = p.pool;
     if (!c.loaded) return '<div class="field-hint">Loading…</div>';
-    var pending = p.candidates.filter(function (x) { return x.status === 'pending'; });
-    var hold = p.candidates.filter(function (x) { return x.status === 'hold'; });
-    var drafts = c.drafts.filter(function (d) { return d.status === 'draft'; });
-    var html = '<div class="chal-stats">' +
-      '<div class="chal-stat"><b>' + pending.length + '</b><span>finds to act on later</span></div>' +
-      '<div class="chal-stat"><b>' + (hold.length + c.networks.filter(function (n) { return n.state === 'investigating'; }).length) + '</b><span>on hold for an investigation</span></div>' +
-      '<div class="chal-stat"><b>' + c.networks.length + '</b><span>pirate networks</span></div>' +
-      '<div class="chal-stat"><b>' + drafts.length + '</b><span>notice drafts</span></div></div>' +
-      '<div class="field-hint" style="margin:12px 0;">Park finds here and act when you\'re ready. "On hold" is for an investigation in progress: nothing on hold can go into a takedown or legal notice, or into the takedown log, until the hold is released, so nobody tips them off by accident. The scanner only reads; it never joins, posts or reports, so it can\'t alert them either.</div>';
+    var parked = p.candidates.filter(function (x) { return x.status === 'pending'; }).concat(p.candidates.filter(function (x) { return x.status === 'hold'; }));
+    var nDrafts = c.drafts.filter(function (d) { return d.status === 'draft'; }).length;
+    var html = '<div class="field-hint" style="margin:0 0 12px;">Piracy to act on later, investigations on hold, pirate networks and saved notices. Anything on hold can\'t go into a notice or the takedown log until the hold is released.</div>';
     if (!c.ready) html += '<div class="msg msg-error">Networks and saved drafts need three new tables: run the piracy_networks, piracy_network_members and piracy_drafts SQL (and the piracy_candidates columns above it) at the end of supabase/schema.sql.</div>';
-    // Drafts
-    html += '<details class="ev-group pool-sec" data-poolsec="drafts"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Notice drafts</span><span class="field-hint">' + drafts.length + '</span></summary><div class="ev-rep-body">' +
-      (c.drafts.length ? '<ul class="pool-list">' + c.drafts.map(function (d) {
-        var net = c.networks.filter(function (n) { return n.id === d.network_id; })[0];
-        return '<li><span class="ev-live" style="--c:' + (d.kind === 'legal' ? '#7c3aed' : '#2563eb') + '">' + (d.kind === 'legal' ? 'Legal notice' : 'Takedown') + '</span> <b>' + escapeHtml(d.title || 'Untitled') + '</b>' +
-          (d.status === 'sent' ? ' <span class="ev-live" style="--c:#16a34a">Sent ' + escapeHtml(fmtIstDateTime(d.sent_at)) + '</span>' : '') +
-          '<div class="field-hint">' + (net ? 'Network: ' + escapeHtml(net.name) + ' · ' : '') + 'updated ' + escapeHtml(fmtIstDateTime(d.updated_at)) + (d.updated_by ? ' by ' + escapeHtml(d.updated_by) : '') + '</div>' +
-          '<div class="pool-actions"><button type="button" class="btn btn-small js-pool-open" data-id="' + d.id + '">Open</button>' +
-          (d.status === 'draft' ? '<button type="button" class="btn btn-small js-pool-sent" data-id="' + d.id + '">Mark as sent</button>' : '') +
-          '<button type="button" class="btn btn-small js-pool-discard" data-id="' + d.id + '">Discard</button></div></li>';
-      }).join('') + '</ul>' : '<div class="field-hint">No saved drafts. Draft from a network, from selected finds, or save the notice you\'re writing.</div>') +
-      '<div class="pool-actions" style="margin-top:10px;"><button type="button" class="btn btn-small" id="pool-new-legal">+ New legal notice</button></div></div></details>';
-    // Networks
-    html += '<div class="pool-head"><h3 class="cmp-h">Pirate networks</h3><button type="button" class="btn btn-small btn-primary" id="pool-new-net"' + (c.ready ? '' : ' disabled') + '>+ New network</button></div>';
-    if (c.creating) html += '<div class="ev-upload"><label>Name<input id="pool-net-name" placeholder="e.g. Batman / Educator679 ring"></label><label>Notes<textarea id="pool-net-notes" rows="2" placeholder="Who they are, how they operate, what we know"></textarea></label>' +
-      '<label class="ev-check"><input type="checkbox" id="pool-net-hold"> Investigation going on: put on hold</label>' +
-      '<div class="ev-actions"><button type="button" class="btn btn-primary" id="pool-net-create">Create</button><button type="button" class="btn" id="pool-net-cancel">Cancel</button></div></div>';
-    html += c.networks.length ? c.networks.map(renderPoolNetwork).join('') : '<div class="field-hint">No networks yet. Use "Add to network" on a find, in the Network tab, or here.</div>';
-    // Act later and on hold
+    // Parked finds: act later, then on hold
     var findRow = function (x) {
-      var nets = pirNetworksOf(x.link);
-      return '<li><label class="pool-sel"><input type="checkbox" class="js-pir-sel" data-id="' + escapeHtml(x.id) + '"' + (p.sel[x.id] ? ' checked' : '') + (x.status === 'hold' ? ' disabled' : '') + '></label><div class="pool-li-body"><b>' + escapeHtml(x.title || x.link) + '</b> <a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener">' + escapeHtml(x.link.replace('https://', '')) + '</a>' +
-        '<div class="field-hint">Score ' + x.score + (x.action_by ? ' · ' + (x.status === 'hold' ? 'held' : 'parked') + ' by ' + escapeHtml(x.action_by) + (x.action_at ? ' ' + escapeHtml(fmtIstDateTime(x.action_at)) : '') : '') + (nets.length ? ' · in ' + escapeHtml(nets.map(function (n) { return n.name; }).join(', ')) : '') + '</div>' +
+      var nets = pirNetworksOf(x.link), held = x.status === 'hold';
+      return '<li>' + (held ? '<span class="pool-sel pool-sel-gap" aria-hidden="true"></span>' : '<label class="pool-sel"><input type="checkbox" class="js-pir-sel" data-id="' + escapeHtml(x.id) + '"' + (p.sel[x.id] ? ' checked' : '') + ' aria-label="Select ' + escapeHtml(x.title || x.link) + '"></label>') +
+        '<div class="pool-li-body"><div class="pool-li-top"><a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener"><b>' + escapeHtml(x.title || x.link.replace('https://', '')) + '</b></a> ' +
+          (held ? '<span class="ev-live" style="--c:#7c3aed">On hold</span>' : '<span class="ev-live" style="--c:#d97706">Act later</span>') + '</div>' +
+        '<div class="field-hint">' + escapeHtml(x.link.replace('https://', '')) + ' · score ' + x.score + (x.action_by ? ' · ' + (held ? 'held' : 'parked') + ' by ' + escapeHtml(x.action_by) + (x.action_at ? ' ' + escapeHtml(fmtIstDateTime(x.action_at)) : '') : '') + (nets.length ? ' · in ' + escapeHtml(nets.map(function (n) { return n.name; }).join(', ')) : '') + '</div>' +
         (x.action_note ? '<div class="pool-note">' + escapeHtml(x.action_note) + '</div>' : '') +
-        '<div class="pool-actions">' + (x.status === 'hold'
-          ? '<button type="button" class="btn btn-small js-pir-cand" data-id="' + escapeHtml(x.id) + '" data-status="pending">Release hold (act later)</button>'
+        '<div class="pool-actions">' + (held
+          ? '<button type="button" class="btn btn-small js-pir-cand" data-id="' + escapeHtml(x.id) + '" data-status="pending">Release hold</button>'
           : '<button type="button" class="btn btn-small js-pir-one-takedown" data-id="' + escapeHtml(x.id) + '">Draft takedown</button><button type="button" class="btn btn-small js-pir-cand" data-id="' + escapeHtml(x.id) + '" data-status="hold">On hold</button>') +
           '<button type="button" class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(x.id) + '">Add to network…</button></div></div></li>';
     };
-    html += '<details class="ev-group pool-sec" data-poolsec="pending"' + (c.open.pending !== false ? ' open' : '') + '><summary><span>Act later</span><span class="field-hint">' + pending.length + '</span></summary><div class="ev-rep-body">' +
-      (pending.length ? renderPirSelBar() + '<ul class="pool-list">' + pending.map(findRow).join('') + '</ul>' : '<div class="field-hint">Nothing parked. In Found, press "Act later" on a find that is piracy but can wait.</div>') + '</div></details>';
-    html += '<details class="ev-group pool-sec" data-poolsec="hold"' + (c.open.hold !== false ? ' open' : '') + '><summary><span>On hold: investigation</span><span class="field-hint">' + hold.length + '</span></summary><div class="ev-rep-body">' +
-      (hold.length ? '<ul class="pool-list">' + hold.map(findRow).join('') + '</ul>' : '<div class="field-hint">Nothing on hold.</div>') + '</div></details>';
+    html += '<details class="ev-group pool-sec" data-poolsec="finds"' + (c.open.finds !== false ? ' open' : '') + '><summary><span>Parked finds</span><span class="field-hint">' + parked.length + '</span></summary><div class="ev-rep-body">' +
+      (parked.length ? renderPirSelBar() + '<ul class="pool-list">' + parked.map(findRow).join('') + '</ul>' : '<div class="field-hint">Nothing parked. In Found, press "Act later" or "On hold" on a find.</div>') + '</div></details>';
+    // Networks
+    html += '<div class="pool-head"><h3 class="cmp-h">Pirate networks <span class="field-hint">' + c.networks.length + '</span></h3><button type="button" class="btn btn-small btn-primary" id="pool-new-net"' + (c.ready ? '' : ' disabled') + '>+ New network</button></div>';
+    if (c.creating) html += '<div class="ev-upload"><label>Name<input id="pool-net-name" placeholder="e.g. Batman / Educator679 ring"></label><label>Notes<textarea id="pool-net-notes" rows="2" placeholder="Who they are, how they operate, what we know"></textarea></label>' +
+      '<label class="ev-check"><input type="checkbox" id="pool-net-hold"> Investigation going on: put on hold</label>' +
+      '<div class="ev-actions"><button type="button" class="btn btn-primary" id="pool-net-create">Create</button><button type="button" class="btn" id="pool-net-cancel">Cancel</button></div></div>';
+    html += c.networks.length ? c.networks.map(renderPoolNetwork).join('') : '<div class="field-hint">No networks yet. Use "Add to network" on a find, in the Network tab, or "+ New network".</div>';
+    // Saved notices
+    html += '<details class="ev-group pool-sec" data-poolsec="drafts" style="margin-top:18px;"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Saved notices</span><span class="field-hint">' + (nDrafts ? nDrafts + ' draft' + (nDrafts === 1 ? '' : 's') : '') + '</span></summary><div class="ev-rep-body">' +
+      (c.drafts.length ? '<ul class="pool-list">' + c.drafts.map(function (d) {
+        var net = c.networks.filter(function (n) { return n.id === d.network_id; })[0];
+        return '<li><div class="pool-li-body"><div class="pool-li-top"><span class="ev-live" style="--c:' + (d.kind === 'legal' ? '#7c3aed' : '#2563eb') + '">' + (d.kind === 'legal' ? 'Legal' : 'Takedown') + '</span> <b>' + escapeHtml(d.title || 'Untitled') + '</b>' +
+          (d.status === 'sent' ? ' <span class="ev-live" style="--c:#16a34a">Sent ' + escapeHtml(fmtIstDateTime(d.sent_at)) + '</span>' : '') + '</div>' +
+          '<div class="field-hint">' + (net ? escapeHtml(net.name) + ' · ' : '') + 'updated ' + escapeHtml(fmtIstDateTime(d.updated_at)) + (d.updated_by ? ' by ' + escapeHtml(d.updated_by) : '') + '</div></div>' +
+          '<div class="pool-row-acts"><button type="button" class="btn btn-small js-pool-open" data-id="' + d.id + '">Open</button>' +
+          (d.status === 'draft' ? '<button type="button" class="linklike js-pool-sent" data-id="' + d.id + '">mark sent</button>' : '') +
+          '<button type="button" class="linklike js-pool-discard" data-id="' + d.id + '">discard</button></div></li>';
+      }).join('') + '</ul>' : '<div class="field-hint">No saved notices. Draft one from a network or from ticked finds, or write one in Notices and press "Save for later".</div>') +
+      '</div></details>';
     return html;
   }
   function renderPoolNetwork(n) {
     var p = state.piracy, c = p.pool, st = NET_STATES[n.state] || [n.state, '#888'];
-    var sim = c.sim[n.id];
+    var sim = c.sim[n.id], held = n.state === 'investigating';
     var chans = n.members.filter(function (m) { return ['channel', 'group', 'invite'].indexOf(m.kind) !== -1 && m.link; }).length;
     var byLog = {}; p.rows.forEach(function (r) { byLog[pirKey(r.link)] = r; });
     return '<details class="ev-group ev-report pool-net" data-poolnet="' + n.id + '"' + (c.open['n' + n.id] ? ' open' : '') + '>' +
-      '<summary><span>' + escapeHtml(n.name) + '<span class="ev-rep-req"><span class="ev-live" style="--c:' + st[1] + '">' + st[0] + '</span> · ' + n.members.length + ' member' + (n.members.length === 1 ? '' : 's') + '</span></span><span class="field-hint">' + escapeHtml(fmtIstDateTime(n.updated_at)) + '</span></summary>' +
+      '<summary><span>' + escapeHtml(n.name) + '<span class="ev-rep-req"><span class="ev-live" style="--c:' + st[1] + '">' + st[0] + '</span> · ' + n.members.length + ' member' + (n.members.length === 1 ? '' : 's') + ' · updated ' + escapeHtml(fmtIstDateTime(n.updated_at)) + '</span></span></summary>' +
       '<div class="ev-rep-body">' +
-        (n.state === 'investigating' ? '<div class="pool-hold">On hold for an investigation' + (n.hold_reason ? ': ' + escapeHtml(n.hold_reason) : '') + '. No takedown or legal notice can be drafted or logged for anything in this network until the hold is released.</div>' : '') +
-        '<label class="pool-notes">Notes<textarea class="js-pool-notes" data-id="' + n.id + '" rows="2" placeholder="Who they are, how they operate, what we know">' + escapeHtml(n.notes || '') + '</textarea></label>' +
-        '<div class="ev-sub">Members</div>' +
-        (n.members.length ? '<ul class="ev-livelist">' + n.members.map(function (m) {
+        (held ? '<div class="pool-hold">On hold for an investigation' + (n.hold_reason ? ': ' + escapeHtml(n.hold_reason) : '') + '. Nothing in this network can go into a notice or the log until the hold is released.</div>' : '') +
+        '<textarea class="pool-notes-box js-pool-notes" data-id="' + n.id + '" rows="2" aria-label="Notes" placeholder="Notes: who they are, how they operate, what we know">' + escapeHtml(n.notes || '') + '</textarea>' +
+        (n.members.length ? '<ul class="pool-members">' + n.members.map(function (m) {
           var r = m.link ? byLog[pirKey(m.link)] : null;
           return '<li><span class="ev-live" style="--c:#78716c">' + escapeHtml(MEMBER_KINDS[m.kind] || m.kind) + '</span> ' +
             (m.link ? '<a href="' + escapeHtml(m.link) + '" target="_blank" rel="noopener">' + escapeHtml(m.label || m.link) + '</a>' : '<b>' + escapeHtml(m.label || m.key) + '</b>') +
-            (m.role ? ' <span class="field-hint">· ' + escapeHtml(m.role) + '</span>' : '') + (m.note ? ' <span class="field-hint">· ' + escapeHtml(m.note) + '</span>' : '') +
-            (r ? ' <span class="field-hint">· in the log: ' + escapeHtml((PIR_STATUS[r.status] || [r.status])[0]) + '</span>' : '') +
-            ' <button type="button" class="linklike js-pool-role" data-id="' + m.id + '">role</button> <button type="button" class="linklike js-pool-rm" data-id="' + m.id + '" aria-label="Remove">remove</button></li>';
+            ' <button type="button" class="linklike pool-role js-pool-role" data-id="' + m.id + '" title="Change role">' + (m.role ? escapeHtml(m.role) : '+ role') + '</button>' +
+            (m.note ? ' <span class="field-hint">· ' + escapeHtml(m.note) + '</span>' : '') +
+            (r ? ' <span class="field-hint">· log: ' + escapeHtml((PIR_STATUS[r.status] || [r.status])[0]) + '</span>' : '') +
+            ' <button type="button" class="linklike pool-x js-pool-rm" data-id="' + m.id + '" aria-label="Remove ' + escapeHtml(m.label || m.key) + '" title="Remove">×</button></li>';
         }).join('') + '</ul>' : '<div class="field-hint">No members yet.</div>') +
-        '<div class="pool-add"><input class="js-pool-add-text" data-id="' + n.id + '" placeholder="t.me link, @handle, UPI ID, email or cloud link">' +
-          '<select class="js-pool-add-kind" data-id="' + n.id + '">' + Object.keys(MEMBER_KINDS).map(function (k) { return '<option value="' + k + '">' + MEMBER_KINDS[k] + '</option>'; }).join('') + '</select>' +
-          '<input class="js-pool-add-role" data-id="' + n.id + '" placeholder="Role (uploader, seller…)">' +
+        '<div class="pool-add"><input class="js-pool-add-text" data-id="' + n.id + '" placeholder="Add: t.me link, @handle, UPI ID, email or cloud link" aria-label="Add a member">' +
+          '<select class="js-pool-add-kind" data-id="' + n.id + '" aria-label="Kind"><option value="">Kind: auto</option>' + Object.keys(MEMBER_KINDS).map(function (k) { return '<option value="' + k + '">' + MEMBER_KINDS[k] + '</option>'; }).join('') + '</select>' +
           '<button type="button" class="btn btn-small js-pool-add" data-id="' + n.id + '">Add</button></div>' +
-        '<div class="ev-sub" style="margin-top:12px;">Similar pirates</div>' +
-        (sim === 'loading' ? '<div class="field-hint">Looking…</div>' : Array.isArray(sim) ? (sim.length ? '<ul class="ev-livelist">' + sim.map(function (o, i) {
+        (sim === 'loading' ? '<div class="field-hint" style="margin-top:10px;">Looking for similar pirates…</div>' : Array.isArray(sim) ? '<div class="ev-sub" style="margin-top:12px;">Similar pirates</div>' + (sim.length ? '<ul class="pool-members">' + sim.map(function (o, i) {
             var label = o.node ? netLabel(o.node) : (o.cand && o.cand.title) || o.key.replace('https://', '');
+            var link = (o.node && o.node.link) || (/^https:/.test(o.key) ? o.key : null);
             var stt = o.node ? (NET_STATE[o.node.state] || [o.node.state])[0] : o.cand ? o.cand.status : '';
-            return '<li><b>' + escapeHtml(label) + '</b>' + (o.node && o.node.link || /^https:/.test(o.key) ? ' <a href="' + escapeHtml((o.node && o.node.link) || o.key) + '" target="_blank" rel="noopener">' + escapeHtml(((o.node && o.node.link) || o.key).replace('https://', '')) + '</a>' : '') +
-              ' <span class="field-hint">· ' + escapeHtml(stt || '') + ' · ' + escapeHtml(o.why.slice(0, 2).join('; ')) + '</span> <button type="button" class="btn btn-small js-pool-sim-add" data-id="' + n.id + '" data-i="' + i + '">Add</button></li>';
-          }).join('') + '</ul><button type="button" class="btn btn-small js-pool-sim-all" data-id="' + n.id + '">Add all ' + sim.length + '</button>' : '<div class="field-hint">Nothing linked to these members yet. The scanner adds links as it reads more chats.</div>')
-          : '<button type="button" class="btn btn-small js-pool-sim" data-id="' + n.id + '">Find similar pirates</button>') +
-        '<div class="pool-actions" style="margin-top:14px;">' +
-          '<button type="button" class="btn btn-small btn-primary js-pool-takedown" data-id="' + n.id + '"' + (n.state === 'investigating' || !chans ? ' disabled' : '') + '>Draft takedown notice' + (chans ? ' (' + chans + ' channel' + (chans === 1 ? '' : 's') + ')' : '') + '</button>' +
-          '<button type="button" class="btn btn-small js-pool-legal" data-id="' + n.id + '"' + (n.state === 'investigating' ? ' disabled' : '') + '>Draft legal notice</button>' +
-          (n.state === 'investigating' ? '<button type="button" class="btn btn-small js-pool-state" data-id="' + n.id + '" data-state="pending">Release hold</button>'
-            : '<button type="button" class="btn btn-small js-pool-state" data-id="' + n.id + '" data-state="investigating">Put on hold (investigation)</button>') +
-          (n.state !== 'acting' ? '<button type="button" class="btn btn-small js-pool-state" data-id="' + n.id + '" data-state="acting">Mark action taken</button>' : '') +
-          (n.state !== 'closed' ? '<button type="button" class="btn btn-small js-pool-state" data-id="' + n.id + '" data-state="closed">Close</button>' : '<button type="button" class="btn btn-small js-pool-state" data-id="' + n.id + '" data-state="pending">Reopen</button>') +
-          '<button type="button" class="btn btn-small js-pool-rename" data-id="' + n.id + '">Rename</button>' +
-          '<button type="button" class="btn btn-small js-pool-del" data-id="' + n.id + '">Delete</button>' +
+            return '<li>' + (link ? '<a href="' + escapeHtml(link) + '" target="_blank" rel="noopener" title="' + escapeHtml(link.replace('https://', '')) + '">' + escapeHtml(label) + '</a>' : '<b>' + escapeHtml(label) + '</b>') +
+              ' <span class="field-hint">· ' + escapeHtml((stt ? stt + ' · ' : '') + o.why.slice(0, 2).join('; ')) + '</span> <button type="button" class="linklike js-pool-sim-add" data-id="' + n.id + '" data-i="' + i + '">+ add</button></li>';
+          }).join('') + '</ul><button type="button" class="btn btn-small js-pool-sim-all" data-id="' + n.id + '" style="margin-top:6px;">Add all ' + sim.length + '</button>' : '<div class="field-hint">Nothing linked to these members yet. The scanner adds links as it reads more chats.</div>') : '') +
+        '<div class="pool-net-foot">' +
+          '<button type="button" class="btn btn-small btn-primary js-pool-takedown" data-id="' + n.id + '"' + (held || !chans ? ' disabled' : '') + '>Draft takedown' + (chans ? ' (' + chans + ')' : '') + '</button>' +
+          '<button type="button" class="btn btn-small js-pool-legal" data-id="' + n.id + '"' + (held ? ' disabled' : '') + '>Draft legal notice</button>' +
+          (Array.isArray(sim) || sim === 'loading' ? '' : '<button type="button" class="btn btn-small js-pool-sim" data-id="' + n.id + '">Find similar pirates</button>') +
+          '<select class="pool-state js-pool-state" data-id="' + n.id + '" aria-label="Network status">' + Object.keys(NET_STATES).map(function (k) { return '<option value="' + k + '"' + (k === n.state ? ' selected' : '') + '>' + NET_STATES[k][0] + '</option>'; }).join('') + '</select>' +
+          '<span class="pool-net-more"><button type="button" class="linklike js-pool-rename" data-id="' + n.id + '">rename</button><button type="button" class="linklike js-pool-del" data-id="' + n.id + '">delete</button></span>' +
         '</div>' +
       '</div></details>';
   }
@@ -8036,10 +8025,6 @@
       casesApi({ action: 'create_network', name: document.getElementById('pool-net-name').value, notes: document.getElementById('pool-net-notes').value, state: document.getElementById('pool-net-hold').checked ? 'investigating' : 'pending' })
         .then(function (r) { c.networks.unshift(r.network); c.creating = false; c.open['n' + r.network.id] = true; render(); }).catch(fail);
     });
-    var nl = document.getElementById('pool-new-legal');
-    if (nl) nl.addEventListener('click', function () {
-      casesApi({ action: 'save_draft', kind: 'legal', title: pirNewLegal().title, body: pirNewLegal() }).then(function (r) { c.drafts.unshift(r.draft); pirOpenDraft(r.draft); }).catch(fail);
-    });
     each('.js-pool-open', function (b) { var d = c.drafts.filter(function (x) { return String(x.id) === b.getAttribute('data-id'); })[0]; if (d) pirOpenDraft(d); });
     each('.js-pool-sent', function (b) {
       var d = c.drafts.filter(function (x) { return String(x.id) === b.getAttribute('data-id'); })[0]; if (!d) return;
@@ -8064,7 +8049,7 @@
     });
     each('.js-pool-add', function (b) {
       var id = b.getAttribute('data-id'), q = function (cls) { return document.querySelector(cls + '[data-id="' + id + '"]'); };
-      var m = memberFromText(q('.js-pool-add-text').value, q('.js-pool-add-kind').value, q('.js-pool-add-role').value.trim() || null);
+      var m = memberFromText(q('.js-pool-add-text').value, q('.js-pool-add-kind').value, null);
       if (!m) return;
       var n = net(id);
       casesApi({ action: 'add_members', network_id: n.id, members: [m] }).then(function (r) { n.members = n.members.concat(r.added || []); delete c.sim[n.id]; render(); }).catch(fail);
@@ -8100,12 +8085,12 @@
       var n = net(b.getAttribute('data-id')), l = pirLegalFromNetwork(n);
       casesApi({ action: 'save_draft', kind: 'legal', title: l.title, network_id: n.id, body: l }).then(function (r) { c.drafts.unshift(r.draft); pirOpenDraft(r.draft); }).catch(fail);
     });
-    each('.js-pool-state', function (b) {
-      var n = net(b.getAttribute('data-id')), st = b.getAttribute('data-state'), reason;
-      if (st === 'investigating') { reason = pirAskHold(); if (reason === null) return; }
-      if (st === 'pending' && n.state === 'investigating' && !window.confirm('Release the hold on "' + n.name + '"? Notices can then be drafted for it.')) return;
+    document.querySelectorAll('.js-pool-state').forEach(function (b) { b.addEventListener('change', function () {
+      var n = net(b.getAttribute('data-id')), st = b.value, reason;
+      if (st === 'investigating') { reason = pirAskHold(); if (reason === null) { b.value = n.state; return; } }
+      if (n.state === 'investigating' && st !== 'investigating' && !window.confirm('Release the hold on "' + n.name + '"? Notices can then be drafted for it.')) { b.value = n.state; return; }
       casesApi({ action: 'update_network', id: n.id, state: st, hold_reason: st === 'investigating' ? reason : undefined }).then(function (r) { Object.assign(n, r.network); render(); }).catch(fail);
-    });
+    }); });
     each('.js-pool-rename', function (b) {
       var n = net(b.getAttribute('data-id')), name = window.prompt('Network name', n.name); if (!name) return;
       casesApi({ action: 'update_network', id: n.id, name: name }).then(function (r) { n.name = r.network.name; render(); }).catch(fail);
@@ -8124,7 +8109,7 @@
       '<div class="pir-draftbar">' + (legal
         ? (p.legalId ? '<span id="pir-legal-saved" class="field-hint">Saved draft, saves as you type</span>' : '<span class="field-hint">Not saved yet</span><button type="button" class="btn btn-small" id="pir-legal-save">Save for later</button>')
         : (p.draftId ? '<span id="pir-draft-saved" class="field-hint">Saved draft' + (p.draftSavedAt ? ', last saved ' + escapeHtml(fmtIstDateTime(p.draftSavedAt)) : '') + '. Saves as you type.</span>' : '<span class="field-hint">Only in this browser</span><button type="button" class="btn btn-small" id="pir-draft-save">Save for later</button>')) +
-      '<button type="button" class="btn btn-small" id="pir-to-pool">Saved drafts and networks</button></div>';
+      '<button type="button" class="btn btn-small" id="pir-to-pool">Saved notices</button></div>';
   }
   function renderPiracyLegal() {
     var p = state.piracy;
@@ -8164,14 +8149,14 @@
     if (ds) ds.addEventListener('click', function () {
       ds.disabled = true;
       casesApi({ action: 'save_draft', kind: 'takedown', title: p.draft.label, body: p.draft }).then(function (r) {
-        p.draftId = r.draft.id; p.draftSavedAt = r.draft.updated_at; p.pool.drafts.unshift(r.draft); pirSaveDraft(true); p.msg = 'Saved. Find it under Action pool > Notice drafts.'; render();
+        p.draftId = r.draft.id; p.draftSavedAt = r.draft.updated_at; p.pool.drafts.unshift(r.draft); pirSaveDraft(true); p.msg = 'Saved. Find it under Action pool > Saved notices.'; render();
       }).catch(function (err) { p.error = err.message; render(); });
     });
     var ls = document.getElementById('pir-legal-save');
     if (ls) ls.addEventListener('click', function () {
       ls.disabled = true;
       casesApi({ action: 'save_draft', kind: 'legal', title: p.legal.title, network_id: p.legalNet, body: p.legal }).then(function (r) {
-        p.legalId = r.draft.id; p.pool.drafts.unshift(r.draft); pirLegalAutosave(); p.msg = 'Saved. Find it under Action pool > Notice drafts.'; render();
+        p.legalId = r.draft.id; p.pool.drafts.unshift(r.draft); pirLegalAutosave(); p.msg = 'Saved. Find it under Action pool > Saved notices.'; render();
       }).catch(function (err) { p.error = err.message; render(); });
     });
     if (p.noticeMode !== 'legal') return;
@@ -9852,16 +9837,16 @@
         '<div class="pir-found-actions">' +
           (c.status === 'new' || c.status === 'pending'
             ? '<button class="btn btn-primary btn-small js-pir-found-draft" data-id="' + escapeHtml(c.id) + '"' + (heldWhy ? ' disabled' : '') + '>Draft takedown now</button>' +
-              (c.status === 'new' ? '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="pending">Piracy: act later</button>' : '') +
-              '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="hold">On hold: investigation</button>' +
+              (c.status === 'new' ? '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="pending">Act later</button>' : '') +
+              '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="hold">On hold</button>' +
               '<button class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(c.id) + '">Add to network…</button>' +
               (c.status === 'new' ? '<button class="btn btn-small js-pir-found-status" data-id="' + escapeHtml(c.id) + '" data-status="dismissed">Not piracy</button>'
                 : '<button class="btn btn-small js-pir-found-status" data-id="' + escapeHtml(c.id) + '" data-status="new">Back to New</button>')
             : c.status === 'hold'
-            ? '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="pending">Release hold (act later)</button>' +
+            ? '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="pending">Release hold</button>' +
               '<button class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(c.id) + '">Add to network…</button>'
             : (c.status === 'confirmed' ? '<button class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(c.id) + '">Add to network…</button>' : '') +
-              '<button class="btn btn-small js-pir-found-status" data-id="' + escapeHtml(c.id) + '" data-status="new">Move back to New</button>') +
+              '<button class="btn btn-small js-pir-found-status" data-id="' + escapeHtml(c.id) + '" data-status="new">Back to New</button>') +
         '</div>' +
       '</div>';
     }).join('') : '<div class="field-hint">' + (p.foundFilter === 'new' ? 'Nothing new to review. The scanner runs daily around 7:30 AM IST.' : 'None.') + '</div>';
@@ -9873,7 +9858,7 @@
           }).join('') +
         '</select>' +
       '</div>' +
-      '<div class="field-hint" style="margin:0 0 12px;">Found by the Telegram scanner. Open each link and check it really is TAAI content before drafting a notice: the scanner only matches names, words and file names. Tick several to put them in one takedown notice or one network.</div>' +
+      '<div class="field-hint" style="margin:0 0 12px;">Found by the Telegram scanner, which only matches names, words and file names: open each link and check it really is TAAI content. Tick several to act on them together.</div>' +
       renderPirSelBar() +
       cards +
       renderPirClouds() +
