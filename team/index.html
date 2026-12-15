@@ -1766,6 +1766,50 @@
     .up-main .lk-meta { grid-column: auto; white-space: normal; overflow-wrap: anywhere; }
   }
 </style>
+<style>
+  /* Plain-language help on Piracy pages (2026-12-16) */
+  .pg-what { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: rgba(96,165,250,.08); border: 1px solid rgba(96,165,250,.18); color: var(--ink-soft, #a1a1a1); font-size: 14px; line-height: 1.5; }
+  .pg-what span { color: #93c5fd; margin-right: 4px; }
+  .pir-howto { margin-top: 16px; }
+  .pir-howto > summary { font-weight: 600; }
+  .pir-howto-body { margin-top: 10px; font-size: 14px; line-height: 1.6; }
+  .pir-howto-body ol { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 8px; }
+  .pir-howto-words ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink-soft, #a1a1a1); }
+  .pir-howto-words ul b { color: var(--ink); }
+</style>
+<style>
+  /* Touch screens (2026-12-16, "the team page is not touch friendly in
+     mobiles"): every control at least ~44px tall (Apple's minimum), inputs
+     at 16px so iOS doesn't zoom in on tap, no double-tap zoom delay. Mouse
+     and trackpad layouts are untouched. */
+  @media (pointer: coarse) {
+    button, a, summary, label, select, input, textarea { touch-action: manipulation; }
+    .btn { height: auto !important; min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+    .btn-small { height: auto !important; min-height: 40px; padding: 6px 14px; font-size: 13.5px; }
+    .tab-btn { height: auto !important; min-height: 44px; }
+    .tabs-main .tab-btn { min-height: 44px; }
+    .bell-btn { width: 44px !important; height: 44px !important; }
+    .btn-order { width: 40px !important; height: 40px !important; font-size: 13px; border-radius: 8px; }
+    select, input[type="text"], input[type="search"], input[type="date"], input[type="number"], input[type="email"], input[type="url"], input[type="time"], input:not([type]) {
+      min-height: 44px !important; font-size: 16px !important; box-sizing: border-box;
+    }
+    select { height: 44px !important; }
+    textarea { font-size: 16px !important; }
+    input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-width: 22px; }
+    summary { min-height: 44px; padding-top: 10px; padding-bottom: 10px; box-sizing: border-box; }
+    .linklike, .linkish, .rankers-cell .linkish { display: inline-flex; align-items: center; min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+    td a, .students-table a { display: inline-block; padding: 8px 0; min-height: 40px; box-sizing: border-box; }
+    .pg-num { padding: 6px 0; }
+    .pool-x { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+    .pir-step { min-height: 44px; }
+    .ev-chip, .nt-more summary, .pg-more > summary { min-height: 40px; display: inline-flex; align-items: center; }
+  }
+  /* Narrow phones: nothing pushes the page sideways. */
+  .pir-res-grid { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+  .net-wrap > * { min-width: 0; }
+  @media (max-width: 900px) { .net-wrap:not(.net-full) { grid-template-columns: minmax(0, 1fr) !important; } }
+  .pricing-card-actions { flex-wrap: wrap; }
+</style>
 </head>
 <body>
   <div id="root"></div>

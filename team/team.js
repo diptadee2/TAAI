@@ -7069,7 +7069,7 @@
     reported: ['Not checked yet', 'pir-st-wait'],
     up: ['Still up', 'pir-st-up'],
     removed: ['Removed', 'pir-st-removed'],
-    moved: ['Username reused', 'pir-st-moved'],
+    moved: ['Name taken by another channel', 'pir-st-moved'],
     unchecked: ["Private, can't check", 'pir-st-private'],
   };
   var PIR_DRAFT_KEY = 'taai_piracy_draft_v1';
@@ -7483,7 +7483,7 @@
         renderPiracyIngest() + '<div class="field-hint">A weekly summary can go to Discord: add an Announcements post with the "Piracy takedown status" source.</div>') +
       '<div class="chal-toolbar">' +
         '<select id="pir-filter" aria-label="Show">' +
-          [['all', 'All'], ['up', 'Still up'], ['removed', 'Removed'], ['moved', 'Username reused'], ['unchecked', 'Private'], ['reported', 'Not checked yet'], ['families', 'Same pirate, new channel (' + fams.length + ')']].map(function (o) {
+          [['all', 'All'], ['up', 'Still up'], ['removed', 'Removed'], ['moved', 'Name taken by another channel'], ['unchecked', 'Private'], ['reported', 'Not checked yet'], ['families', 'Same pirate, new channel (' + fams.length + ')']].map(function (o) {
             return '<option value="' + o[0] + '"' + (p.filter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') +
         '</select>' +
@@ -7598,9 +7598,9 @@
   // to do next; Records = what clients and lawyers get; Investigate = the
   // deeper tools. Parked finds and saved notices hang off their step.
   var PIR_GROUPS = [
-    { key: 'workflow', label: 'Workflow', subs: [['home', 'Overview'], ['found', 'Review'], ['notice', 'Report'], ['stillup', 'Follow up']], hidden: ['pool', 'drafts'] },
-    { key: 'records', label: 'Records', subs: [['log', 'All links'], ['sent', 'Notices sent'], ['evidence', 'Evidence'], ['results', 'Results']] },
-    { key: 'investigate', label: 'Investigate', subs: [['cases', 'Networks'], ['network', 'Map'], ['radar', 'Radar']] },
+    { key: 'workflow', label: 'Takedowns', subs: [['home', 'Overview'], ['found', 'Review'], ['notice', 'Report'], ['stillup', 'Follow up']], hidden: ['pool', 'drafts'] },
+    { key: 'records', label: 'Records', subs: [['log', 'All links'], ['sent', 'Notices sent'], ['evidence', 'Proof (evidence)'], ['results', 'Results']] },
+    { key: 'investigate', label: 'Investigate', subs: [['cases', 'Pirate groups'], ['network', 'Connections'], ['radar', 'This week']] },
   ];
   function pirGroupOf(sub) {
     for (var i = 0; i < PIR_GROUPS.length; i++) {
@@ -7630,6 +7630,25 @@
       late: p.noticeTrackReady ? pirTrackedNotices().filter(function (n) { var st = pirNoticeState(n); return st.open && st.late; }).length : 0,
     };
   }
+  // One plain line per page (2026-12-16, "intuitive for even a layman"):
+  // what the page is for and when to open it.
+  var PIR_WHAT = {
+    home: 'Start here. It tells you the one thing to do next.',
+    found: 'The scanner found channels that might be sharing our courses. Look at each one and answer yes or no.',
+    pool: 'Finds you put aside: to report later, or kept quiet while someone investigates.',
+    notice: 'Write the takedown email to Telegram, send it from the support mailbox, then mark it sent here.',
+    drafts: 'Takedown emails and legal notices you started and saved.',
+    stillup: 'After sending: note Telegram\'s replies, and report again anything that is still up.',
+    log: 'Every link we have ever reported, and whether it is still up. Tap a row for details.',
+    sent: 'Every takedown email we sent, with its ID and what Telegram did about it.',
+    evidence: 'Screenshots and videos that prove the piracy, kept safe for a lawyer or the police.',
+    results: 'How well takedowns are working: how many were removed and how fast.',
+    cases: 'Channels run by the same people, grouped so we can act on all of them at once.',
+    network: 'A picture of which pirate channels and people are linked to each other.',
+    radar: 'What changed in the last 7 days: new finds, channels that came back, new payment details.',
+    activity: 'A record of everything anyone did here, with who and when. It cannot be edited.',
+    settings: 'Who we protect, where notices go, and what words the scanner searches for. Rarely needs changing.',
+  };
   function renderPiracyTabs() {
     var p = state.piracy;
     if (p.sub === 'records') p.sub = 'cases';
@@ -7639,12 +7658,13 @@
     var top = '<div class="tabs subtabs pir-tabs">' + PIR_GROUPS.map(function (x) {
       return '<button class="tab-btn' + (g === x ? ' active' : '') + '" data-pirtab="' + x.subs[0][0] + '" data-pirgroup="' + x.key + '">' + x.label + (counts[x.key] ? ' <span class="tab-count">' + counts[x.key] + '</span>' : '') + '</button>';
     }).join('') +
-      '<span class="pir-tabs-more"><button class="tab-btn' + (p.sub === 'activity' ? ' active' : '') + '" data-pirtab="activity">Activity</button><button class="tab-btn' + (p.sub === 'settings' ? ' active' : '') + '" data-pirtab="settings">Settings</button></span></div>';
-    if (g && g.key === 'workflow') return top + renderPirSteps(f);
+      '<span class="pir-tabs-more"><button class="tab-btn' + (p.sub === 'activity' ? ' active' : '') + '" data-pirtab="activity">History</button><button class="tab-btn' + (p.sub === 'settings' ? ' active' : '') + '" data-pirtab="settings">Settings</button></span></div>';
+    var what = PIR_WHAT[p.sub] ? '<div class="pg-what"><span aria-hidden="true">ⓘ</span> ' + escapeHtml(PIR_WHAT[p.sub]) + '</div>' : '';
+    if (g && g.key === 'workflow') return top + renderPirSteps(f) + what;
     var second = g && g.subs.length > 1 ? '<div class="pir-subswitch">' + g.subs.map(function (s) {
       return '<button type="button" class="' + (p.sub === s[0] ? 'active' : '') + '" data-pirtab="' + s[0] + '">' + s[1] + '</button>';
     }).join('') + '</div>' : '';
-    return top + second;
+    return top + second + what;
   }
   // The step bar on every Workflow screen: where you are and what's next.
   function renderPirSteps(f) {
@@ -7700,6 +7720,23 @@
     return '<h3 class="cmp-h" style="margin-top:0;">' + (next ? 'Your takedown routine' : 'All caught up') + '</h3>' +
       '<div class="field-hint" style="margin:-4px 0 14px;">' + (next ? 'Go top to bottom. The highlighted step is the next thing to do.' : 'Nothing needs doing right now. Run a scan when you want fresh finds.') + '</div>' +
       '<ol class="pir-flow">' + rows + '</ol>' +
+      '<details class="pir-sig pir-howto"><summary>New here? How this works</summary><div class="pir-howto-body">' +
+        '<ol>' +
+          '<li><b>Find.</b> A scanner reads Telegram and lists channels that might be sharing our paid courses. It never reports anything by itself.</li>' +
+          '<li><b>Review.</b> You look at each find and answer: is it really our course? Only a yes goes further.</li>' +
+          '<li><b>Report.</b> The page writes the takedown email for you. You copy it into the support mailbox, attach the proof, send it to Telegram\'s Grievance Officer, and press "I sent it".</li>' +
+          '<li><b>Follow up.</b> Telegram must reply within 24 hours and remove the content within 72 hours (15 days at most). Note each reply here. If nothing happens, escalate to the Grievance Appellate Committee (a government body) within 30 days, and report again whatever is still up.</li>' +
+        '</ol>' +
+        '<div class="pir-howto-words"><b>Words used here</b><ul>' +
+          '<li><b>Find</b>: a channel the scanner thinks may be pirating. Not confirmed until you say yes.</li>' +
+          '<li><b>Notice</b>: the takedown email we send. Each gets an ID like TAAI-N-00012.</li>' +
+          '<li><b>Case ID</b>: the ID of one reported link, like TAAI-TG-00042. Use it when talking to a lawyer.</li>' +
+          '<li><b>Still up</b>: the link still works. <b>Removed</b>: Telegram took it down. <b>Private</b>: we can\'t see inside, so it can\'t be checked.</li>' +
+          '<li><b>Proof (evidence)</b>: screenshots and videos, stored so nobody can change them without it showing.</li>' +
+          '<li><b>Pirate group</b>: several channels run by the same people.</li>' +
+          '<li><b>On hold</b>: someone is investigating, so no notice may be sent yet (the page blocks it).</li>' +
+        '</ul></div>' +
+      '</div></details>' +
       '<div class="pir-flow-sum">So far ' + f.total + ' links reported, ' + f.removed + ' removed (' + pct + '%).' +
       (f.lastCheck ? ' Links last checked ' + escapeHtml(pirFmtDate(new Date(f.lastCheck).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) + '.' : '') +
       ' <button type="button" class="linklike" data-pirtab="results">See results ›</button></div>';
@@ -7724,17 +7761,17 @@
   function renderPiracyCases() {
     var p = state.piracy, c = p.pool;
     var nSug = (c.suggestions || []).length;
-    var html = pirHead('Pirate networks', c.networks.length + ' network' + (c.networks.length === 1 ? '' : 's') + ' of channels run by the same people' + (nSug ? ', and ' + nSug + ' more the scanner thinks belong together' : '') + '. Act on a whole network at once: one notice, one legal notice, one case pack.',
+    var html = pirHead('Pirate groups', c.networks.length + ' network' + (c.networks.length === 1 ? '' : 's') + ' of channels run by the same people' + (nSug ? ', and ' + nSug + ' more the scanner thinks belong together' : '') + '. Act on a whole network at once: one notice, one legal notice, one case pack.',
       '<button type="button" class="btn btn-primary" id="pool-new-net"' + (c.ready ? '' : ' disabled') + '>+ New network</button>');
     if (!c.loaded) html += '<div class="field-hint">Loading…</div>';
     else if (!c.ready) html += '<div class="msg msg-error">Networks need the piracy_networks SQL at the end of supabase/schema.sql.</div>';
     if (c.creating) html += '<div class="ev-upload"><label>Name<input id="pool-net-name" placeholder="e.g. Batman / Educator679 ring"></label><label>Notes<textarea id="pool-net-notes" rows="2" placeholder="Who they are, how they operate, what we know"></textarea></label>' +
       '<label class="ev-check"><input type="checkbox" id="pool-net-hold"> Investigation going on: put on hold</label>' +
       '<div class="ev-actions"><button type="button" class="btn btn-primary" id="pool-net-create">Create</button><button type="button" class="btn" id="pool-net-cancel">Cancel</button></div></div>';
-    if (c.loaded) html += c.networks.length ? c.networks.map(renderPoolNetwork).join('') : '<div class="field-hint">No networks yet. Use "Add to network" on a find, on the Map, or "+ New network".</div>';
+    if (c.loaded) html += c.networks.length ? c.networks.map(renderPoolNetwork).join('') : '<div class="field-hint">No pirate groups yet. Use "Add to network" on a find, on Connections, or "+ New network".</div>';
     if (c.loaded && (c.suggestions || []).length) {
       html += '<h3 class="cmp-h" style="margin:26px 0 4px;">Suggested networks <span class="field-hint">' + c.suggestions.length + '</span></h3>' +
-        '<div class="field-hint" style="margin:0 0 10px;">Pirate and suspect channels that share an admin, an uploader, a ripper credit, a payment detail or a bot, or look like the same pirate. Check them on the Map before accepting.</div>' +
+        '<div class="field-hint" style="margin:0 0 10px;">Pirate and suspect channels that share an admin, an uploader, a ripper credit, a payment detail or a bot, or look like the same pirate. Check them on Connections before accepting.</div>' +
         c.suggestions.map(function (g, i) {
           return '<div class="pool-suggest"><div class="pool-suggest-chans">' + g.channels.map(function (x) {
             return '<a href="' + escapeHtml(x.link || '#') + '" target="_blank" rel="noopener noreferrer" class="pool-suggest-chan"><i style="background:' + (NET_STATE[x.state] || ['', '#888'])[1] + '"></i>' + escapeHtml(x.title) + '</a>';
@@ -8987,7 +9024,7 @@
     return (
       (!n.ready ? '<div class="msg" style="margin-bottom:12px;">The network tables aren\'t set up yet, so this only shows the takedown log and "same pirate" links. Run the <code>piracy_nodes</code> / <code>piracy_edges</code> SQL at the end of <code>supabase/schema.sql</code>, then the scanner fills in who forwards from and links to whom.</div>' : '') +
       renderNetCleanup(g) +
-      pirHead('Map', '<b>' + act.reup + '</b> reported but not removed yet, <b>' + act.todo + '</b> to check' + (back ? ', <b>' + back + '</b> look like a comeback' : '') + (ops.length ? ', <b>' + ops.length + '</b> ' + (ops.length === 1 ? 'person or detail' : 'people or details') + ' behind several channels' : '') + '. Click a dot to see why it\'s there.') +
+      pirHead('Connections', '<b>' + act.reup + '</b> reported but not removed yet, <b>' + act.todo + '</b> to check' + (back ? ', <b>' + back + '</b> look like a comeback' : '') + (ops.length ? ', <b>' + ops.length + '</b> ' + (ops.length === 1 ? 'person or detail' : 'people or details') + ' behind several channels' : '') + '. Click a dot to see why it\'s there.') +
       '<details class="net-help"><summary>How to read the map</summary>' + '<div class="net-legend" style="margin:8px 0;">' + legend + '<span><i class="ring"></i>came back</span>' +
         '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
         '<span><i class="ln ln-same"></i>same pirate</span><span><i class="ln ln-uploaded"></i>uploaded</span><span><i class="ln ln-forward"></i>forwarded</span><span><i class="ln ln-link"></i>link</span></div>' + '<div class="field-hint" style="line-height:1.6;">Circles are Telegram channels, groups and invites; squares are people (kept by their permanent Telegram ID, so a rename doesn\'t hide them); diamonds are bots, often "file store" bots that hand out the videos; triangles are ripper credits ("Ripped by X", read from captions and video thumbnails); hexagons are payment details. Lines mean one forwarded posts from the other, linked to it, or looks like the same pirate. A ring around a dot means it looks like the same pirate as a channel that was removed: it came back. A <b>suspect</b> isn\'t in the log yet but has ' + escapeHtml(pirB().name) + ' content, shares an uploader with a pirate, looks like a comeback of one, or (for people, bots and credits) is tied to pirates. <b>Same operators, other brands</b> are channels the same pirates run for other companies\' courses. Open and check before you report anything; a link alone isn\'t proof. Click a dot for details; Shift or Ctrl + click (or "Tap to select" on a phone) picks several to act on together. Drag to move, scroll or pinch to zoom.</div></details>' +
@@ -9328,7 +9365,7 @@
     if (!a.loaded) return '<div class="field-hint">Loading activity…</div>';
     if (!a.ready) return '<div class="msg msg-error">The activity log isn\'t set up yet: run the "Piracy audit and custody log" SQL at the end of supabase/schema.sql in the Supabase SQL editor.</div>';
     var v = a.verify, q = (a.q || '').trim().toLowerCase();
-    var head = pirHead('Activity', (v && !v.error && !v.first_bad_seq ? 'Every action is recorded and the chain is intact.' : 'Every change, evidence opening and export, with who and when (IST).'), '<button type="button" class="btn btn-primary" id="aud-reload"' + (a.loading ? ' disabled' : '') + '>' + (a.loading ? 'Checking…' : 'Refresh and re-check') + '</button>', '<div class="field-hint">Every change to the takedown log and scanner finds, and every evidence file opened, downloaded or exported, with who and when (IST). Entries can\'t be edited or deleted, and each one is chained to the one before it by a fingerprint, so any change to past entries shows up below.</div>') +
+    var head = pirHead('History', (v && !v.error && !v.first_bad_seq ? 'Every action is recorded and the chain is intact.' : 'Every change, evidence opening and export, with who and when (IST).'), '<button type="button" class="btn btn-primary" id="aud-reload"' + (a.loading ? ' disabled' : '') + '>' + (a.loading ? 'Checking…' : 'Refresh and re-check') + '</button>', '<div class="field-hint">Every change to the takedown log and scanner finds, and every evidence file opened, downloaded or exported, with who and when (IST). Entries can\'t be edited or deleted, and each one is chained to the one before it by a fingerprint, so any change to past entries shows up below.</div>') +
       (v && !v.error ? (v.first_bad_seq
           ? '<div class="msg msg-error"><b>Chain broken at entry #' + escapeHtml(String(v.first_bad_seq)) + '.</b> An entry from there on was changed or removed outside this page. Tell the owner.</div>'
           : '<div class="msg msg-ok">Chain intact: all ' + Number(v.total || 0).toLocaleString('en-IN') + ' entries unchanged since they were written. Latest fingerprint <span class="ev-hash">' + escapeHtml(String(v.last_hash || '').slice(0, 16)) + '…</span></div>')
@@ -9534,15 +9571,15 @@
     var busy = !!ev.busy;
     var view = ev.view === 'scanner' && !ev.capturesReady ? 'report' : ev.view;
     var html =
-      pirHead('Evidence', '<b>' + ev.files.length + '</b> files from <b>' + Object.keys(nets).length + '</b> operator networks' +
+      pirHead('Proof (evidence)', '<b>' + ev.files.length + '</b> files from <b>' + Object.keys(nets).length + '</b> operator networks' +
           (dates.length ? ', captured ' + escapeHtml(pirFmtDate(dates[0])) + ' to ' + escapeHtml(pirFmtDate(dates[dates.length - 1])) : '') + '.' +
           (ev.reportsReady ? ' ' + stillUp + ' report' + (stillUp === 1 ? ' has' : 's have') + ' a link still up, ' + missing + ' ha' + (missing === 1 ? 's' : 've') + ' no evidence yet.' : '') +
           (ev.queueReady && waiting ? ' ' + waiting + ' waiting for a screenshot.' : ''),
         ev.checksReady && ev.queueReady ? '<button type="button" class="btn btn-primary" id="ev-add"' + (busy || !ev.driveReady ? ' disabled' : '') + '>+ Add evidence</button>' : '',
         (ev.checksReady && ev.queueReady ?
           (ev.reportsReady ? '<button type="button" class="btn" id="ev-check-all"' + (busy || !ev.checksReady ? ' disabled' : '') + '>' + (ev.busy === 'check' ? 'Checking…' : 'Still up? Check all links') + '</button>' : '') +
-          '<button type="button" class="btn" id="ev-verify-all"' + (busy || !ev.driveReady ? ' disabled' : '') + '>' + (ev.busy === 'verify' ? 'Checking fingerprints…' : 'Verify all fingerprints') + '</button>' : '') +
-        '<button type="button" class="btn" id="ev-csv">Fingerprint list (CSV)</button>' +
+          '<button type="button" class="btn" id="ev-verify-all"' + (busy || !ev.driveReady ? ' disabled' : '') + '>' + (ev.busy === 'verify' ? 'Checking fingerprints…' : 'Check no file was changed') + '</button>' : '') +
+        '<button type="button" class="btn" id="ev-csv">Download the file list (CSV)</button>' +
         '<div class="field-hint">Kept for legal action. The original files are stored unchanged in private storage, never on the public site. Links here stop working after an hour. Each file\'s SHA-256 fingerprint was recorded when it was stored, so anyone can check later that it hasn\'t been edited.</div>') +
       (ev.msg ? '<div class="msg msg-ok">' + escapeHtml(ev.msg) + '</div>' : '') +
       (ev.err ? '<div class="msg msg-error">' + escapeHtml(ev.err) + '</div>' : '') +
@@ -10448,7 +10485,7 @@
     var stat = function (n, label, tone) { return '<div class="radar-stat' + (n && tone ? ' radar-' + tone : '') + '"><b>' + Number(n || 0).toLocaleString('en-IN') + '</b><span>' + escapeHtml(label) + '</span></div>'; };
     var bits = [[w.new_finds, 'new find', 'new finds'], [w.reuploads, 'upload again after a notice', 'uploads again after a notice'], [w.still_up, 'reported link still up', 'reported links still up'], [w.new_payments, 'new payment detail', 'new payment details'], [w.changes, 'change in pirate channels', 'changes in pirate channels'], [w.overdue, 'watched channel overdue', 'watched channels overdue']]
       .filter(function (x) { return x[0]; }).map(function (x) { return '<b>' + Number(x[0]).toLocaleString('en-IN') + '</b> ' + (x[0] === 1 ? x[1] : x[2]); });
-    html += pirHead('Radar', 'Last 7 days: ' + Number(w.scans || 0) + ' scan' + (w.scans === 1 ? '' : 's') + (bits.length ? ', ' + bits.join(', ') : ', nothing new') + '.' + (((w.set_aside || 0) + (w.held || 0)) ? ' <span class="field-hint">' + ((w.set_aside || 0) + (w.held || 0)) + ' set aside or held by the scanner.</span>' : ''));
+    html += pirHead('This week', 'Last 7 days: ' + Number(w.scans || 0) + ' scan' + (w.scans === 1 ? '' : 's') + (bits.length ? ', ' + bits.join(', ') : ', nothing new') + '.' + (((w.set_aside || 0) + (w.held || 0)) ? ' <span class="field-hint">' + ((w.set_aside || 0) + (w.held || 0)) + ' set aside or held by the scanner.</span>' : ''));
     if (w.top_finds && w.top_finds.length) html += '<div class="field-hint" style="margin:-4px 0 14px;">New finds: ' + w.top_finds.map(function (c) { return '<a href="' + escapeHtml(c.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(c.title || c.link) + '</a> (' + c.score + (c.status !== 'new' ? ', ' + escapeHtml(c.status === 'dismissed' ? 'not piracy' : c.status === 'aside' ? 'set aside' : c.status) : '') + ')'; }).join(' · ') + '</div>';
 
     // Re-uploads after a takedown notice.
@@ -10456,7 +10493,7 @@
     html += '<h3 class="cmp-h">Uploaded again after our notice <span class="field-hint">' + ru.length + '</span></h3>';
     html += ru.length ? '<div class="students-table-wrap"><table class="students-table sitedata-table pir-table"><thead><tr><th>Channel</th><th>Reported</th><th>Brand posts after it, by date</th></tr></thead><tbody>' + ru.map(function (x) {
       return '<tr><td>' + radarLink(x.link, x.title) + '</td><td>' + escapeHtml(pirFmtDate(x.reported_on)) + '<div class="field-hint">' + escapeHtml((PIR_STATUS[x.status] || [x.status])[0]) + '</div></td><td>' + escapeHtml(radarDays(x.dates)) + '<div class="field-hint">' + x.posts + ' post' + (x.posts === 1 ? '' : 's') + (x.recent ? ', ' + x.recent + ' this week' : '') + ' · saved as evidence</div></td></tr>';
-    }).join('') + '</tbody></table></div><div class="field-hint" style="margin:6px 0 0;">Every brand post the scanner sees in a known pirate channel is saved with its date (Takedowns > Evidence), so this is a dated record for a follow-up notice or a complaint.</div>'
+    }).join('') + '</tbody></table></div><div class="field-hint" style="margin:6px 0 0;">Every brand post the scanner sees in a known pirate channel is saved with its date (Records > Proof), so this is a dated record for a follow-up notice or a complaint.</div>'
       : '<div class="field-hint">None seen. The scanner records it when a reported channel posts brand files again.</div>';
 
     // Last scan report.
@@ -10536,7 +10573,7 @@
     var auto = d.auto || [];
     if (auto.length) html += '<h3 class="cmp-h" style="margin-top:24px;">Sorted by the scanner this week <span class="field-hint">' + auto.length + '</span></h3><div class="radar-changes">' + auto.map(function (x) {
       return '<div class="radar-change"><b>' + escapeHtml(x.title || x.link) + '</b> ' + radarChip(x.status === 'hold' ? ['On hold', '#7c3aed'] : x.status === 'aside' ? ['Set aside', '#6b7280'] : [x.status, '#6b7280']) + '<div class="field-hint">' + escapeHtml(x.note || '') + '</div></div>';
-    }).join('') + '<div class="field-hint">Change any of these in Found (filter "Set aside" or "On hold").</div></div>';
+    }).join('') + '<div class="field-hint">Change any of these in Review (filter "Set aside" or "On hold").</div></div>';
     return html;
   }
   function bindPiracyRadar() {
@@ -10586,7 +10623,7 @@
         renderPirGrievance()) +
       pirPart(2, 'Check which links are still up', all.length ? all.length + ' reported link' + (all.length === 1 ? ' looks' : 's look') + ' up. The check compares each channel\'s permanent Telegram ID, so a username another channel took over is not re-reported.' : 'No reported link is still up.',
         all.length ? '<div class="rp-row">' +
-          '<button type="button" class="btn btn-primary" id="pir-up-verify"' + (u.running || !list.length ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check ' + list.length + ' by Telegram ID') + '</button>' +
+          '<button type="button" class="btn btn-primary" id="pir-up-verify"' + (u.running || !list.length ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check ' + list.length + ' now') + '</button>' +
           '<label class="ev-check"><input type="checkbox" id="pir-up-due"' + (u.onlyDue ? ' checked' : '') + '> Only links last reported 7+ days ago (' + due.length + ' of ' + all.length + ')</label>' +
         '</div>' + (u.result ? '<div class="msg msg-ok" style="margin-top:10px;">' + escapeHtml(u.result) + '</div>' : '') : '', !all.length) +
       pirPart(3, 'Report again what is still there', list.length ? 'Tick the ones that are still the same channel, then put them in a new notice.' : '',
@@ -10614,7 +10651,7 @@
       '<li>No answer from the Grievance Officer: escalate the notice to the Grievance Appellate Committee (gac.gov.in) within 30 days. The notice\'s row under Follow up has the button.</li>' +
       '<li>Copy dmca@telegram.org and abuse@telegram.org on the next notice, with the same screenshots and proof of ownership.</li>' +
       '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
-      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Inbox > New finds).</li>' +
+      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Takedowns > Review).</li>' +
       '<li>A pirate that keeps coming back: put it in a network under Investigate and build a case pack for a legal notice.</li></ul></details>';
     return html;
   }
