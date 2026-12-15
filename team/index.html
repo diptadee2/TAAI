@@ -1644,6 +1644,49 @@
     .pir-flow-btn .btn { width: 100%; }
   }
 </style>
+<style>
+  /* Report page in three parts (2026-12-16). */
+  .rp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .rp-saved { margin-top: 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rp-side { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13.5px; }
+  .rp-part { border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .rp-part.dim { opacity: .55; }
+  .rp-part-h { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+  .rp-part.dim .rp-part-h { margin-bottom: 0; }
+  .rp-part-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: #fff; color: #111; }
+  .rp-part.dim .rp-part-n { background: rgba(255,255,255,.12); color: inherit; }
+  .rp-part-t { font-weight: 700; font-size: 16px; }
+  .rp-secs { display: flex; flex-direction: column; gap: 8px; }
+  .rp-sec { border: 1px solid var(--line); border-radius: 12px; }
+  .rp-sec.open { border-color: rgba(255,255,255,.28); }
+  .rp-sec-top { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+  .rp-sec-top:hover .rp-sec-edit { background: rgba(255,255,255,.08); }
+  .rp-sec-n { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.1); }
+  .rp-sec-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .rp-sec-name { font-weight: 600; overflow-wrap: anywhere; }
+  .rp-sec-meta { font-size: 12.5px; color: var(--muted, #9aa3b2); overflow-wrap: anywhere; }
+  .rp-sec-miss { font-size: 12.5px; color: #fcd34d; font-weight: 600; }
+  .rp-sec-edit { flex: none; font-size: 13px; font-weight: 600; padding: 5px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .rp-sec-body { padding: 4px 14px 14px; }
+  .rp-sec-actions { display: flex; justify-content: flex-end; }
+  .rp-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .rp-more { margin-top: 12px; }
+  .rp-more > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  .rp-more[open] > summary { margin-bottom: 10px; }
+  .rp-send { list-style: none; counter-reset: rs; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .rp-send li { counter-increment: rs; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 14px; }
+  .rp-send li > span { overflow-wrap: anywhere; }
+  .rp-send li > span::before { content: counter(rs) ". "; font-weight: 700; color: var(--muted, #9aa3b2); }
+  .rp-send .btn { flex: none; }
+  .rp .pir-out-subject { width: 100%; min-height: 48px; margin-bottom: 8px; }
+  .rp .pir-out-body { width: 100%; min-height: 320px; }
+  @media (max-width: 600px) {
+    .rp-part { padding: 12px; }
+    .rp-send li { flex-wrap: wrap; }
+    .rp-send .btn { width: 100%; }
+    .rp-sec-top { padding: 10px; gap: 10px; }
+  }
+</style>
 </head>
 <body>
   <div id="root"></div>

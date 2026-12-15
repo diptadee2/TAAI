@@ -7503,14 +7503,20 @@
     return '<label class="pir-field' + (opts.wide ? ' pir-wide' : '') + '"><span>' + label + '</span>' + input + (opts.hint ? '<span class="field-hint">' + opts.hint + '</span>' : '') + '</label>';
   }
 
+  // Report page (2026-12-16, "can be better organized and more intuitive"):
+  // three numbered parts in the order of the work. 1 the channels, each a
+  // one-line row you open only to edit; the notice-wide wording folded away.
+  // 2 send it: copy subject and text, where to email it. 3 mark it sent.
   function renderPiracyNotice() {
     var p = state.piracy;
-    var d = p.draft;
+    var d = p.draft, open = p.secOpen || (p.secOpen = {});
+    var filled = d.sections.filter(function (x) { return x.link; }).length;
     var secs = d.sections.map(function (sec, i) {
-      return '<div class="pir-sec">' +
-        '<div class="pir-sec-head"><b>' + (d.sections.length > 1 ? 'Section ' + (i + 1) : 'Channel') + '</b>' +
-          (d.sections.length > 1 ? '<button type="button" class="btn btn-small js-pir-sec-remove" data-i="' + i + '">Remove</button>' : '') + '</div>' +
-        '<div class="pir-grid">' +
+      var isOpen = open[i] !== undefined ? open[i] : !sec.link;
+      return '<div class="rp-sec' + (isOpen ? ' open' : '') + '" data-sec="' + i + '">' +
+        '<button type="button" class="rp-sec-top js-rp-sec" data-sec="' + i + '" aria-expanded="' + isOpen + '"><span class="rp-sec-n">' + (i + 1) + '</span><span class="rp-sec-sum" id="pir-sec-sum-' + i + '">' + pirSecSummary(sec) + '</span>' +
+          '<span class="rp-sec-edit">' + (isOpen ? 'Done' : 'Edit') + '</span></button>' +
+        (isOpen ? '<div class="pir-grid rp-sec-body">' +
           pirFieldHtml(i, 'name', 'Channel name', sec.name, { ph: pirB().name + ' - Latest Course 2027' }) +
           pirFieldHtml(i, 'link', 'Channel link or private ID', sec.link, { ph: 'https://t.me/PirateChannel or -1002230080912' }) +
           pirFieldHtml(i, 'subs', 'Subscribers', sec.subs, { ph: '1255' }) +
@@ -7519,39 +7525,33 @@
               return '<option value="' + o[0] + '"' + (sec.scope === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             }).join('') + '</select></label>' +
           pirFieldHtml(i, 'messages', sec.scope === 'whole' ? 'Sample message links' : 'Message links', sec.messages, { textarea: true, wide: true, ph: 'One link per line\nhttps://t.me/c/4492823345/640', hint: 'For a private channel, copy the message link (it looks like https://t.me/c/ID/123).' }) +
-          pirFieldHtml(i, 'nature', 'Nature of infringement', sec.nature, { textarea: true, wide: true, ph: 'Distributes ' + pirB().name + '\'s paid lectures and PDFs, uses the ' + pirB().name + ' logo as its profile picture, posts viewed 2,000+ times.', hint: 'Mention the ' + escapeHtml(pirB().name) + ' logo or name' + (pirB().people && pirB().people[0] ? ', ' + escapeHtml(pirB().people[0]) + '\'s photo' : '') + ', ' + escapeHtml(pirB().lms_name) + ' file names, prices it\'s sold for, views and subscribers.' }) +
-          pirFieldHtml(i, 'accounts', 'Associated accounts', sec.accounts, { textarea: true, wide: true, rows: 2, ph: 'https://t.me/DincForge – uploader\nhttps://t.me/Piratedman01 – seller' }) +
+          pirFieldHtml(i, 'nature', 'Why it is piracy (nature of infringement)', sec.nature, { textarea: true, wide: true, ph: 'Distributes ' + pirB().name + '\'s paid lectures and PDFs, uses the ' + pirB().name + ' logo as its profile picture, posts viewed 2,000+ times.', hint: 'The scanner wrote a first draft. Rewrite it in your own words: the ' + escapeHtml(pirB().name) + ' logo or name, file names, prices, views and subscribers.' }) +
+          pirFieldHtml(i, 'accounts', 'Accounts behind it', sec.accounts, { textarea: true, wide: true, rows: 2, ph: 'https://t.me/DincForge – uploader\nhttps://t.me/Piratedman01 – seller' }) +
           (sec.scope === 'whole' ? '<label class="pir-check pir-wide"><input type="checkbox" data-pir-sec="' + i + '" data-pir-key="actAccounts"' + (sec.actAccounts ? ' checked' : '') + '> Ask Telegram to act against these accounts too</label>' : '') +
-        '</div>' +
-      '</div>';
+          '<div class="pir-wide rp-sec-actions"><button type="button" class="btn btn-small js-pir-sec-remove" data-i="' + i + '">Remove this channel</button></div>' +
+        '</div>' : '') + '</div>';
     }).join('');
-    return (
-      '<div class="pir-notice-layout">' +
-        '<div class="pir-form">' +
-          '<div class="pir-grid">' +
-            '<label class="pir-field"><span>Notice name (for the log)</span><input type="text" data-pir-top="label" value="' + escapeHtml(d.label) + '"></label>' +
-            '<label class="pir-field"><span>Subject: unauthorized…</span><select data-pir-top="kind">' +
-              ['Distribution', 'Promotion', 'Sale', 'Distribution and Sale'].map(function (k) { return '<option' + (d.kind === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') +
-            '</select></label>' +
-            '<label class="pir-field pir-wide"><span>"It has come to our attention that…"</span><textarea rows="2" data-pir-top="description" placeholder="the Telegram channels listed below are distributing ' + escapeHtml(pirB().name) + '\'s paid courses for free and selling them for ₹1,000">' + escapeHtml(d.description) + '</textarea><span class="field-hint">"…without our authorization." is added after it.</span></label>' +
-            '<label class="pir-field pir-wide"><span>Course to point to</span><select data-pir-top="course">' +
-              pirCourses().map(function (c) { return '<option value="' + escapeHtml(c[0]) + '"' + (d.course === c[0] ? ' selected' : '') + '>' + escapeHtml(c[1]) + '</option>'; }).join('') +
-            '</select></label>' +
-          '</div>' +
-          secs +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">' +
-            '<button type="button" class="btn" id="pir-add-sec">+ Add another channel</button>' +
-            '<button type="button" class="btn" id="pir-clear">Start a new notice</button>' +
-          '</div>' +
-          '<details class="pir-sig"><summary>Signature</summary>' +
-            '<textarea id="pir-sig-text" rows="6">' + escapeHtml(p.signature || pirDefaultSignature()) + '</textarea>' +
-            '<div style="display:flex;gap:8px;margin-top:8px;"><button type="button" class="btn btn-primary" id="pir-sig-save"' + (p.sigSaving ? ' disabled' : '') + '>' + (p.sigSaving ? 'Saving…' : 'Save signature') + '</button></div>' +
-            '<div class="field-hint">Shared by everyone on the team. Saved in the database, not the website code.</div>' +
-          '</details>' +
-        '</div>' +
-        '<div class="pir-out" id="pir-out">' + renderPiracyPreview() + '</div>' +
-      '</div>'
-    );
+    var part = function (n, title, hint, body, dim) {
+      return '<section class="rp-part' + (dim ? ' dim' : '') + '"><div class="rp-part-h"><span class="rp-part-n">' + n + '</span><div><div class="rp-part-t">' + title + '</div>' + (hint ? '<div class="field-hint">' + hint + '</div>' : '') + '</div></div>' + body + '</section>';
+    };
+    var one = part(1, 'Check the channels', filled ? filled + ' channel' + (filled === 1 ? '' : 's') + ' in this notice. Open one to change it.' : 'Add the pirate channels this notice is about.',
+      (d.sections.length ? '<div class="rp-secs">' + secs + '</div>' : '') +
+      '<div class="rp-row"><button type="button" class="btn btn-small" id="pir-add-sec">+ Add a channel</button>' +
+      (filled ? '<button type="button" class="linklike" id="pir-clear">Start over with an empty notice</button>' : '') + '</div>' +
+      '<details class="rp-more"><summary>Notice wording <span class="field-hint">name, subject, opening line, course, signature</span></summary>' +
+        '<div class="pir-grid">' +
+          '<label class="pir-field"><span>Notice name (for the log)</span><input type="text" data-pir-top="label" value="' + escapeHtml(d.label) + '"></label>' +
+          '<label class="pir-field"><span>Subject: unauthorized…</span><select data-pir-top="kind">' +
+            ['Distribution', 'Promotion', 'Sale', 'Distribution and Sale'].map(function (k) { return '<option' + (d.kind === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') +
+          '</select></label>' +
+          '<label class="pir-field pir-wide"><span>"It has come to our attention that…"</span><textarea rows="2" data-pir-top="description" placeholder="the Telegram channels listed below are distributing ' + escapeHtml(pirB().name) + '\'s paid courses for free and selling them for ₹1,000">' + escapeHtml(d.description) + '</textarea><span class="field-hint">"…without our authorization." is added after it.</span></label>' +
+          '<label class="pir-field pir-wide"><span>Course to point to</span><select data-pir-top="course">' +
+            pirCourses().map(function (c) { return '<option value="' + escapeHtml(c[0]) + '"' + (d.course === c[0] ? ' selected' : '') + '>' + escapeHtml(c[1]) + '</option>'; }).join('') +
+          '</select></label>' +
+          '<label class="pir-field pir-wide"><span>Signature (shared by the whole team)</span><textarea id="pir-sig-text" rows="6">' + escapeHtml(p.signature || pirDefaultSignature()) + '</textarea></label>' +
+          '<div class="pir-wide"><button type="button" class="btn btn-small" id="pir-sig-save"' + (p.sigSaving ? ' disabled' : '') + '>' + (p.sigSaving ? 'Saving…' : 'Save signature') + '</button></div>' +
+        '</div></details>');
+    return '<div class="rp">' + one + '<div id="pir-out">' + renderPiracyPreview() + '</div></div>';
   }
 
   function renderPiracyPreview() {
@@ -7560,17 +7560,30 @@
     var w = n.warnings.length ? '<div class="pir-warnings">' + n.warnings.map(function (x) {
       return '<div class="pir-warn pir-warn-' + x.type + '">' + (x.type === 'dup' ? '🔁 ' : x.type === 'invite' ? '⚠️ ' : x.type === 'mismatch' ? '⚠️ ' : x.type === 'hold' ? '⛔ ' : '💡 ') + escapeHtml(x.text) + '</div>';
     }).join('') + '</div>' : '';
-    if (n.held && n.held.length) return w + '<div class="pool-hold">This notice names ' + n.held.length + ' link' + (n.held.length === 1 ? '' : 's') + ' on hold for an investigation, so it can\'t be copied or logged. Remove ' + (n.held.length === 1 ? 'it' : 'them') + ' from the notice, or release the hold under Act or Cases.</div>';
-    return w +
-      '<div class="pir-out-row"><b>Subject</b><button type="button" class="btn btn-small" data-pir-copy="subject">Copy subject</button></div>' +
-      '<textarea readonly class="pir-out-subject" id="pir-subject">' + escapeHtml(n.subject) + '</textarea>' +
-      '<div class="pir-out-row"><b>Notice</b><button type="button" class="btn btn-small" data-pir-copy="body">Copy notice</button></div>' +
-      '<textarea readonly class="pir-out-body" id="pir-body">' + escapeHtml(n.body) + '</textarea>' +
-      '<div class="pir-out-row" style="margin-top:12px;">' +
-        '<button type="button" class="btn btn-primary" id="pir-log-add"' + (p.saving || !n.sections.length ? ' disabled' : '') + '>' + (p.saving ? 'Adding…' : 'Sent it: add these links to the log') + '</button>' +
-      '</div>' +
-      '<div class="field-hint">Send it yourself (with screenshots and ownership documents attached), then press the button so the links go into the log and can be checked for removal.</div>';
+    var ready = n.sections.length > 0;
+    var part = function (num, title, hint, body, dim) {
+      return '<section class="rp-part' + (dim ? ' dim' : '') + '"><div class="rp-part-h"><span class="rp-part-n">' + num + '</span><div><div class="rp-part-t">' + title + '</div>' + (hint ? '<div class="field-hint">' + hint + '</div>' : '') + '</div></div>' + body + '</section>';
+    };
+    if (n.held && n.held.length) return part(2, 'Send it', '', w + '<div class="pool-hold">This notice names ' + n.held.length + ' link' + (n.held.length === 1 ? '' : 's') + ' on hold for an investigation, so it can\'t be sent or logged. Remove ' + (n.held.length === 1 ? 'it' : 'them') + ' from the notice, or release the hold under Investigate.</div>');
+    if (!ready) return part(2, 'Send it', 'Add a channel above first.', '', true) + part(3, 'Mark it sent', '', '', true);
+    var to = pirB().notice_to || 'dmca@telegram.org';
+    var two = part(2, 'Send it', 'From ' + escapeHtml(pirB().email || 'support@taai.live') + ', as one email.',
+      w +
+      '<ol class="rp-send">' +
+        '<li><span>Email it to <b>' + to + '</b></span><button type="button" class="btn btn-small" id="rp-copy-to" data-to="' + to + '">Copy address</button></li>' +
+        '<li><span>Paste the subject</span><button type="button" class="btn btn-small" data-pir-copy="subject">Copy subject</button></li>' +
+        '<li><span>Paste the notice as the email text</span><button type="button" class="btn btn-small btn-primary" data-pir-copy="body">Copy notice</button></li>' +
+        '<li><span>Attach the screenshots and your proof of ownership, then send</span></li>' +
+      '</ol>' +
+      '<details class="rp-more"><summary>Read the notice before sending</summary>' +
+        '<textarea readonly class="pir-out-subject" id="pir-subject">' + escapeHtml(n.subject) + '</textarea>' +
+        '<textarea readonly class="pir-out-body" id="pir-body">' + escapeHtml(n.body) + '</textarea>' +
+      '</details>');
+    var three = part(3, 'Mark it sent', 'The links go into the log with a case ID, and Follow up checks whether Telegram removed them.',
+      '<button type="button" class="btn btn-primary" id="pir-log-add"' + (p.saving ? ' disabled' : '') + '>' + (p.saving ? 'Adding…' : 'I sent it: add these ' + n.sections.length + ' to the log') + '</button>');
+    return two + three;
   }
+
 
   // Four tabs in the order the work goes (2026-12-13): Review (scanner
   // finds) -> Act (parked finds, saved notices, writing a notice) ->
@@ -7690,7 +7703,9 @@
   // Every confirmed find goes into one notice (Overview's "Write the notice"
   // and the Review step's tray), then they count as reported.
   function pirReadyBanner() {
-    var n = state.piracy.candidates.filter(function (x) { return x.status === 'pending'; }).length;
+    var p = state.piracy, inDraft = {};
+    ((p.draft && p.draft.sections) || []).forEach(function (x) { if (x.link) inDraft[pirKey(x.link)] = 1; });
+    var n = p.candidates.filter(function (x) { return x.status === 'pending' && !inDraft[pirKey(x.link)]; }).length;
     if (!n) return '';
     return '<div class="pir-ready-banner"><span><b>' + n + '</b> confirmed pirate channel' + (n === 1 ? ' is' : 's are') + ' waiting to be reported.</span><button type="button" class="btn btn-primary btn-small" id="pir-draft-ready">Put ' + (n === 1 ? 'it' : 'them') + ' in this notice</button></div>';
   }
@@ -7698,7 +7713,7 @@
     var p = state.piracy, ready = p.candidates.filter(function (x) { return x.status === 'pending'; });
     if (!ready.length) return;
     pirStartTakedown(pirSectionsFor(ready.map(memberFromCandidate)), pirFmtDate(pirToday()) + ' notice (' + ready.length + ' channel' + (ready.length === 1 ? '' : 's') + ')').then(function () {
-      if (p.sub === 'notice') ready.forEach(function (x) { pirSetCandStatus(x.id, 'confirmed', null).catch(function () {}); });
+      if (p.sub === 'notice') Promise.all(ready.map(function (x) { return pirSetCandStatus(x.id, 'confirmed', null).catch(function () {}); })).then(function () { if (p.sub === 'notice') render(); });
     });
   }
   // Cases: pirate networks made in /team, then the imported case records.
@@ -7833,7 +7848,7 @@
       p.draft = d; p.draftId = res.draft.id; p.draftNet = networkId || null; p.draftSavedAt = res.draft.updated_at; pirSaveDraft(true);
       p.pool.drafts.unshift(res.draft);
       p.noticeMode = 'takedown'; p.sub = 'notice'; p.error = null;
-      p.msg = 'Takedown notice drafted with ' + sections.length + ' channel' + (sections.length === 1 ? '' : 's') + ' and saved. Check each section and rewrite "Nature of infringement" in your own words.';
+      p.msg = 'Notice drafted with ' + sections.length + ' channel' + (sections.length === 1 ? '' : 's') + '. Open each one to check why it is piracy, then send it.';
       render(); window.scrollTo(0, 0);
     }).catch(function (err) { p.error = err.message; render(); });
   }
@@ -8273,13 +8288,24 @@
   }
 
   // Notice tab head: takedown / legal switch and the saved-draft line.
+  // Report page header (2026-12-16): what you're writing, whether it's
+  // saved, and the side doors (saved notices, a legal notice instead).
   function renderNoticeHead() {
     var p = state.piracy, legal = p.noticeMode === 'legal';
-    return '<div class="tabs ev-view-tabs" style="margin-top:0;"><button type="button" class="tab-btn' + (!legal ? ' active' : '') + '" data-noticemode="takedown">Takedown notice (to Telegram)</button><button type="button" class="tab-btn' + (legal ? ' active' : '') + '" data-noticemode="legal">Legal notice (to the person)</button></div>' +
-      '<div class="pir-draftbar">' + (legal
-        ? (p.legalId ? '<span id="pir-legal-saved" class="field-hint">Saved draft, saves as you type</span>' : '<span class="field-hint">Not saved yet</span><button type="button" class="btn btn-small" id="pir-legal-save">Save for later</button>')
-        : (p.draftId ? '<span id="pir-draft-saved" class="field-hint">Saved draft' + (p.draftSavedAt ? ', last saved ' + escapeHtml(fmtIstDateTime(p.draftSavedAt)) : '') + '. Saves as you type.</span>' : '<span class="field-hint">Only in this browser</span><button type="button" class="btn btn-small" id="pir-draft-save">Save for later</button>')) +
-      '<button type="button" class="btn btn-small" id="pir-to-pool">Saved notices</button></div>';
+    var saved = legal
+      ? (p.legalId ? '<span id="pir-legal-saved" class="field-hint">Saved, saves as you type</span>' : '<span class="field-hint">Not saved yet</span><button type="button" class="btn btn-small" id="pir-legal-save">Save for later</button>')
+      : (p.draftId ? '<span id="pir-draft-saved" class="field-hint">Saved' + (p.draftSavedAt ? ' ' + escapeHtml(fmtIstDateTime(p.draftSavedAt)) : '') + ', saves as you type</span>' : '<span class="field-hint">Only in this browser</span><button type="button" class="btn btn-small" id="pir-draft-save">Save for later</button>');
+    return '<div class="rp-head"><div><h3 class="cmp-h" style="margin:0;">' + (legal ? 'Legal notice to the pirate' : 'Takedown notice to Telegram') + '</h3><div class="rp-saved">' + saved + '</div></div>' +
+      '<div class="rp-side"><button type="button" class="linklike" id="pir-to-pool">Saved notices</button>' +
+      (legal ? '<button type="button" class="linklike" data-noticemode="takedown">‹ Back to the takedown notice</button>' : '<button type="button" class="linklike" data-noticemode="legal">Legal notice instead</button>') + '</div></div>';
+  }
+  // One channel's line when its section is folded.
+  function pirSecSummary(sec) {
+    var scope = { whole: 'Remove the whole channel', messages: 'Remove these messages', suspected: 'Ask Telegram to review' }[sec.scope] || '';
+    var missing = !sec.link ? 'add the link' : !String(sec.nature || '').trim() ? 'add why it is piracy' : '';
+    return '<span class="rp-sec-name">' + escapeHtml(sec.name || sec.link || 'New channel') + '</span>' +
+      '<span class="rp-sec-meta">' + (sec.link ? escapeHtml(sec.link.replace(/^https?:\/\//, '')) : '') + (sec.subs ? ' · ' + escapeHtml(String(sec.subs)) + ' subscribers' : '') + ' · ' + scope + '</span>' +
+      (missing ? '<span class="rp-sec-miss">To do: ' + missing + '</span>' : '');
   }
   function renderPiracyLegal() {
     var p = state.piracy;
@@ -9997,6 +10023,11 @@
     document.querySelectorAll('[data-pir-copy]').forEach(function (btn) {
       btn.addEventListener('click', function () { pirCopy(btn.getAttribute('data-pir-copy') === 'subject' ? 'pir-subject' : 'pir-body', btn); });
     });
+    var copyTo = document.getElementById('rp-copy-to');
+    if (copyTo) copyTo.addEventListener('click', function () {
+      var t = copyTo.getAttribute('data-to'), done = function () { copyTo.textContent = 'Copied ✓'; setTimeout(function () { copyTo.textContent = 'Copy address'; }, 1600); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () {}); 
+    });
     var add = document.getElementById('pir-log-add');
     if (add) add.addEventListener('click', function () {
       var p = state.piracy;
@@ -10187,13 +10218,21 @@
         p.draft.sections[i][key] = el.type === 'checkbox' ? el.checked : el.value;
         pirSaveDraft();
         if (key === 'scope') render(); else pirRefreshPreview();
+        var sum = document.getElementById('pir-sec-sum-' + i);
+        if (sum && /^(name|link|subs|nature)$/.test(key)) sum.innerHTML = pirSecSummary(p.draft.sections[i]);
       });
     });
     document.querySelectorAll('.js-pir-sec-remove').forEach(function (btn) {
-      btn.addEventListener('click', function () { p.draft.sections.splice(+btn.getAttribute('data-i'), 1); pirSaveDraft(); render(); });
+      btn.addEventListener('click', function () { p.draft.sections.splice(+btn.getAttribute('data-i'), 1); p.secOpen = {}; pirSaveDraft(); render(); });
     });
     var addSec = document.getElementById('pir-add-sec');
-    if (addSec) addSec.addEventListener('click', function () { p.draft.sections.push(pirNewSection()); pirSaveDraft(); render(); });
+    if (addSec) addSec.addEventListener('click', function () { p.draft.sections.push(pirNewSection()); (p.secOpen = p.secOpen || {})[p.draft.sections.length - 1] = true; pirSaveDraft(); render(); });
+    document.querySelectorAll('.js-rp-sec').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var i = +b.getAttribute('data-sec'), o = p.secOpen = p.secOpen || {};
+        o[i] = b.getAttribute('aria-expanded') !== 'true'; render();
+      });
+    });
     var clear = document.getElementById('pir-clear');
     if (clear) clear.addEventListener('click', function () {
       if (!window.confirm('Clear this draft and start a new notice?')) return;
@@ -10221,6 +10260,7 @@
       ['owner_name', 'Who signs notices', 'text', ''],
       ['owner_title', 'Their title', 'text', 'Proprietor, Founder, Director…'],
       ['email', 'Email for notices and replies', 'text', ''],
+      ['notice_to', 'Where Telegram takedown notices are emailed', 'text', 'dmca@telegram.org'],
       ['website', 'Website', 'text', ''],
       ['platform_url', 'Where paying students watch the course', 'text', ''],
       ['lms_name', 'Course platform (LMS) name', 'text', ''],
