@@ -380,7 +380,7 @@
         f: { from: '', to: '', live: 'all', kind: 'all', missing: false }, busy: null, progress: '', msg: null, err: null, verify: null, upload: { open: false } },
       rec: { loaded: false, loading: false, error: null, data: null, view: 'cases', q: '', fetchedAt: 0, open: {} },
       audit: { loaded: false, loading: false, error: null, ready: true, rows: [], verify: null, more: false, q: '' },
-      net: { loaded: false, loading: false, error: null, ready: true, graph: null, sel: null, show: 'linked', layout: null },
+      net: { loaded: false, loading: false, error: null, ready: true, graph: null, sel: null, show: 'linked', layout: null, color: 'act', focus: null, depth: 1, picked: {}, until: null, money: false, pickMode: false },
       pool: { loaded: false, loading: false, ready: true, error: null, networks: [], drafts: [], suggestions: [], open: {}, sim: {}, addTo: null, creating: false },
       radar: { loaded: false, loading: false, error: null, data: null, outcome: 'all', reportOpen: false, reportLimit: 60, changesLimit: 30 },
       sel: {}, noticeMode: 'takedown', draftId: null, draftNet: null, draftSavedAt: null, legal: null, legalId: null, legalNet: null },
@@ -8685,13 +8685,44 @@
   }
   // show: 'linked' (default: channels with at least one link), 'live'
   // (linked pirates still up and suspects), 'all' (also lone channels).
-  function netVisible(g, show) {
+  // focus: one node and everything up to depth steps from it (2026-12-15).
+  function netVisible(g, show, focus, depth) {
+    if (focus) {
+      var near = {}, front = {}; near[focus] = front[focus] = 1;
+      for (var d = 0; d < (depth || 1); d++) {
+        var nxt = {};
+        g.links.forEach(function (l) {
+          if (front[l.a] && !near[l.b]) { near[l.b] = nxt[l.b] = 1; }
+          if (front[l.b] && !near[l.a]) { near[l.a] = nxt[l.a] = 1; }
+        });
+        front = nxt;
+      }
+      return { nodes: g.nodes.filter(function (x) { return near[x.key]; }), links: g.links.filter(function (l) { return near[l.a] && near[l.b]; }) };
+    }
     var ok = function (x) { return show === 'live' ? (x.state === 'pirate' || x.state === 'suspect') : true; };
     var keep = {}; g.nodes.forEach(function (x) { if (ok(x)) keep[x.key] = 1; });
     var links = g.links.filter(function (l) { return keep[l.a] && keep[l.b]; });
     if (show !== 'all') { var has = {}; links.forEach(function (l) { has[l.a] = has[l.b] = 1; }); keep = has; }
     return { nodes: g.nodes.filter(function (x) { return keep[x.key]; }), links: links };
   }
+  // Colour by what to do (2026-12-15). until: a date on the timeline; a
+  // channel removed after that date was still up then.
+  var NET_ACT = { reup: ['Reported, not removed yet: chase it', '#dc2626'], todo: ['To check and report', '#f59e0b'], parked: ['Parked, on hold or in a network', '#8b5cf6'],
+    gone: ['Removed or blocked', '#9ca3af'], cleared: ['Marked not piracy', '#cbd5e1'], context: ['Context only (other brands, one link)', '#d6d3d1'] };
+  function netAct(x, until) {
+    var st = x.state === 'removed' && until && x.removed && x.removed > until ? 'pirate' : x.state;
+    if (st === 'removed') return 'gone';
+    if (st === 'cleared') return 'cleared';
+    if (st === 'pirate') return x.inLog ? 'reup' : 'parked';
+    if (st === 'suspect') return x.find && (x.find.status === 'pending' || x.find.status === 'hold') ? 'parked' : 'todo';
+    return 'context';
+  }
+  function netFill(x, mode, until) {
+    if (mode === 'state') return (NET_STATE[until && x.state === 'removed' && x.removed && x.removed > until ? 'pirate' : x.state] || ['', '#888'])[1];
+    return NET_ACT[netAct(x, until)][1];
+  }
+  function netDay(iso, add) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + (add || 0)); return d.toISOString().slice(0, 10); }
+  function netDays(a, b) { return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000); }
   function netLayout(nodes, links) {
     var N = nodes.length, idx = {}, P = [];
     nodes.forEach(function (x, i) { idx[x.key] = i; var a = i * 2.39996, r = 14 * Math.sqrt(i + 1); P.push({ x: r * Math.cos(a), y: r * Math.sin(a), dx: 0, dy: 0 }); });
@@ -8720,76 +8751,176 @@
     if (n.error) return '<div class="msg error">' + escapeHtml(n.error) + '</div>';
     var g = n.graph, tot = g.totals || {};
     var byKey = {}; g.nodes.forEach(function (x) { byKey[x.key] = x; });
-    var counts = { pirate: 0, removed: 0, suspect: 0, cleared: 0, linked: 0, network: 0 };
-    g.nodes.forEach(function (x) { counts[x.state]++; });
+    var counts = { pirate: 0, removed: 0, suspect: 0, cleared: 0, linked: 0, network: 0 }, act = { reup: 0, todo: 0, parked: 0, gone: 0, cleared: 0, context: 0 };
+    g.nodes.forEach(function (x) { counts[x.state]++; act[netAct(x)]++; });
     var suspects = g.suspects.map(function (k) { return byKey[k]; }).filter(Boolean);
+    var ops = (g.operators || []).filter(function (o) { return byKey[o.key]; });
+    var pays = g.nodes.filter(function (x) { return x.type === 'payment'; });
+    var back = g.nodes.filter(function (x) { return x.cameBack; }).length;
+    var mode = n.color || 'act', picked = Object.keys(n.picked || {}).filter(function (k) { return byKey[k]; });
+    var dates = g.nodes.map(function (x) { return x.appeared; }).filter(Boolean).sort();
+    var t0 = dates[0], today = pirToday(), span = t0 ? Math.max(1, netDays(t0, today)) : 0;
+    var tv = n.until && t0 ? Math.min(span, Math.max(0, netDays(t0, n.until))) : span;
+    var legend = mode === 'state'
+      ? Object.keys(NET_STATE).map(function (k) { return '<span><i style="background:' + NET_STATE[k][1] + '"></i>' + escapeHtml(NET_STATE[k][0]) + '</span>'; }).join('')
+      : Object.keys(NET_ACT).map(function (k) { return '<span><i style="background:' + NET_ACT[k][1] + '"></i>' + escapeHtml(NET_ACT[k][0]) + '</span>'; }).join('');
+    var opLabel = function (o) { var x = byKey[o.key]; return netLabel(x); };
     return (
       (!n.ready ? '<div class="msg" style="margin-bottom:12px;">The network tables aren\'t set up yet, so this only shows the takedown log and "same pirate" links. Run the <code>piracy_nodes</code> / <code>piracy_edges</code> SQL at the end of <code>supabase/schema.sql</code>, then the scanner fills in who forwards from and links to whom.</div>' : '') +
       '<div class="chal-stats">' +
-        '<div class="chal-stat"><b>' + counts.pirate + '</b><span>pirates still up</span></div>' +
+        '<div class="chal-stat"><b>' + act.reup + '</b><span>reported, not removed yet</span></div>' +
+        '<div class="chal-stat"><b>' + act.todo + '</b><span>to check and report</span></div>' +
+        '<div class="chal-stat"><b>' + back + '</b><span>look like a comeback of a removed channel</span></div>' +
+        '<div class="chal-stat"><b>' + ops.length + '</b><span>people or details behind 2+ channels</span></div>' +
         '<div class="chal-stat"><b>' + counts.removed + '</b><span>removed or blocked</span></div>' +
-        '<div class="chal-stat"><b>' + counts.suspect + '</b><span>suspects</span></div>' +
-        '<div class="chal-stat"><b>' + counts.network + '</b><span>same operators, other brands</span></div>' +
         '<div class="chal-stat"><b>' + (tot.scanned || 0) + '</b><span>channels read by the scanner</span></div>' +
       '</div>' +
-      '<div class="field-hint" style="margin:10px 0;line-height:1.6;">Circles are Telegram channels, groups and invites; squares are people (kept by their permanent Telegram ID, so a rename doesn\'t hide them); diamonds are bots, often "file store" bots that hand out the videos; triangles are ripper credits ("Ripped by X", read from captions and video thumbnails), which tie copies back to the few people who rip the courses. Lines mean one forwarded posts from the other, linked to it, or looks like the same pirate. A <b>suspect</b> isn\'t in the log yet but has ' + escapeHtml(pirB().name) + ' content (by name, posts or a known ' + escapeHtml(pirB().name) + ' file even when renamed), shares an uploader with a pirate, looks like a comeback of one, or (for people, bots and credits) is tied to pirates. <b>Same operators, other brands</b> are channels the same pirates run for other companies\' courses, with no ' + escapeHtml(pirB().name) + ' content seen yet. Open and check before you report anything; a link alone isn\'t proof. Click a dot for details. Drag to move, scroll or pinch to zoom.</div>' +
-      '<div class="chal-toolbar">' +
-        '<select id="net-show">' + [['linked', 'Channels with links'], ['live', 'Only pirates still up and suspects'], ['all', 'Everything, also channels with no links']].map(function (o) { return '<option value="' + o[0] + '"' + (n.show === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<details class="net-help"><summary>How to read the map</summary><div class="field-hint" style="line-height:1.6;">Circles are Telegram channels, groups and invites; squares are people (kept by their permanent Telegram ID, so a rename doesn\'t hide them); diamonds are bots, often "file store" bots that hand out the videos; triangles are ripper credits ("Ripped by X", read from captions and video thumbnails); hexagons are payment details. Lines mean one forwarded posts from the other, linked to it, or looks like the same pirate. A ring around a dot means it looks like the same pirate as a channel that was removed: it came back. A <b>suspect</b> isn\'t in the log yet but has ' + escapeHtml(pirB().name) + ' content, shares an uploader with a pirate, looks like a comeback of one, or (for people, bots and credits) is tied to pirates. <b>Same operators, other brands</b> are channels the same pirates run for other companies\' courses. Open and check before you report anything; a link alone isn\'t proof. Click a dot for details; Shift or Ctrl + click (or "Tap to select" on a phone) picks several to act on together. Drag to move, scroll or pinch to zoom.</div></details>' +
+      '<div class="chal-toolbar net-tools">' +
+        '<input type="search" id="net-search" list="net-names" placeholder="Find a channel, person or @name" value="' + escapeHtml(n.q || '') + '" aria-label="Find on the map">' +
+        '<datalist id="net-names">' + g.nodes.map(function (x) { return '<option value="' + escapeHtml(netLabel(x)) + '">'; }).join('') + '</datalist>' +
+        (n.focus ? '' : '<select id="net-show" aria-label="What to show">' + [['linked', 'Channels with links'], ['live', 'Only pirates still up and suspects'], ['all', 'Everything, also channels with no links']].map(function (o) { return '<option value="' + o[0] + '"' + (n.show === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
+        '<select id="net-color" aria-label="Colour by"><option value="act"' + (mode === 'act' ? ' selected' : '') + '>Colour by what to do</option><option value="state"' + (mode === 'state' ? ' selected' : '') + '>Colour by status</option></select>' +
+        '<label class="ev-check net-money-t"><input type="checkbox" id="net-money"' + (n.money ? ' checked' : '') + '> Follow the money (' + pays.length + ')</label>' +
+        '<label class="ev-check"><input type="checkbox" id="net-pickmode"' + (n.pickMode ? ' checked' : '') + '> Tap to select</label>' +
         '<button type="button" class="btn" id="net-reload">↻ Reload</button>' +
-        '<span class="net-legend">' + Object.keys(NET_STATE).map(function (k) { return '<span><i style="background:' + NET_STATE[k][1] + '"></i>' + escapeHtml(NET_STATE[k][0]) + '</span>'; }).join('') +
-          '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
-          '<span><i class="ln ln-same"></i>same pirate</span><span><i class="ln ln-uploaded"></i>uploaded</span><span><i class="ln ln-forward"></i>forwarded</span><span><i class="ln ln-link"></i>link</span></span>' +
       '</div>' +
+      (n.focus && byKey[n.focus] ? '<div class="net-focusbar">Focused on <b>' + escapeHtml(netLabel(byKey[n.focus])) + '</b>, showing ' +
+        '<select id="net-depth" aria-label="How far out"><option value="1"' + (n.depth === 2 ? '' : ' selected') + '>what it\'s linked with</option><option value="2"' + (n.depth === 2 ? ' selected' : '') + '>two steps out</option></select>' +
+        '<button type="button" class="btn btn-small" id="net-unfocus">Show the whole map</button></div>' : '') +
+      (n.money ? '<div class="net-focusbar net-moneybar">' + (pays.length ? 'Payment details (UPI, phone, email, payment pages) and the channels that posted them are lit up.' : 'No payment details found yet. The scanner saves UPI IDs, phone numbers next to pay words, emails and payment pages it reads in pirate posts; they show here when it finds some.') + '</div>' : '') +
+      (picked.length ? '<div class="net-pickbar"><b>' + picked.length + ' selected</b>' +
+        '<button type="button" class="btn btn-small btn-primary" id="net-pick-takedown">Draft takedown</button>' +
+        '<button type="button" class="btn btn-small" id="net-pick-net">Add to network…</button>' +
+        '<button type="button" class="btn btn-small" id="net-pick-legal">Draft legal notice</button>' +
+        '<button type="button" class="btn btn-small" id="net-pick-clear">Clear</button>' +
+        '<span class="field-hint">For a case pack for police or a lawyer, add them to a network, then Records.</span></div>' : '') +
+      '<div class="net-legend">' + legend + '<span><i class="ring"></i>came back</span>' +
+        '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
+        '<span><i class="ln ln-same"></i>same pirate</span><span><i class="ln ln-uploaded"></i>uploaded</span><span><i class="ln ln-forward"></i>forwarded</span><span><i class="ln ln-link"></i>link</span></div>' +
       '<div class="net-wrap"><div class="net-box" id="net-box"></div><div class="net-info" id="net-info"><div class="field-hint">Click a dot to see the channel, why it\'s here and what it\'s linked with.</div></div></div>' +
-      '<h3 style="margin:22px 0 8px;font-size:16px;">Suspects not in the log (' + suspects.length + ')</h3>' +
+      (t0 ? '<div class="net-time"><button type="button" class="btn btn-small" id="net-play" aria-label="Play the timeline">' + (n.playing ? '❚❚ Pause' : '▶ Play') + '</button>' +
+        '<input type="range" id="net-until" min="0" max="' + span + '" value="' + tv + '" aria-label="Show the map as it was on a date">' +
+        '<span id="net-until-l" class="net-time-l">' + (tv >= span ? 'Today' : escapeHtml(pirFmtDate(netDay(t0, tv)))) + '</span></div>' +
+        '<div class="field-hint" style="margin-top:2px;">Drag back in time to see how the network grew (first report or first seen by the scanner); channels removed later show as still up on that date.</div>' : '') +
+      (n.money && pays.length ? '<h3 class="net-h">Payment details (' + pays.length + ')</h3><ul class="net-oplist">' + pays.map(function (x) {
+          var chans = g.links.filter(function (l) { return (l.a === x.key || l.b === x.key); }).map(function (l) { return byKey[l.a === x.key ? l.b : l.a]; }).filter(Boolean);
+          return '<li><button type="button" class="linklike js-net-pick" data-key="' + escapeHtml(x.key) + '"><span class="net-dot" style="background:' + netFill(x, mode) + '"></span>' + escapeHtml(netLabel(x)) + '</button>' +
+            '<span class="field-hint"> in ' + chans.length + ' channel' + (chans.length === 1 ? '' : 's') + ': ' + escapeHtml(chans.slice(0, 4).map(netLabel).join(', ')) + (chans.length > 4 ? '…' : '') + '</span>' +
+            '<button type="button" class="btn btn-small js-net-focus" data-key="' + escapeHtml(x.key) + '">Focus</button></li>';
+        }).join('') + '</ul>' : '') +
+      '<h3 class="net-h">Who runs them (' + ops.length + ')</h3>' +
+      (ops.length ? '<div class="field-hint" style="margin-bottom:6px;">People, payment details, ripper credits and bots tied to two or more pirate or suspect channels as admin, uploader, poster, credit, payment or bot. Usually one person behind several channels: the best target for a legal notice.</div><ul class="net-oplist">' + ops.map(function (o) {
+          var x = byKey[o.key];
+          return '<li><button type="button" class="linklike js-net-pick" data-key="' + escapeHtml(o.key) + '"><span class="net-dot" style="background:' + netFill(x, mode) + '"></span>' + escapeHtml(opLabel(o)) + '</button>' +
+            '<span class="field-hint"> ' + escapeHtml(NET_TYPE[x.type] || '') + ' · ' + o.channels.length + ' channels (' + o.up + ' still up, ' + o.removed + ' removed) · ' + escapeHtml(o.kinds.map(function (k) { return NET_KIND[k] || k; }).join(', ')) + '</span>' +
+            '<span class="net-opbtns"><button type="button" class="btn btn-small js-net-focus" data-key="' + escapeHtml(o.key) + '">Focus</button>' +
+            '<button type="button" class="btn btn-small js-net-oppick" data-key="' + escapeHtml(o.key) + '">Select with channels</button></span></li>';
+        }).join('') + '</ul>' : '<div class="field-hint">Nobody tied to two or more pirate channels yet. This fills in as the scanner reads admins, uploaders, credits and payment details.</div>') +
+      '<h3 class="net-h">Suspects not in the log (' + suspects.length + ')</h3>' +
       (suspects.length ? '<div class="students-table-wrap"><table class="students-table sitedata-table"><thead><tr><th>Who</th><th>Type</th><th>Linked pirates</th><th>Members</th><th>Scanner</th><th></th></tr></thead><tbody>' +
         suspects.map(function (x) {
-          return '<tr><td><div class="pir-name">' + escapeHtml(netLabel(x)) + '</div>' + (x.link ? '<a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(String(x.link).replace('https://', '')) + '</a>' : '<span class="field-hint">' + (x.type === 'credit' ? 'seen in captions or on thumbnails' : x.type === 'payment' ? 'seen in sale posts' : 'no public username') + '</span>') + '</td>' +
+          return '<tr><td><div class="pir-name">' + escapeHtml(netLabel(x)) + (x.cameBack ? ' <span class="net-back-tag">came back</span>' : '') + '</div>' + (x.link ? '<a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(String(x.link).replace('https://', '')) + '</a>' : '<span class="field-hint">' + (x.type === 'credit' ? 'seen in captions or on thumbnails' : x.type === 'payment' ? 'seen in sale posts' : 'no public username') + '</span>') + '</td>' +
             '<td>' + escapeHtml(NET_TYPE[x.type] || '') + '</td>' +
             '<td>' + x.near + (x.sharedUploader ? '<div class="field-hint">same uploader as ' + x.sharedUploader + '</div>' : '') + (x.uploads ? '<div class="field-hint">posted in ' + x.uploads + '</div>' : '') + '</td><td>' + (x.subs ? Number(x.subs).toLocaleString('en-IN') : '-') + '</td>' +
-            '<td>' + (x.find ? escapeHtml({ 'new': 'In Found', confirmed: 'Confirmed', dismissed: 'Not piracy' }[x.find.status] || x.find.status) : x.type !== 'channel' ? '-' : x.read ? 'Read, score ' + (x.score || 0) : 'Not read yet') + '</td>' +
-            '<td><button type="button" class="btn btn-small js-net-pick" data-key="' + escapeHtml(x.key) + '">Show</button></td></tr>';
+            '<td>' + (x.find ? escapeHtml({ 'new': 'In Found', confirmed: 'Confirmed', dismissed: 'Not piracy', pending: 'Parked', hold: 'On hold', aside: 'Set aside' }[x.find.status] || x.find.status) : x.type !== 'channel' ? '-' : x.read ? 'Read, score ' + (x.score || 0) : 'Not read yet') + '</td>' +
+            '<td class="net-rowbtns"><button type="button" class="btn btn-small js-net-pick" data-key="' + escapeHtml(x.key) + '">Show</button><button type="button" class="btn btn-small js-net-focus" data-key="' + escapeHtml(x.key) + '">Focus</button></td></tr>';
         }).join('') + '</tbody></table></div>'
         : '<div class="field-hint">' + (n.ready ? 'None yet. They appear after the scanner has read channels that known pirates link to.' : 'None yet: suspects come from the scanner\'s network data.') + '</div>') +
       (tot.dropped ? '<div class="field-hint" style="margin-top:8px;">' + tot.dropped + ' more weakly linked channels are left out of the drawing.</div>' : '')
     );
   }
   function netInfoHtml(x, g) {
+    var n = state.piracy.net, mode = n.color || 'act';
     var byKey = {}; g.nodes.forEach(function (y) { byKey[y.key] = y; });
     var links = g.links.filter(function (l) { return l.a === x.key || l.b === x.key; });
-    var st = NET_STATE[x.state] || [x.state, '#888'];
+    var st = mode === 'state' ? (NET_STATE[x.state] || [x.state, '#888']) : NET_ACT[netAct(x)];
+    var op = (g.operators || []).filter(function (o) { return o.key === x.key; })[0];
+    var runBy = (g.operators || []).filter(function (o) { return o.channels.indexOf(x.key) !== -1; });
+    var picked = n.picked && n.picked[x.key];
     return '<div class="pir-name" style="font-size:15px;">' + escapeHtml(netLabel(x)) + '</div>' +
       (x.link ? '<a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(String(x.link).replace('https://', '')) + '</a>' : '') +
       '<div class="field-hint">' + escapeHtml(NET_TYPE[x.type] || '') + (x.username && x.type !== 'channel' ? ' · @' + escapeHtml(x.username) : '') +
         (x.tgId ? ' · Telegram ID ' + escapeHtml(x.tgId) + ' (stays the same if they rename)' : '') + '</div>' +
+      '<div class="net-actions">' +
+        '<button type="button" class="btn btn-small" id="net-focus-this">' + (n.focus === x.key ? 'Focused' : 'Focus on this') + '</button>' +
+        '<button type="button" class="btn btn-small" id="net-pick-this">' + (picked ? 'Unselect' : 'Select') + '</button>' +
+        (links.length ? '<button type="button" class="btn btn-small" id="net-pick-near">Select with linked</button>' : '') +
+      '</div>' +
+      '<div style="margin:6px 0;"><span class="net-dot" style="background:' + st[1] + '"></span> ' + escapeHtml(st[0]) + '</div>' +
+      (x.cameBack ? '<div class="msg net-back-msg">Came back: looks like the same pirate as a channel that was removed. Report it with the old link as history.</div>' : '') +
+      (op ? '<div class="field-hint"><b>Behind ' + op.channels.length + ' channels</b> (' + op.up + ' still up, ' + op.removed + ' removed).</div>' : '') +
+      (runBy.length ? '<div class="field-hint">Run by or tied to: ' + runBy.map(function (o) { return '<button type="button" class="linklike js-net-pick" data-key="' + escapeHtml(o.key) + '">' + escapeHtml(netLabel(byKey[o.key])) + '</button>'; }).join(', ') + '</div>' : '') +
       (x.adminOf ? '<div class="field-hint">Admin of ' + x.adminOf + ' known pirate group' + (x.adminOf === 1 ? '' : 's') + '.</div>' : '') +
       (x.sharedUploader ? '<div class="field-hint">Shares an uploader with ' + x.sharedUploader + ' known pirate channel' + (x.sharedUploader === 1 ? '' : 's') + '.</div>' : '') +
-      '<div style="margin:6px 0;"><span class="net-dot" style="background:' + st[1] + '"></span> ' + escapeHtml(st[0]) + '</div>' +
       (x.runs ? '<div class="field-hint">' + escapeHtml(x.role ? x.role.charAt(0).toUpperCase() + x.role.slice(1) : 'Account') + ' of ' + escapeHtml(x.runs) + '</div>' : '') +
-      (x.inLog ? '<div class="field-hint">In the log: ' + escapeHtml(x.statuses.map(function (s) { return (PIR_STATUS[s] || [s])[0]; }).join(', ')) + (x.removed ? ', removed ' + escapeHtml(pirFmtDate(x.removed)) : '') + '</div>' : '<div class="field-hint">Not in the log.</div>') +
-      (x.find ? '<div class="field-hint">Scanner find: ' + escapeHtml({ 'new': 'waiting for review in Found', confirmed: 'turned into a notice', dismissed: 'marked not piracy' }[x.find.status] || x.find.status) + '</div>' : '') +
+      (x.inLog ? '<div class="field-hint">In the log: ' + escapeHtml(x.statuses.map(function (s) { return (PIR_STATUS[s] || [s])[0]; }).join(', ')) + (x.first ? ', first reported ' + escapeHtml(pirFmtDate(x.first)) : '') + (x.removed ? ', removed ' + escapeHtml(pirFmtDate(x.removed)) : '') + '</div>' : '<div class="field-hint">Not in the log.' + (x.appeared ? ' First seen ' + escapeHtml(pirFmtDate(x.appeared)) + '.' : '') + '</div>') +
+      (x.find ? '<div class="field-hint">Scanner find: ' + escapeHtml({ 'new': 'waiting for review in New finds', confirmed: 'turned into a notice', dismissed: 'marked not piracy', pending: 'parked to act later', hold: 'on hold for investigation', aside: 'set aside' }[x.find.status] || x.find.status) + '</div>' : '') +
       (x.subs ? '<div class="field-hint">' + Number(x.subs).toLocaleString('en-IN') + ' members</div>' : '') +
       (x.reasons && x.reasons.length ? '<ul class="pir-reasons">' + x.reasons.map(function (r) { return '<li>' + escapeHtml(r) + '</li>'; }).join('') + '</ul>' : '') +
       '<div style="margin-top:8px;font-weight:600;">Linked with ' + links.length + '</div>' +
       '<ul class="net-links">' + links.map(function (l) {
         var o = byKey[l.a === x.key ? l.b : l.a]; if (!o) return '';
         var kinds = Object.keys(l.kinds).map(function (k) { return NET_KIND[k] || k; }).join(', ');
-        return '<li><button type="button" class="linklike js-net-pick" data-key="' + escapeHtml(o.key) + '"><span class="net-dot" style="background:' + (NET_STATE[o.state] || ['', '#888'])[1] + '"></span>' + escapeHtml(netLabel(o)) + '</button>' +
+        return '<li><button type="button" class="linklike js-net-pick" data-key="' + escapeHtml(o.key) + '"><span class="net-dot" style="background:' + netFill(o, mode) + '"></span>' + escapeHtml(netLabel(o)) + '</button>' +
           '<div class="field-hint">' + escapeHtml(kinds) + (l.why ? ': ' + escapeHtml(l.why) : '') + (l.sample ? ' · <a href="' + escapeHtml(l.sample) + '" target="_blank" rel="noopener noreferrer">post</a>' : '') + '</div></li>';
       }).join('') + '</ul>' +
-      (x.find && x.find.status === 'new' ? '<button type="button" class="btn btn-small" id="net-to-found" style="margin-top:8px;">Review it in Found</button>' : '') +
+      (x.find && x.find.status === 'new' ? '<button type="button" class="btn btn-small" id="net-to-found" style="margin-top:8px;">Review it in New finds</button>' : '') +
       (x.networks && x.networks.length ? '<div class="field-hint" style="margin-top:6px;">In network' + (x.networks.length > 1 ? 's' : '') + ': ' + escapeHtml(x.networks.join(', ')) + '</div>' : '') +
       '<button type="button" class="btn btn-small" id="net-to-pool" style="margin-top:8px;">Add to network…</button>';
   }
   function bindPiracyNetwork() {
     var p = state.piracy, n = p.net;
-    var show = document.getElementById('net-show');
-    if (show) show.addEventListener('change', function () { n.show = show.value; n.layout = null; n.vb = null; render(); });
-    var rl = document.getElementById('net-reload');
-    if (rl) rl.addEventListener('click', function () { n.loaded = false; n.graph = null; n.vb = null; render(); });
-    var box = document.getElementById('net-box');
+    if (!n.picked) n.picked = {};
+    var $ = function (id) { return document.getElementById(id); };
+    var on = function (id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); };
+    var stopPlay = function () { if (n.timer) { clearInterval(n.timer); n.timer = null; } n.playing = false; };
+    var refocus = function (key) { stopPlay(); n.focus = key; n.depth = n.depth || 1; n.layout = null; n.vb = null; if (key) n.sel = key; render(); };
+    on('net-show', 'change', function () { n.show = $('net-show').value; n.layout = null; n.vb = null; render(); });
+    on('net-color', 'change', function () { n.color = $('net-color').value; render(); });
+    on('net-money', 'change', function () { n.money = $('net-money').checked; render(); });
+    on('net-pickmode', 'change', function () { n.pickMode = $('net-pickmode').checked; });
+    on('net-depth', 'change', function () { n.depth = +$('net-depth').value; n.layout = null; n.vb = null; render(); });
+    on('net-unfocus', 'click', function () { refocus(null); });
+    on('net-reload', 'click', function () { stopPlay(); n.loaded = false; n.graph = null; n.vb = null; n.layout = null; render(); });
+    var box = $('net-box');
     if (!box || !n.graph) return;
-    var vis = netVisible(n.graph, n.show);
+    var g = n.graph, byKey = {}; g.nodes.forEach(function (x) { byKey[x.key] = x; });
+    var mode = n.color || 'act';
+    // Search: pick a match on the map, or focus on it when it isn't drawn.
+    var se = $('net-search');
+    if (se) {
+      var find = function () {
+        var q = se.value.trim().toLowerCase().replace(/^@/, ''); n.q = se.value.trim();
+        if (!q) return;
+        var score = function (x) { var l = netLabel(x).toLowerCase(), u = (x.username || '').toLowerCase(); return l === q || u === q ? 3 : l.indexOf(q) === 0 || u.indexOf(q) === 0 ? 2 : l.indexOf(q) !== -1 || u.indexOf(q) !== -1 || x.key.toLowerCase().indexOf(q) !== -1 ? 1 : 0; };
+        var best = g.nodes.map(function (x) { return [score(x), x]; }).filter(function (a) { return a[0]; }).sort(function (a, b) { return b[0] - a[0]; })[0];
+        if (!best) { se.setCustomValidity('Nothing on the map matches'); se.reportValidity(); return; }
+        se.setCustomValidity('');
+        if (pos && pos[best[1].key]) select(best[1].key, true); else refocus(best[1].key);
+      };
+      // Enter, or picking a suggestion from the list (not on blur, which would
+      // redraw the details panel under a click).
+      var labels = {}; g.nodes.forEach(function (x) { labels[netLabel(x)] = 1; });
+      se.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } });
+      se.addEventListener('input', function (e) { se.setCustomValidity(''); if (labels[se.value] && (!e.inputType || e.inputType === 'insertReplacementText')) find(); });
+    }
+    // Selection actions.
+    var pickedNodes = function () { return Object.keys(n.picked).map(function (k) { return byKey[k]; }).filter(Boolean); };
+    on('net-pick-clear', 'click', function () { n.picked = {}; render(); });
+    on('net-pick-takedown', 'click', function () {
+      var members = pickedNodes().map(memberFromNode);
+      pirStartTakedown(pirSectionsFor(members), 'Takedown: ' + members.length + ' from the map');
+    });
+    on('net-pick-net', 'click', function () { pirOpenPicker(pickedNodes().map(memberFromNode)); });
+    on('net-pick-legal', 'click', function () {
+      var members = pickedNodes().map(memberFromNode), held = pirHeld();
+      var blocked = members.filter(function (m) { return m.link && pirHeldWhy(m.link, held); });
+      if (blocked.length) { p.error = blocked.length + ' of these ' + (blocked.length === 1 ? 'is' : 'are') + ' on hold (' + pirHeldWhy(blocked[0].link, held) + '). Release the hold first, or leave ' + (blocked.length === 1 ? 'it' : 'them') + ' out.'; render(); return; }
+      var l = pirLegalFromNetwork({ name: members.length + ' from the map', members: members });
+      casesApi({ action: 'save_draft', kind: 'legal', title: l.title, network_id: null, body: l }).then(function (r) { p.pool.drafts.unshift(r.draft); pirOpenDraft(r.draft); }).catch(function (err) { p.error = err.message; render(); });
+    });
+    var vis = netVisible(g, n.show, n.focus && byKey[n.focus] ? n.focus : null, n.depth);
     if (!vis.nodes.length) { box.innerHTML = '<div class="field-hint" style="padding:16px;">Nothing to draw yet.</div>'; return; }
     if (!n.layout) n.layout = netLayout(vis.nodes, vis.links);
     var pos = n.layout;
@@ -8799,43 +8930,91 @@
     var rad = function (x) { return 4 + Math.min(7, Math.log10((x.subs || 0) + 1) * 2); };
     var kindOf = function (l) { return l.kinds.same ? 'same' : l.kinds.admin ? 'admin' : l.kinds.uploaded ? 'uploaded' : l.kinds.credited ? 'credited' : l.kinds.payment ? 'payment' : l.kinds.forward ? 'forward' : l.kinds.bot ? 'bot' : l.kinds.invite ? 'invite' : l.kinds.posted ? 'posted' : 'link'; };
     var shape = function (x, r) {
-      var f = NET_STATE[x.state][1];
-      if (x.type === 'person') return '<rect x="' + (-r).toFixed(1) + '" y="' + (-r).toFixed(1) + '" width="' + (2 * r).toFixed(1) + '" height="' + (2 * r).toFixed(1) + '" rx="1.5" fill="' + f + '"/>';
-      if (x.type === 'credit') { var t2 = (r * 1.35).toFixed(1); return '<polygon points="0,-' + t2 + ' ' + t2 + ',' + (r * 0.9).toFixed(1) + ' -' + t2 + ',' + (r * 0.9).toFixed(1) + '" fill="' + f + '"/>'; }
-      if (x.type === 'payment') { var h = (r * 1.15).toFixed(1); return '<polygon points="-' + h + ',-' + (r * 0.6).toFixed(1) + ' 0,-' + h + ' ' + h + ',-' + (r * 0.6).toFixed(1) + ' ' + h + ',' + (r * 0.6).toFixed(1) + ' 0,' + h + ' -' + h + ',' + (r * 0.6).toFixed(1) + '" fill="' + f + '"/>'; }
-      if (x.type === 'bot') { var d = (r * 1.3).toFixed(1); return '<polygon points="0,-' + d + ' ' + d + ',0 0,' + d + ' -' + d + ',0" fill="' + f + '"/>'; }
-      return '<circle r="' + r.toFixed(1) + '" fill="' + f + '"/>';
+      var f = netFill(x, mode, n.until);
+      if (x.type === 'person') return '<rect class="ns" x="' + (-r).toFixed(1) + '" y="' + (-r).toFixed(1) + '" width="' + (2 * r).toFixed(1) + '" height="' + (2 * r).toFixed(1) + '" rx="1.5" fill="' + f + '"/>';
+      if (x.type === 'credit') { var t2 = (r * 1.35).toFixed(1); return '<polygon class="ns" points="0,-' + t2 + ' ' + t2 + ',' + (r * 0.9).toFixed(1) + ' -' + t2 + ',' + (r * 0.9).toFixed(1) + '" fill="' + f + '"/>'; }
+      if (x.type === 'payment') { var hh = (r * 1.15).toFixed(1); return '<polygon class="ns" points="-' + hh + ',-' + (r * 0.6).toFixed(1) + ' 0,-' + hh + ' ' + hh + ',-' + (r * 0.6).toFixed(1) + ' ' + hh + ',' + (r * 0.6).toFixed(1) + ' 0,' + hh + ' -' + hh + ',' + (r * 0.6).toFixed(1) + '" fill="' + f + '"/>'; }
+      if (x.type === 'bot') { var d = (r * 1.3).toFixed(1); return '<polygon class="ns" points="0,-' + d + ' ' + d + ',0 0,' + d + ' -' + d + ',0" fill="' + f + '"/>'; }
+      return '<circle class="ns" r="' + r.toFixed(1) + '" fill="' + f + '"/>';
     };
-    box.innerHTML = '<svg id="net-svg" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet">' +
-      vis.links.map(function (l) { var a = pos[l.a], b = pos[l.b]; return '<line class="nl nl-' + kindOf(l) + '" data-a="' + escapeHtml(l.a) + '" data-b="' + escapeHtml(l.b) + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"/>'; }).join('') +
+    // Money trail: payment details and the channels tied to them.
+    var money = {};
+    if (n.money) g.links.forEach(function (l) { var a = byKey[l.a], b = byKey[l.b]; if ((a && a.type === 'payment') || (b && b.type === 'payment') || l.kinds.payment) { money[l.a] = money[l.b] = 1; } });
+    box.innerHTML = '<svg id="net-svg" class="' + (n.money ? 'money' : '') + '" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet">' +
+      vis.links.map(function (l) { var a = pos[l.a], b = pos[l.b]; return '<line class="nl nl-' + kindOf(l) + (money[l.a] && money[l.b] ? ' mon' : '') + '" data-a="' + escapeHtml(l.a) + '" data-b="' + escapeHtml(l.b) + '" x1="' + a.x.toFixed(1) + '" y1="' + a.y.toFixed(1) + '" x2="' + b.x.toFixed(1) + '" y2="' + b.y.toFixed(1) + '"/>'; }).join('') +
       vis.nodes.map(function (x) {
-        var q = pos[x.key], r = rad(x), lab = x.state === 'suspect' || (x.state === 'pirate' && (x.near >= 2 || (x.subs || 0) >= 300));
-        return '<g class="nn nn-' + x.state + '" data-key="' + escapeHtml(x.key) + '" transform="translate(' + q.x.toFixed(1) + ' ' + q.y.toFixed(1) + ')">' +
+        var q = pos[x.key], r = rad(x), lab = x.key === n.focus || x.state === 'suspect' || (x.state === 'pirate' && (x.near >= 2 || (x.subs || 0) >= 300)) || (n.money && x.type === 'payment');
+        return '<g class="nn nn-' + x.state + (n.picked[x.key] ? ' picked' : '') + (money[x.key] ? ' mon' : '') + '" data-key="' + escapeHtml(x.key) + '" transform="translate(' + q.x.toFixed(1) + ' ' + q.y.toFixed(1) + ')">' +
+          (x.cameBack ? '<circle class="nring" r="' + (r + 3.2).toFixed(1) + '"/>' : '') +
+          (n.picked[x.key] ? '<circle class="npick" r="' + (r + 5.5).toFixed(1) + '"/>' : '') +
           shape(x, r) +
           (lab ? '<text x="' + (r + 3).toFixed(1) + '" y="3.5">' + escapeHtml(netLabel(x).slice(0, 22)) + '</text>' : '') +
-          '<title>' + escapeHtml(netLabel(x)) + '</title></g>';
+          '<title>' + escapeHtml(netLabel(x)) + (x.cameBack ? ' (came back)' : '') + '</title></g>';
       }).join('') + '</svg>';
-    var svg = document.getElementById('net-svg');
-    var info = document.getElementById('net-info');
-    var byKey = {}; n.graph.nodes.forEach(function (x) { byKey[x.key] = x; });
+    var svg = $('net-svg');
+    var info = $('net-info');
+    // Timeline: hide what wasn't known yet on that date; recolour removals.
+    var dates = g.nodes.map(function (x) { return x.appeared; }).filter(Boolean).sort(), t0 = dates[0];
+    function applyTime() {
+      var u = n.until;
+      svg.querySelectorAll('.nn').forEach(function (el) {
+        var x = byKey[el.getAttribute('data-key')], hide = !!(u && x.appeared && x.appeared > u);
+        el.classList.toggle('later', hide);
+        var s = el.querySelector('.ns'); if (s) s.setAttribute('fill', netFill(x, mode, u));
+        var ring = el.querySelector('.nring'); if (ring) ring.style.display = u && u < today ? 'none' : '';
+      });
+      svg.querySelectorAll('.nl').forEach(function (el) {
+        var a = byKey[el.getAttribute('data-a')], b = byKey[el.getAttribute('data-b')];
+        el.classList.toggle('later', !!(u && ((a.appeared && a.appeared > u) || (b.appeared && b.appeared > u))));
+      });
+      var lab = $('net-until-l'); if (lab) lab.textContent = u ? pirFmtDate(u) : 'Today';
+    }
+    var today = pirToday(), sl = $('net-until');
+    var setUntil = function (v) { var span = +sl.max; n.until = v >= span ? null : netDay(t0, v); applyTime(); };
+    if (sl) {
+      sl.addEventListener('input', function () { stopPlay(); var pb = $('net-play'); if (pb) pb.textContent = '▶ Play'; setUntil(+sl.value); });
+      on('net-play', 'click', function () {
+        var pb = $('net-play');
+        if (n.playing) { stopPlay(); pb.textContent = '▶ Play'; return; }
+        var span = +sl.max, step = Math.max(1, Math.round(span / 80)), v = +sl.value >= span ? 0 : +sl.value;
+        n.playing = true; pb.textContent = '❚❚ Pause';
+        n.timer = setInterval(function () {
+          if (!document.body.contains(sl) || p.sub !== 'network') { stopPlay(); return; }
+          v = Math.min(span, v + step); sl.value = v; setUntil(v);
+          if (v >= span) { stopPlay(); pb.textContent = '▶ Play'; }
+        }, 110);
+      });
+      if (n.until) applyTime();
+    }
+    function pickToggle(keys, onOff) {
+      keys.forEach(function (k) { if (onOff === false || (onOff == null && n.picked[k])) delete n.picked[k]; else n.picked[k] = 1; });
+      render();
+    }
     function select(key, center) {
       var x = byKey[key]; if (!x) return;
       n.sel = key;
       var near = {}; near[key] = 1;
-      n.graph.links.forEach(function (l) { if (l.a === key) near[l.b] = 1; if (l.b === key) near[l.a] = 1; });
+      g.links.forEach(function (l) { if (l.a === key) near[l.b] = 1; if (l.b === key) near[l.a] = 1; });
       svg.classList.add('has-sel');
-      svg.querySelectorAll('.nn').forEach(function (g) { var k = g.getAttribute('data-key'); g.classList.toggle('on', !!near[k]); g.classList.toggle('sel', k === key); });
+      svg.querySelectorAll('.nn').forEach(function (el) { var k = el.getAttribute('data-key'); el.classList.toggle('on', !!near[k]); el.classList.toggle('sel', k === key); });
       svg.querySelectorAll('.nl').forEach(function (l) { l.classList.toggle('on', l.getAttribute('data-a') === key || l.getAttribute('data-b') === key); });
-      info.innerHTML = netInfoHtml(x, n.graph);
-      info.querySelectorAll('.js-net-pick').forEach(function (b) { b.addEventListener('click', function () { select(b.getAttribute('data-key'), true); }); });
-      var tf = document.getElementById('net-to-found');
+      info.innerHTML = netInfoHtml(x, g);
+      info.querySelectorAll('.js-net-pick').forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-key'); if (pos[k]) select(k, true); else refocus(k); }); });
+      var tf = $('net-to-found');
       if (tf) tf.addEventListener('click', function () { p.sub = 'found'; p.foundFilter = 'new'; render(); window.scrollTo(0, 0); });
-      var tpool = document.getElementById('net-to-pool');
+      var tpool = $('net-to-pool');
       if (tpool) tpool.addEventListener('click', function () { pirOpenPicker([memberFromNode(x)]); });
+      var fo = $('net-focus-this');
+      if (fo) fo.addEventListener('click', function () { if (n.focus !== key) refocus(key); });
+      var pt = $('net-pick-this');
+      if (pt) pt.addEventListener('click', function () { pickToggle([key]); });
+      var pn = $('net-pick-near');
+      if (pn) pn.addEventListener('click', function () { pickToggle(Object.keys(near), true); });
       if (center && pos[key]) { var zw = Math.min(vb[2], 320), zh = vb[3] * zw / vb[2]; vb = [pos[key].x - zw / 2, pos[key].y - zh / 2, zw, zh]; setVb(); }
     }
     function setVb() { n.vb = vb; svg.setAttribute('viewBox', vb.map(function (v) { return v.toFixed(1); }).join(' ')); }
-    // Pan (drag) and zoom (wheel, pinch). A tap without movement selects.
+    // Pan (drag) and zoom (wheel, pinch). A tap without movement selects;
+    // Shift/Ctrl/Cmd + click, or "Tap to select", adds to the selection.
     var pts = {}, start = null, moved = false;
     function scale() { var r = svg.getBoundingClientRect(); return Math.max(vb[2] / r.width, vb[3] / r.height); }
     function zoom(f, cx, cy) {
@@ -8869,17 +9048,25 @@
       delete pts[e.pointerId];
       if (wasTap) {
         var hit = document.elementFromPoint(e.clientX, e.clientY);
-        var g = hit && hit.closest ? hit.closest('.nn') : null;
-        if (g) select(g.getAttribute('data-key'), false);
+        var el = hit && hit.closest ? hit.closest('.nn') : null;
+        if (el && !el.classList.contains('later')) {
+          var k = el.getAttribute('data-key');
+          if (e.shiftKey || e.ctrlKey || e.metaKey || n.pickMode) { n.sel = k; pickToggle([k]); }
+          else select(k, false);
+        }
       }
       if (!Object.keys(pts).length) start = null;
     }
     svg.addEventListener('pointerup', up);
     svg.addEventListener('pointercancel', function (e) { delete pts[e.pointerId]; start = null; });
-    document.querySelectorAll('table .js-net-pick').forEach(function (b) {
-      b.addEventListener('click', function () { select(b.getAttribute('data-key'), true); box.scrollIntoView({ block: 'nearest' }); });
+    document.querySelectorAll('.net-oplist .js-net-pick, table .js-net-pick').forEach(function (b) {
+      b.addEventListener('click', function () { var k = b.getAttribute('data-key'); if (pos[k]) { select(k, true); box.scrollIntoView({ block: 'nearest' }); } else { refocus(k); } });
     });
-    if (n.sel && byKey[n.sel]) select(n.sel, false);
+    document.querySelectorAll('.js-net-focus').forEach(function (b) { b.addEventListener('click', function () { refocus(b.getAttribute('data-key')); window.scrollTo(0, 0); }); });
+    document.querySelectorAll('.js-net-oppick').forEach(function (b) {
+      b.addEventListener('click', function () { var o = (g.operators || []).filter(function (q) { return q.key === b.getAttribute('data-key'); })[0]; if (o) pickToggle([o.key].concat(o.channels), true); });
+    });
+    if (n.sel && byKey[n.sel] && pos[n.sel]) select(n.sel, !!(n.focus && n.sel === n.focus && !n.vb));
   }
 
   function loadPiracyAudit(older) {

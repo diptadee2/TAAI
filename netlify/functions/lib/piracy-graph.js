@@ -37,13 +37,14 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
   const all = new Map();
   const get = (k) => {
     if (!all.has(k)) all.set(k, { key: k, title: null, link: null, subs: null, kind: null, username: null, restricted: false, score: null, reasons: [],
-      inLog: false, statuses: new Set(), runs: null, role: null, first: null, removed: null, find: null, read_at: null });
+      inLog: false, statuses: new Set(), runs: null, role: null, first: null, removed: null, find: null, read_at: null, seen: null });
     return all.get(k);
   };
   for (const n of nodes) {
     const x = get(n.key);
     Object.assign(x, { title: n.title || x.title, subs: n.subscribers ?? x.subs, kind: n.kind || x.kind, username: n.username || null, restricted: !!n.restricted,
       score: n.score, reasons: Array.isArray(n.reasons) ? n.reasons : [], read_at: n.read_at || null });
+    if (n.first_seen_at) x.seen = String(n.first_seen_at).slice(0, 10);
   }
   for (const r of reports) {
     const k = canon(toKey(identityOf(r.link)));
@@ -62,6 +63,7 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
     if (!k) continue;
     const x = get(k);
     x.find = { id: c.id, status: c.status, score: c.score, reasons: c.reasons || [] };
+    if (c.first_seen_at) { const d = String(c.first_seen_at).slice(0, 10); if (!x.seen || d < x.seen) x.seen = d; }
     x.title = x.title || c.title;
     x.link = x.link || c.link;
     if (x.subs == null) x.subs = c.subscribers;
@@ -162,7 +164,15 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
       sharedUploader: [...shared].length,
       inLog: x.inLog, networks: x.networks || null, statuses: [...x.statuses], runs: x.runs, role: x.role, first: x.first, removed: x.removed,
       score: x.score, reasons: x.reasons.slice(0, 6), find: x.find, read: !!x.read_at, near: near.length,
+      // First known date (first report, scanner first saw it, or found), for the map's timeline.
+      appeared: [x.first, x.seen].filter(Boolean).sort()[0] || null,
     });
+  }
+  // Came back: looks like the same pirate as one that was removed, and is itself still up (2026-12-15).
+  const stateOf = new Map(out.map(n => [n.key, n.state]));
+  for (const n of out) {
+    if (n.state === 'removed' || n.state === 'cleared') continue;
+    n.cameBack = [...pairs.values()].some(p => p.kinds.same && (p.a === n.key || p.b === n.key) && stateOf.get(p.a === n.key ? p.b : p.a) === 'removed');
   }
   // Too many to draw: keep every pirate and the most-linked suspects.
   const rank = { pirate: 0, suspect: 1, network: 2, removed: 3, cleared: 4, linked: 5 };
@@ -171,8 +181,30 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
   const keep = new Set(kept.map(n => n.key));
   const links = [...pairs.values()].filter(p => keep.has(p.a) && keep.has(p.b));
   const suspects = kept.filter(n => n.state === 'suspect' && !n.inLog).sort((a, b) => b.near - a.near || (b.score || 0) - (a.score || 0));
+  // Who runs them (2026-12-15): people, payment details, ripper credits and bots
+  // tied to 2+ pirate or suspect channels by a strong link (admin, uploaded,
+  // posted, credited, paid to, bot). Usually one person behind several channels.
+  const OP_KINDS = ['admin', 'uploaded', 'posted', 'credited', 'payment', 'bot'];
+  const byKeyOut = new Map(kept.map(n => [n.key, n]));
+  const operators = [];
+  for (const n of kept) {
+    if (n.type === 'channel' || n.state === 'cleared') continue;
+    const chans = new Map();
+    for (const l of links) {
+      if (l.a !== n.key && l.b !== n.key) continue;
+      const o = byKeyOut.get(l.a === n.key ? l.b : l.a);
+      if (!o || o.type !== 'channel' || !['pirate', 'suspect', 'removed'].includes(o.state)) continue;
+      const kinds = Object.keys(l.kinds).filter(k => OP_KINDS.includes(k));
+      if (kinds.length) chans.set(o.key, kinds);
+    }
+    if (chans.size < 2) continue;
+    const list = [...chans.keys()];
+    operators.push({ key: n.key, channels: list, kinds: [...new Set([...chans.values()].flat())],
+      up: list.filter(k => byKeyOut.get(k).state === 'pirate').length, removed: list.filter(k => byKeyOut.get(k).state === 'removed').length });
+  }
+  operators.sort((a, b) => b.up - a.up || b.channels.length - a.channels.length);
   return {
-    nodes: kept, links, suspects: suspects.map(n => n.key),
+    nodes: kept, links, suspects: suspects.map(n => n.key), operators: operators.slice(0, 60),
     totals: { channels: nodes.length, scanned: nodes.filter(n => n.read_at).length, edges: edges.length, pirates: pirates.size, dropped: out.length - kept.length },
   };
 }

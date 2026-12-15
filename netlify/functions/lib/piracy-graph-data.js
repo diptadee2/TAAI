@@ -8,14 +8,14 @@ export async function loadGraph(s) {
   let ready = true, nodes = [], edges = [];
   try {
     [nodes, edges] = await Promise.all([
-      fetchAllRows(() => s.from('piracy_nodes').select('key, tg_id, username, title, kind, subscribers, restricted, score, reasons, read_at').order('key')),
+      fetchAllRows(() => s.from('piracy_nodes').select('key, tg_id, username, title, kind, subscribers, restricted, score, reasons, read_at, first_seen_at').order('key')),
       fetchAllRows(() => s.from('piracy_edges').select('src, dst, kind, count, sample').order('src').order('dst').order('kind')),
     ]);
   } catch (e) { ready = false; nodes = []; edges = []; }
   const reports = await fetchAllRows(() => s.from('piracy_reports').select('link, kind, status, channel_name, role, first_reported_on, removed_on').order('link'));
   let candidates = [];
   try {
-    candidates = await fetchAllRows(() => s.from('piracy_candidates').select('id, link, title, status, score, subscribers, reasons').order('link'));
+    candidates = await fetchAllRows(() => s.from('piracy_candidates').select('id, link, title, status, score, subscribers, reasons, first_seen_at').order('link'));
   } catch (e) { /* scanner tables not set up */ }
   let members = [];
   try {
