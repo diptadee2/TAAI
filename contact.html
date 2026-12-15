@@ -1307,7 +1307,7 @@ function App() {
           </p>
           <div className="channel-grid" style={{ marginTop: 48 }}>
             {shownChannels.map((c, i) => (
-              <a key={c.cls} href={c.href} target={c.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer"
+              <a key={c.cls} href={c.href} target={c.href.startsWith('http') || c.href === '/discord' ? '_blank' : undefined} rel="noopener noreferrer"
                  className={`channel-card ${c.cls}`}
                  style={{ animation: `heroIn .62s cubic-bezier(.34,1.12,.64,1) ${delay(i)}s both` }}
                  onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width*100).toFixed(1)+'%');e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height*100).toFixed(1)+'%');}}
