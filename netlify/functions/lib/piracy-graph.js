@@ -128,6 +128,11 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
   const taai = (x) => hasTaai(x.reasons) && (x.score || 0) >= 4;
   const pirates = new Set([...all.values()].filter(x => confirmed(x) || (!OWN_KEYS.has(x.key) && !cleared(x) && taai(x) && !x.restricted)).map(x => x.key));
 
+  // Plain reasons a dot is on the map (2026-12-15), naming who it's tied to.
+  const nameOf = (k) => { const y = all.get(k); return y ? (y.title || (y.username ? '@' + y.username : k.startsWith('u:') ? '@' + k.slice(2) : k.startsWith('user:') ? 'a Telegram account' : k.startsWith('invite:') ? 'an invite link' : 'a private channel')) : k; };
+  const names = (ks) => { const n = [...new Set([...ks].map(nameOf))]; return n.length <= 3 ? n.join(', ') : n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more'; };
+  const LOG_ST = { reported: 'reported, not checked yet', up: 'still up', removed: 'removed' };
+  const FIND_ST = { confirmed: 'You confirmed it as piracy in New finds.', pending: 'You parked it to act on later.', hold: 'You put it on hold for an investigation.' };
   const out = [];
   for (const x of all.values()) {
     if (OWN_KEYS.has(x.key)) continue;
@@ -157,7 +162,33 @@ export function buildGraph({ nodes = [], edges = [], reports = [], candidates = 
     else if (type === 'channel' && near.length >= 2) state = 'network';
     else if (near.length) state = 'linked'; // one pirate links to it: often an ordinary channel
     else continue; // not tied to any pirate: noise
+    const why = [];
+    if (state === 'cleared') why.push('You marked it as not piracy.');
+    if (x.inLog) why.push('It\'s in your takedown log (' + [...x.statuses].map(t => LOG_ST[t] || t).join(', ') + ').');
+    if (x.networks && x.networks.length) why.push('You added it to the network ' + x.networks.join(', ') + '.');
+    if (x.find && FIND_ST[x.find.status]) why.push(FIND_ST[x.find.status]);
+    if (x.restricted) why.push('Telegram shows it as removed or blocked.');
+    const ev = (x.reasons || []).find(r => hasTaai([r])) || (x.find && (x.find.reasons || []).find(r => hasTaai([r])));
+    if (!confirmed(x) && ev) why.push('The scanner saw your content here: ' + ev + '.');
+    if (x.find && x.find.status === 'new' && !x.inLog) why.push('It\'s waiting for you in New finds.');
+    if (shared.size) why.push('The same person uploaded files here and in ' + names(shared) + '.');
+    const sameAs = [...pairs.values()].filter(p => p.kinds.same && (p.a === x.key || p.b === x.key) && pirates.has(p.a === x.key ? p.b : p.a));
+    if (sameAs.length) why.push('Looks like the same pirate as ' + names(sameAs.map(p => p.a === x.key ? p.b : p.a)) + (sameAs[0].why ? ' (' + sameAs[0].why + ')' : '') + '.');
+    if (type !== 'channel') {
+      const up = [...(postedIn.get(x.key) || [])];
+      if (uploader.has(x.key)) why.push('Uploaded your files or a sale post in ' + names(up) + '.');
+      else if (up.length) why.push('Posted files in ' + names(up) + '.');
+      const adm = [...(adminOf.get(x.key) || [])].filter(c => pirates.has(c));
+      if (adm.length) why.push('Admin of ' + names(adm) + '.');
+      if (type === 'payment' && near.length) why.push('Posted as a payment detail in ' + names(near) + '.');
+      if (type === 'credit' && near.length) why.push('Credited as the ripper in ' + names(near) + '.');
+    }
+    if (state === 'network') why.push('No content of yours seen here, but it\'s tied to ' + near.length + ' of your pirates (' + names(near) + '): likely the same people selling other brands\' courses.');
+    else if (state === 'linked' && type === 'channel') why.push('Only one pirate links to it (' + names(near) + '). Often an ordinary channel; shown for context.');
+    else if (state === 'linked') why.push(why.length ? 'Tied to only one pirate so far, so not a suspect yet.' : 'Tied to only one pirate so far (' + names(near) + '), so not a suspect yet.');
+    else if (near.length && !why.some(w => w.includes(nameOf(near[0])))) why.push('Linked with ' + near.length + ' pirate' + (near.length === 1 ? '' : 's') + ': ' + names(near) + '.');
     out.push({
+      why: why.slice(0, 5),
       key: x.key, title: x.title, link: x.link || linkOf(x.key, x.username), username: x.username, type, subs: x.subs, kind: x.kind, state,
       tgId: x.key.startsWith('user:') ? x.key.slice(5) : null, uploads: type !== 'channel' ? [...(postedIn.get(x.key) || [])].length : 0,
       adminOf: [...(adminOf.get(x.key) || [])].filter(c => pirates.has(c)).length,
