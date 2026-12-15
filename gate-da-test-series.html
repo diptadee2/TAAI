@@ -2362,6 +2362,24 @@ html body #root .ts-plan:not(#_) { border-radius: 22px !important; transition: b
 html body #root .ts-plan-featured-frame:not(#_) { border-radius: 22px !important; }
 html body #root .ts-plan-included:not(#_), html body #root .ts-plan-badge:not(#_) { border-radius: 10px !important; }
 </style>
+<style>
+/* Rounded cards, more of them (2026-12-16, "what more rounded corners ...
+   will feel appropriate"): cards and panels soft, small inner boxes a little,
+   buttons, badges and tags stay square. Rounded cards don't lift on hover
+   (animating transform/box-shadow on a rounded, shadowed box leaks DOM
+   nodes in Chromium). */
+html body #root .breakdown-card:not(#_), html body #root .feat:not(#_), html body #root .disc-card:not(#_),
+html body #root .ts-testi-card:not(#_), html body #root .mac-window:not(#_) { border-radius: 20px !important; }
+html body #root .faq-item:not(#_), html body #root .trust-item:not(#_) { border-radius: 16px !important; }
+html body #root .feat:not(#_), html body #root .disc-card:not(#_), html body #root .ts-testi-card:not(#_), html body #root .mac-window:not(#_) { overflow: hidden; }
+html body #root .ts-included-note:not(#_) { border-radius: 14px !important; }
+html body #root .quiz-sub:not(#_), html body #root .feat-rank-row:not(#_), html body #root .feat-video-row:not(#_),
+html body #root .feat-bubble:not(#_), html body #root .feat-live:not(#_) { border-radius: 10px !important; }
+@media (hover: hover) and (pointer: fine) {
+  html body #root .breakdown-card:hover:not(#_), html body #root .feat:hover:not(#_), html body #root .disc-card:hover:not(#_),
+  html body #root .ts-testi-card:hover:not(#_), html body #root .trust-item:hover:not(#_) { transform: none !important; box-shadow: var(--nb-shadow) !important; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>

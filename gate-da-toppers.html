@@ -1230,6 +1230,21 @@ html body .nav-logo:hover { opacity: 1 !important; }
 html body .nav-logo:hover > * { opacity: .82; }
 html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border: 1px solid rgba(139,92,246,0.3) !important; }
 </style>
+<style>
+/* Rounded cards, more of them (2026-12-16, "what more rounded corners ...
+   will feel appropriate"): cards and panels soft, small inner boxes a little,
+   buttons, badges and tags stay square. Rounded cards don't lift on hover
+   (animating transform/box-shadow on a rounded, shadowed box leaks DOM
+   nodes in Chromium). */
+html body #root .feat-card:not(#_), html body #root .testi-card:not(#_), html body #root .result-card:not(#_),
+html body #root .result-hero:not(#_), html body #root .video-cta:not(#_) { border-radius: 20px !important; }
+html body #root .vthumb:not(#_) { border-radius: 16px !important; }
+html body #root .vthumb-wrap:not(#_) { border-radius: 13px 13px 0 0 !important; overflow: hidden !important; }
+@media (hover: hover) and (pointer: fine) {
+  html body #root .feat-card:hover:not(#_), html body #root .testi-card:hover:not(#_), html body #root .result-card:hover:not(#_),
+  html body #root .vthumb:hover:not(#_) { transform: none !important; box-shadow: var(--nb-shadow) !important; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
