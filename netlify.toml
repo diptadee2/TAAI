@@ -146,12 +146,20 @@
 # `npm run load-schedule`, not synced automatically from anywhere —
 # there is deliberately no cron job or external fetch for this.
 # The ONE place the Discord invite lives (2026-10-08). Every Discord link
-# on the site points to /discord; to change the server invite, change only
-# this line. 302 (not 301) so browsers don't cache the old invite.
+# on the site points to /discord, which since 2026-12-16 is a page
+# (discord.html) with the private-channel steps and a "Join Discord" button
+# to /discord/join. To change the server invite, change only the /discord/join
+# line. 302 (not 301) so browsers don't cache the old invite.
 [[redirects]]
-  from = "/discord"
+  from = "/discord/join"
   to = "https://discord.gg/swURpg2wdq"
   status = 302
+  force = true
+
+[[redirects]]
+  from = "/discord"
+  to = "/discord.html"
+  status = 200
   force = true
 
 # Short link straight into Focus Mode (the Pomodoro view) for ads

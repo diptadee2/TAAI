@@ -151,7 +151,10 @@
       document.cookie = 'taai_signin_seen=; Max-Age=0; Path=/';
     }
   } catch (e) {}
-  var INVITE = '/discord'; // redirect defined in netlify.toml
+  // The invite redirect (netlify.toml). /discord itself is the steps page
+  // (2026-12-16); after this note has shown the steps, go straight to the invite.
+  var INVITE = '/discord/join';
+  var PAGE = '/discord';
   function footerInView() {
     var f = document.querySelector('footer');
     var doc = document.documentElement;
@@ -168,7 +171,7 @@
     addStyle();
     var a = document.createElement('a');
     a.className = 'dn-fab';
-    a.href = INVITE;
+    a.href = PAGE;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.setAttribute('aria-label', 'Join our Discord');
@@ -217,7 +220,7 @@
     }
     if (!a || !MATCH.test(a.getAttribute('href').replace(/^https?:\/\//i, ''))) return;
     e.preventDefault();
-    open(a.href);
+    open(/^(https?:\/\/)?((www\.)?taai\.live)?\/discord\/?([?#]|$)/i.test(a.getAttribute('href')) ? INVITE : a.href);
   }, true);
   window.TAAIDiscordSignin = function (to) { open(INVITE, to); };
 })();

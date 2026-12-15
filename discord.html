@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- /discord (2026-12-16): how to get into the private channels, then a
+     "Join Discord" button. The invite itself lives only in netlify.toml as
+     the /discord/join redirect. Served at /discord by a rewrite there. -->
+<title>Join the TAAI Discord</title>
+<meta name="description" content="Join the TAAI Discord for GATE DA doubts, announcements and studying with your batch. Enrolled students: here's how to get into the private channels.">
+<meta property="og:title" content="Join the TAAI Discord">
+<meta property="og:description" content="Doubts, announcements and your batch, all in one place. Enrolled? Here's how to get into the private channels.">
+<meta property="og:url" content="https://taai.live/discord">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://taai.live/og-banner.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://taai.live/discord">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico?v=6" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+<style>
+  :root { --ink: #14102B; --soft: #4A4270; --cream: #FFF6DE; --blurple: #5865F2; --blurple-d: #4752C4; --yellow: #FDE68A; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--cream); color: var(--ink); font-family: Poppins, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  main { max-width: 620px; margin: 0 auto; padding: 28px 18px 48px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
+  .brand { font-weight: 800; font-size: 20px; letter-spacing: .02em; color: var(--ink); text-decoration: none; }
+  .back { font-size: 14px; font-weight: 600; color: var(--soft); text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  .hero-icon { width: 56px; height: 56px; border-radius: 14px; background: var(--blurple); color: #fff; display: grid; place-items: center; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); margin-bottom: 18px; }
+  h1 { font-size: clamp(28px, 7vw, 40px); line-height: 1.15; margin: 0 0 10px; font-weight: 800; }
+  .lead { font-size: 16px; line-height: 1.6; color: var(--soft); margin: 0 0 24px; }
+  .card { background: #fff; border: 2px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink); padding: 22px 20px; margin-bottom: 22px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; background: #EEF0FF; color: #3730A3; font-size: 12.5px; font-weight: 700; margin-bottom: 10px; }
+  .card h2 { font-size: 19px; margin: 0 0 16px; line-height: 1.35; }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: flex; flex-direction: column; gap: 16px; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 44px; font-size: 15px; line-height: 1.6; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: -1px; width: 30px; height: 30px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  ol.steps b { font-weight: 700; }
+  code { font-family: inherit; font-weight: 700; color: var(--blurple); background: rgba(88,101,242,.1); padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+  mark { background: var(--yellow); color: var(--ink); font-weight: 700; padding: 1px 5px; border-radius: 5px; }
+  .sample { margin: 10px 0 6px; padding: 12px 14px; border-radius: 10px; background: #F4F5FF; border: 1px solid rgba(88,101,242,.3); border-left: 4px solid var(--blurple); font-size: 14.5px; line-height: 1.65; position: relative; }
+  .sample-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .sample-tag { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--blurple); }
+  .sample-line { overflow-wrap: break-word; }
+  .copy { font: inherit; font-size: 12.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); cursor: pointer; }
+  .copy:hover { background: var(--yellow); }
+  .note { font-size: 13.5px; line-height: 1.55; color: var(--soft); margin: 6px 0 0; }
+  .join { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px 20px; border-radius: 14px; background: var(--blurple); color: #fff; font-size: 17px; font-weight: 700; text-decoration: none; border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); transition: background .15s ease; }
+  .join:hover { background: var(--blurple-d); }
+  .join:active { box-shadow: 2px 2px 0 var(--ink); translate: 2px 2px; }
+  .after { text-align: center; font-size: 14px; color: var(--soft); margin: 14px 0 0; line-height: 1.55; }
+  .help { text-align: center; font-size: 14px; color: var(--soft); margin: 30px 0 0; line-height: 1.6; }
+  .help a { color: var(--ink); font-weight: 600; }
+  @media (max-width: 380px) { .card { padding: 18px 14px; } ol.steps > li { padding-left: 40px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="brand" href="/">TAAI</a>
+    <a class="back" href="/">taai.live</a>
+  </div>
+
+  <div class="hero-icon" aria-hidden="true">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.84a.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.3 18.3 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.92 1.53.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 6 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.1 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.1c.36.7.78 1.37 1.23 2a.08.08 0 0 0 .08.03 19.8 19.8 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>
+  </div>
+  <h1>Join the TAAI Discord</h1>
+  <p class="lead">Doubts, announcements and your whole batch in one place. The server is open to everyone.</p>
+
+  <section class="card" aria-labelledby="steps-title">
+    <span class="pill"><span aria-hidden="true">🔒</span> Private channels: enrolled students only</span>
+    <h2 id="steps-title">Enrolled in a TAAI course or test series? Here's how to get into the private channels</h2>
+    <ol class="steps">
+      <li>Join the server with the <b>Join Discord</b> button below.</li>
+      <li>Open the <code>#introduce-yourself</code> channel.</li>
+      <li>
+        Post your <mark>registered email</mark> (the one you enrolled with on learn.taai.live) and your <mark>enrollment type</mark>, like this:
+        <div class="sample" aria-label="Sample message">
+          <div class="sample-head"><div class="sample-tag">Sample message</div><button type="button" class="copy" id="copy">Copy</button></div>
+          <div class="sample-line"><b>Email:</b> yourname@gmail.com</div>
+          <div class="sample-line"><b>Enrollment type:</b> GATE 2028 Full Course</div>
+        </div>
+        <p class="note">Enrollment type is what you enrolled in, for example: Full Course, Test Series, Weekly Quizzes, Maths Bundle, Maths &amp; ML Bundle, or a single subject like Linear Algebra.</p>
+      </li>
+      <li>Our team checks your details and adds you to the private discussion channels. That's the only way we can verify you, so don't skip step 3.</li>
+    </ol>
+  </section>
+
+  <a class="join" href="/discord/join" id="join">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.84a.07.07 0 0 0-.08.04c-.21.38-.45.87-.61 1.25a18.3 18.3 0 0 0-5.49 0 12.6 12.6 0 0 0-.62-1.25.08.08 0 0 0-.08-.04 19.7 19.7 0 0 0-4.92 1.53.07.07 0 0 0-.03.03C.53 9.05-.32 13.58.1 18.06a.08.08 0 0 0 .03.06 19.9 19.9 0 0 0 6 3.03.08.08 0 0 0 .08-.03c.46-.63.87-1.3 1.23-2a.08.08 0 0 0-.04-.1 13.1 13.1 0 0 1-1.87-.9.08.08 0 0 1-.01-.13l.37-.29a.07.07 0 0 1 .08-.01c3.93 1.79 8.18 1.79 12.06 0a.07.07 0 0 1 .08.01l.37.29a.08.08 0 0 1-.01.13c-.6.35-1.22.65-1.87.9a.08.08 0 0 0-.04.1c.36.7.78 1.37 1.23 2a.08.08 0 0 0 .08.03 19.8 19.8 0 0 0 6-3.03.08.08 0 0 0 .03-.06c.5-5.18-.84-9.67-3.55-13.66a.06.06 0 0 0-.03-.03ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42 0-1.33.96-2.42 2.16-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42 0-1.33.95-2.42 2.15-2.42 1.21 0 2.18 1.1 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>
+    Join Discord
+  </a>
+  <p class="after">Not enrolled yet? You're still welcome in the public channels.</p>
+
+  <p class="help">Stuck somewhere? Email us at <a href="mailto:support@taai.live">support@taai.live</a></p>
+</main>
+<script src="/clarity.js" defer></script>
+<script>
+  (function () {
+    var b = document.getElementById('copy');
+    b.addEventListener('click', function () {
+      var t = 'Email: \nEnrollment type: ';
+      function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1800); }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () {});
+      else { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) {} a.remove(); }
+    });
+  })();
+</script>
+</body>
+</html>
