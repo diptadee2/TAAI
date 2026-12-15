@@ -1600,6 +1600,50 @@
   .pir-sent-links li { overflow-wrap: anywhere; }
   .pir-sent-links code { font-size: 11px; margin-right: 6px; }
 </style>
+<style>
+  /* Piracy workflow (2026-12-16): step bar and Overview checklist. */
+  .pir-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 16px; }
+  .pir-step { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted, #9aa3b2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .pir-step:hover { color: var(--ink); border-color: rgba(255,255,255,.25); }
+  .pir-step.on { background: #fff; color: #111; border-color: #fff; }
+  .pir-step-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.1); color: inherit; }
+  .pir-step.on .pir-step-n { background: #111; color: #fff; }
+  .pir-step.done .pir-step-n { background: rgba(74,222,128,.18); color: #86efac; }
+  .pir-step.on.done .pir-step-n { background: #16a34a; color: #fff; }
+  .pir-step-c { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: rgba(251,191,36,.16); color: #fcd34d; }
+  .pir-step.on .pir-step-c { background: #fef3c7; color: #92400e; }
+  .pir-step-arrow { color: var(--muted, #6b7280); font-size: 16px; }
+  .pir-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .pir-flow-row { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+  .pir-flow-row.next { border-color: rgba(251,191,36,.6); background: rgba(251,191,36,.06); }
+  .pir-flow-row.done { opacity: .62; }
+  .pir-flow-n { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: rgba(255,255,255,.08); }
+  .pir-flow-row.next .pir-flow-n { background: #fbbf24; color: #111; }
+  .pir-flow-row.done .pir-flow-n { background: rgba(74,222,128,.18); color: #86efac; }
+  .pir-flow-body { flex: 1; min-width: 0; }
+  .pir-flow-title { font-weight: 700; font-size: 16px; margin-bottom: 3px; }
+  .pir-flow-tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fcd34d; }
+  .pir-flow-text { font-size: 14px; line-height: 1.5; color: var(--muted, #b4bcc8); }
+  .pir-flow-extra { margin-top: 8px; font-size: 13px; }
+  .pir-flow-extra .pir-scan { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pir-flow-btn { flex: none; align-self: center; }
+  .pir-flow-sum { margin-top: 16px; font-size: 13.5px; color: var(--muted, #9aa3b2); }
+  .pir-ready-banner, .rv-next { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .pir-ready-banner { justify-content: space-between; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,.5); background: rgba(251,191,36,.07); }
+  .rv-next { margin-top: 14px; justify-content: center; }
+  @media (max-width: 600px) {
+    .pir-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .pir-step { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 12px; font-size: 12.5px; text-align: center; min-height: 64px; }
+    .pir-step-home { font-size: 12.5px; }
+    .pir-step-n { width: 20px; height: 20px; font-size: 11px; }
+    .pir-step-c { font-size: 10.5px; padding: 0 6px; white-space: nowrap; }
+    .pir-step-arrow { display: none; }
+    .pir-flow-row { flex-wrap: wrap; padding: 14px; gap: 12px; }
+    .pir-flow-body { flex-basis: calc(100% - 44px); }
+    .pir-flow-btn { width: 100%; }
+    .pir-flow-btn .btn { width: 100%; }
+  }
+</style>
 </head>
 <body>
   <div id="root"></div>

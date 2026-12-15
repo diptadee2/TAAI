@@ -374,7 +374,7 @@
     // Competitor website watcher (2026-11-25), Competitors > Websites.
     web: { loaded: false, loading: false, error: null, data: null, busy: false, msg: null, msgType: 'ok', comp: 'all', kind: 'all', open: {}, details: {}, limit: 60 },
     // Piracy takedown log + notice generator (2026-11-12).
-    piracy: { loaded: false, loading: false, error: null, msg: null, rows: [], signature: null, sub: 'found', filter: 'all', q: '', checking: false, saving: false, sigSaving: false, draft: null, candidates: [], candidatesReady: false, runs: [], terms: null, termsSaving: false, foundFilter: 'new',
+    piracy: { loaded: false, loading: false, error: null, msg: null, rows: [], signature: null, sub: 'home', filter: 'all', q: '', checking: false, saving: false, sigSaving: false, draft: null, candidates: [], candidatesReady: false, runs: [], terms: null, termsSaving: false, foundFilter: 'new',
       ev: { loaded: false, loading: false, error: null, files: [], reports: [], reportsReady: false, unfiled: [], view: 'report', q: '', fetchedAt: 0, open: {},
         checksByKey: {}, checksReady: true, queue: [], queueReady: true, captures: [], capturesReady: false, driveReady: false,
         f: { from: '', to: '', live: 'all', kind: 'all', missing: false }, busy: null, progress: '', msg: null, err: null, verify: null, upload: { open: false } },
@@ -7578,33 +7578,128 @@
   // case records, the map). Activity and Settings sit to the right.
   // Regrouped 2026-12-15 to follow the work: Inbox (finds to judge) -> Notices
   // (write and send) -> Takedowns (did it work?) -> Investigate (who is behind it).
+  // Piracy is organised around the routine (2026-12-16, "too overwhelming,
+  // we need an established workflow"): Workflow = the 3 steps you repeat
+  // after a scan (Review, Report, Follow up) plus an Overview that says what
+  // to do next; Records = what clients and lawyers get; Investigate = the
+  // deeper tools. Parked finds and saved notices hang off their step.
   var PIR_GROUPS = [
-    { key: 'inbox', label: 'Inbox', subs: [['found', 'New finds'], ['pool', 'Parked']] },
-    { key: 'notices', label: 'Notices', subs: [['notice', 'Write'], ['drafts', 'Saved'], ['sent', 'Sent']] },
-    { key: 'takedowns', label: 'Takedowns', subs: [['log', 'All links'], ['stillup', 'Still up'], ['evidence', 'Evidence'], ['results', 'Results']] },
+    { key: 'workflow', label: 'Workflow', subs: [['home', 'Overview'], ['found', 'Review'], ['notice', 'Report'], ['stillup', 'Follow up']], hidden: ['pool', 'drafts'] },
+    { key: 'records', label: 'Records', subs: [['log', 'All links'], ['sent', 'Notices sent'], ['evidence', 'Evidence'], ['results', 'Results']] },
     { key: 'investigate', label: 'Investigate', subs: [['cases', 'Networks'], ['network', 'Map'], ['radar', 'Radar']] },
   ];
   function pirGroupOf(sub) {
-    for (var i = 0; i < PIR_GROUPS.length; i++) if (PIR_GROUPS[i].subs.some(function (s) { return s[0] === sub; })) return PIR_GROUPS[i];
+    for (var i = 0; i < PIR_GROUPS.length; i++) {
+      var g = PIR_GROUPS[i];
+      if (g.subs.some(function (s) { return s[0] === sub; }) || (g.hidden || []).indexOf(sub) !== -1) return g;
+    }
     return null;
+  }
+  // Where the routine stands: one place for the numbers the Overview, the
+  // step bar and the tab badge use.
+  function pirFlow() {
+    var p = state.piracy;
+    var lastRun = (p.runs || []).reduce(function (a, r) { return r.ran_at && (!a || r.ran_at > a) ? r.ran_at : a; }, null);
+    var scanDays = lastRun ? Math.floor((Date.now() - Date.parse(lastRun)) / 86400000) : null;
+    return {
+      lastRun: lastRun, scanDays: scanDays,
+      fresh: p.candidates.filter(function (c) { return c.status === 'new'; }).length,
+      ready: p.candidates.filter(function (c) { return c.status === 'pending'; }).length,
+      parked: p.candidates.filter(function (c) { return c.status === 'hold'; }).length,
+      drafts: ((p.pool && p.pool.drafts) || []).filter(function (d) { return d.status === 'draft'; }).length,
+      up: pirStillUpRows().length,
+      cameBack: (p.families || []).filter(function (f) { return f.came_back; }).length,
+      lastCheck: pirLastChecked(p.rows),
+      total: p.rows.length,
+      removed: p.rows.filter(function (r) { return r.status === 'removed'; }).length,
+    };
   }
   function renderPiracyTabs() {
     var p = state.piracy;
     if (p.sub === 'records') p.sub = 'cases';
-    var fresh = p.candidates.filter(function (c) { return c.status === 'new'; }).length;
-    var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length;
-    var drafts = p.pool.drafts.filter(function (d) { return d.status === 'draft'; }).length;
-    var upN = pirStillUpRows().length;
-    var counts = { inbox: fresh ? fresh + ' new' : parked, notices: drafts, takedowns: upN ? upN + ' up' : 0, investigate: p.pool.networks.length + (p.rec.data ? (p.rec.data.cases || []).length : 0) };
+    var f = pirFlow(), todo = f.fresh + f.ready + (f.up ? 1 : 0);
+    var counts = { workflow: f.fresh ? f.fresh + ' new' : f.ready ? f.ready + ' ready' : 0 };
     var g = pirGroupOf(p.sub);
     var top = '<div class="tabs subtabs pir-tabs">' + PIR_GROUPS.map(function (x) {
       return '<button class="tab-btn' + (g === x ? ' active' : '') + '" data-pirtab="' + x.subs[0][0] + '" data-pirgroup="' + x.key + '">' + x.label + (counts[x.key] ? ' <span class="tab-count">' + counts[x.key] + '</span>' : '') + '</button>';
     }).join('') +
       '<span class="pir-tabs-more"><button class="tab-btn' + (p.sub === 'activity' ? ' active' : '') + '" data-pirtab="activity">Activity</button><button class="tab-btn' + (p.sub === 'settings' ? ' active' : '') + '" data-pirtab="settings">Settings</button></span></div>';
+    if (g && g.key === 'workflow') return top + renderPirSteps(f);
     var second = g && g.subs.length > 1 ? '<div class="pir-subswitch">' + g.subs.map(function (s) {
       return '<button type="button" class="' + (p.sub === s[0] ? 'active' : '') + '" data-pirtab="' + s[0] + '">' + s[1] + '</button>';
     }).join('') + '</div>' : '';
     return top + second;
+  }
+  // The step bar on every Workflow screen: where you are and what's next.
+  function renderPirSteps(f) {
+    var p = state.piracy, cur = p.sub === 'pool' ? 'found' : p.sub === 'drafts' ? 'notice' : p.sub;
+    var steps = [
+      ['found', 'Review', f.fresh ? f.fresh + ' new' : 'done'],
+      ['notice', 'Report', f.ready ? f.ready + ' ready' : f.drafts ? f.drafts + ' saved' : 'done'],
+      ['stillup', 'Follow up', f.up ? f.up + ' still up' : 'done'],
+    ];
+    return '<nav class="pir-steps" aria-label="Takedown steps">' +
+      '<button type="button" class="pir-step pir-step-home' + (cur === 'home' ? ' on' : '') + '" data-pirtab="home">Overview</button>' +
+      steps.map(function (st, i) {
+        var done = st[2] === 'done';
+        return '<span class="pir-step-arrow" aria-hidden="true">›</span><button type="button" class="pir-step' + (cur === st[0] ? ' on' : '') + (done ? ' done' : '') + '" data-pirtab="' + st[0] + '"' + (cur === st[0] ? ' aria-current="step"' : '') + '>' +
+          '<span class="pir-step-n">' + (done ? '✓' : i + 1) + '</span>' + st[1] + (done ? '' : ' <span class="pir-step-c">' + escapeHtml(st[2]) + '</span>') + '</button>';
+      }).join('') + '</nav>';
+  }
+  // Overview: the routine as a checklist, the next step highlighted.
+  function renderPirHome() {
+    var p = state.piracy;
+    if (!p.loaded) return '<div class="field-hint">Loading…</div>';
+    var f = pirFlow(), sc = (p.scan && p.scan.data) || {};
+    var ago = function (d) { return d === null ? 'never' : d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; };
+    var steps = [
+      { key: 'scan', title: 'Find', todo: f.scanDays === null || f.scanDays >= 3,
+        text: 'Last scan ' + ago(f.scanDays) + '.' + (f.scanDays !== null && f.scanDays < 3 ? ' Nothing to do until the next scan.' : ' Run one to look for new pirate channels.'),
+        btn: sc.configured ? null : '', extra: renderPirScanCtl() || '<span class="field-hint">Run the scanner on the Mac: <code>.venv/bin/python scanner.py</code> in piracy-scanner/</span>' },
+      { key: 'found', title: 'Review new finds', todo: f.fresh > 0,
+        text: f.fresh ? f.fresh + ' find' + (f.fresh === 1 ? '' : 's') + ' to look at, one at a time: is it piracy, yes or no?' : 'Nothing new to review.',
+        btn: f.fresh ? ['found', 'Start reviewing'] : null,
+        side: f.parked ? ['pool', f.parked + ' on hold'] : null },
+      { key: 'notice', title: 'Send the takedown notice', todo: f.ready > 0,
+        text: f.ready ? f.ready + ' confirmed pirate channel' + (f.ready === 1 ? ' is' : 's are') + ' ready. They go into one notice to Telegram.' : f.drafts ? 'Nothing new is ready. ' + f.drafts + ' saved notice' + (f.drafts === 1 ? ' was' : 's were') + ' never sent.' : 'Nothing ready to report.',
+        btn: f.ready ? ['draft-ready', 'Write the notice'] : f.drafts ? ['drafts', 'Open saved notices'] : null },
+      { key: 'stillup', title: 'Follow up', todo: f.up > 0,
+        text: f.up ? f.up + ' reported link' + (f.up === 1 ? ' is' : 's are') + ' still up' + (f.cameBack ? ' and ' + f.cameBack + ' came back after removal' : '') + '. Check them, then report again what is still there.' : 'Every reported link that can be checked is down.',
+        btn: f.up ? ['stillup', 'Check and report again'] : null,
+        side: f.cameBack ? ['log:families', f.cameBack + ' came back'] : null },
+    ];
+    var next = steps.filter(function (x) { return x.todo; })[0];
+    var rows = steps.map(function (x, i) {
+      var isNext = x === next;
+      var btn = x.btn ? '<button type="button" class="btn ' + (isNext ? 'btn-primary' : 'btn-small') + '" ' + (x.btn[0] === 'draft-ready' ? 'id="pir-draft-ready"' : 'data-pirgo="' + x.btn[0] + '"') + '>' + escapeHtml(x.btn[1]) + '</button>' : '';
+      return '<li class="pir-flow-row' + (isNext ? ' next' : '') + (x.todo ? '' : ' done') + '">' +
+        '<span class="pir-flow-n">' + (x.todo ? i + 1 : '✓') + '</span>' +
+        '<div class="pir-flow-body"><div class="pir-flow-title">' + escapeHtml(x.title) + (isNext ? ' <span class="pir-flow-tag">Do this next</span>' : '') + '</div>' +
+        '<div class="pir-flow-text">' + escapeHtml(x.text) + (x.side ? ' <button type="button" class="linklike" data-pirgo="' + x.side[0] + '">' + escapeHtml(x.side[1]) + ' ›</button>' : '') + '</div>' +
+        (x.extra ? '<div class="pir-flow-extra">' + x.extra + '</div>' : '') + '</div>' +
+        (btn ? '<div class="pir-flow-btn">' + btn + '</div>' : '') + '</li>';
+    }).join('');
+    var pct = f.total ? Math.round(f.removed / f.total * 100) : 0;
+    return '<h3 class="cmp-h" style="margin-top:0;">' + (next ? 'Your takedown routine' : 'All caught up') + '</h3>' +
+      '<div class="field-hint" style="margin:-4px 0 14px;">' + (next ? 'Go top to bottom. The highlighted step is the next thing to do.' : 'Nothing needs doing right now. Run a scan when you want fresh finds.') + '</div>' +
+      '<ol class="pir-flow">' + rows + '</ol>' +
+      '<div class="pir-flow-sum">So far ' + f.total + ' links reported, ' + f.removed + ' removed (' + pct + '%).' +
+      (f.lastCheck ? ' Links last checked ' + escapeHtml(pirFmtDate(new Date(f.lastCheck).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) + '.' : '') +
+      ' <button type="button" class="linklike" data-pirtab="results">See results ›</button></div>';
+  }
+  // Every confirmed find goes into one notice (Overview's "Write the notice"
+  // and the Review step's tray), then they count as reported.
+  function pirReadyBanner() {
+    var n = state.piracy.candidates.filter(function (x) { return x.status === 'pending'; }).length;
+    if (!n) return '';
+    return '<div class="pir-ready-banner"><span><b>' + n + '</b> confirmed pirate channel' + (n === 1 ? ' is' : 's are') + ' waiting to be reported.</span><button type="button" class="btn btn-primary btn-small" id="pir-draft-ready">Put ' + (n === 1 ? 'it' : 'them') + ' in this notice</button></div>';
+  }
+  function pirDraftReady() {
+    var p = state.piracy, ready = p.candidates.filter(function (x) { return x.status === 'pending'; });
+    if (!ready.length) return;
+    pirStartTakedown(pirSectionsFor(ready.map(memberFromCandidate)), pirFmtDate(pirToday()) + ' notice (' + ready.length + ' channel' + (ready.length === 1 ? '' : 's') + ')').then(function () {
+      if (p.sub === 'notice') ready.forEach(function (x) { pirSetCandStatus(x.id, 'confirmed', null).catch(function () {}); });
+    });
   }
   // Cases: pirate networks made in /team, then the imported case records.
   function renderPiracyCases() {
@@ -7637,10 +7732,10 @@
     var p = state.piracy;
     if (!p.draft) p.draft = pirLoadDraft();
     if (p.loading && !p.loaded) return '<div class="card"><div class="field-hint">Loading…</div></div>';
-    return (p.sub === 'found' ? renderPirToday() : '') + '<div class="card">' +
+    return '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
-      (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'sent' ? renderPirSent() : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
+      (p.sub === 'notice' ? pirReadyBanner() + renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'home' ? renderPirHome() : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'sent' ? renderPirSent() : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
       renderPirNetPicker() +
     '</div>';
   }
@@ -9969,8 +10064,10 @@
       btn.addEventListener('click', function () { p.showWeak = true; render(); });
     });
     document.querySelectorAll('[data-pirtab]').forEach(function (btn) {
-      btn.addEventListener('click', function () { p.sub = btn.getAttribute('data-pirtab'); p.msg = null; render(); });
+      btn.addEventListener('click', function () { p.sub = btn.getAttribute('data-pirtab'); p.msg = null; render(); window.scrollTo(0, 0); });
     });
+    var draftReady = document.getElementById('pir-draft-ready');
+    if (draftReady) draftReady.addEventListener('click', pirDraftReady);
     if (!p.ev.loading && (!p.ev.loaded || (p.sub === 'evidence' && Date.now() - p.ev.fetchedAt > 50 * 60 * 1000))) loadPiracyEvidence();
     if (!p.pool.loading && !p.pool.loaded) loadPiracyCases();
     if (!(p.scan && (p.scan.loading || p.scan.loaded))) loadPirScan();
@@ -10813,7 +10910,9 @@
     if (!c) {
       return tray + undo + '<div class="rv-done">' + (q.all.length
         ? '<b>All done.</b> You skipped ' + q.skipped.length + '. <button type="button" class="btn btn-small" id="rv-reskip">Go through the skipped ones</button>'
-        : '<b>Nothing new to review.</b> New finds show up here after a scan.') + '</div>' + tail;
+        : '<b>Nothing new to review.</b> New finds show up here after a scan.') +
+        (ready.length ? '<div class="rv-next">Next step: <button type="button" class="btn btn-primary btn-small" id="rv-draft-next">Write the notice for ' + ready.length + ' ›</button></div>'
+          : '<div class="rv-next">Next step: <button type="button" class="btn btn-small" data-pirtab="stillup">Follow up ›</button></div>') + '</div>' + tail;
     }
     var strong = pirIsStrong(c), reasons = Array.isArray(c.reasons) ? c.reasons : [];
     var famLine = (function () {
@@ -10871,12 +10970,8 @@
       if (l.skip) { delete (p.revSkip || {})[l.id]; p.revId = l.id; render(); return; }
       pirSetCandStatus(l.id, 'new', null).then(function () { p.revDone = Math.max(0, (p.revDone || 1) - 1); p.revId = l.id; render(); }).catch(function (err) { p.error = err.message; render(); });
     });
-    on('rv-draft', function () {
-      var ready = p.candidates.filter(function (x) { return x.status === 'pending'; });
-      pirStartTakedown(pirSectionsFor(ready.map(memberFromCandidate)), pirFmtDate(pirToday()) + ' notice (' + ready.length + ' channel' + (ready.length === 1 ? '' : 's') + ')').then(function () {
-        if (p.sub === 'notice') ready.forEach(function (x) { pirSetCandStatus(x.id, 'confirmed', null).catch(function () {}); });
-      });
-    });
+    on('rv-draft', pirDraftReady);
+    on('rv-draft-next', pirDraftReady);
     if (!card) return;
     var c = byId(card.getAttribute('data-id'));
     loadPrev(c);
