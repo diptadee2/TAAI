@@ -191,6 +191,57 @@ def course_hits(text):
     return [h for h in COURSE_HINTS if h in n]
 
 
+# Supplying vs asking (2026-12-15). A student asking "anyone has the TAAI
+# course? pls dm" is not a pirate: requests never make anyone a suspect and
+# are only counted (no names) in piracy_requests. "dm" alone is no longer a
+# sale word; a price or an offer ("dm me for", "UPI", "selling") still is.
+PRICE_RE = re.compile(r"(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|/-|\brs\b|\binr\b)|\bfee\b|\bprice\b", re.I)
+# Payment or contact words: a seller even when the post also asks something.
+PAY_RE = re.compile(r"\b(dm\s?(me\s)?(for|to\s(buy|get|purchase))|contact\s?(me|for|on|@)|upi|paytm|g\s?pay|phone\s?pe|whatsapp\s?(me|no|number|on)|payment|pay\s?(now|here|via|on))\b", re.I)
+# General sale words: lose to a question ("anyone selling the course?").
+OFFER_RE = re.compile(r"\b(for\s?sale|selling|sell\s?(kr|kar|kro|karo|ho)|available\s?(here|now|at|in|with)|buy\s?(now|from|here|it)|lowest\s?price|cheapest|all\s?(courses|batches)\s?(available|at|for)|premium\s?(course|batch)es)\b", re.I)
+REQUEST_RE = re.compile(r"\b(any\s?one|anybody|someone|somebody|koi|kisi|kis\s?ke)\b[^.\n]{0,60}\b(have|has|got|share|send|paas|pass|hai|he|h|dedo|de\s?do|bhej)\b"
+                        r"|\b(need|needed|i\s?want|chahiye|chaiye|chahie|chaahiye|milega|milegi|mil\s?jayega|mil\s?sakta|bhej\s?do|bhejo|bhej\s?dena|send\s?(me|pls|plz|please)"
+                        r"|share\s?(pls|plz|please|kr|kar|karo|krdo|kardo|kro)|(pls|plz|please)\s?(share|send|dm|provide|help)|dm\s?(me\s)?(pls|plz|please)|link\s?(do|dedo|de\s?do|pls|plz|chahiye|send)"
+                        r"|is\s?there\s?any|does\s?any|do\s?you\s?have|kya\s?(kisi|koi)|where\s?(can|to)\s?(i\s)?(get|find|buy))\b", re.I)
+AMOUNT_RE = re.compile(r"(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|/-|\brs\b|\binr\b)", re.I)
+ASK_PRICE_RE = re.compile(r"\b(what'?s|what\s?is|how\s?much|kitne\s?(ka|ki|ke|me|mein)|kitna|price\s?(kya|kitna|\?)|fees?\s?(kya|kitni|\?))", re.I)
+COURSE_FILE_EXT = (".mp4", ".mkv", ".mov", ".avi", ".webm", ".pdf", ".zip", ".rar", ".7z", ".ppt", ".pptx")
+
+
+def is_course_file(m):
+    """A video, or a document that looks like course material (not a sticker or a screenshot)."""
+    f = getattr(m, "file", None)
+    if not f:
+        return False
+    name = (f.name or "").lower()
+    mime = (getattr(f, "mime_type", None) or "").lower()
+    return mime.startswith("video/") or name.endswith(COURSE_FILE_EXT) or (bool(name) and (f.size or 0) >= FP_MIN_BYTES and not mime.startswith("image/"))
+
+
+def other_brand_only(blob):
+    """Names another coaching brand and not ours: someone else's course."""
+    n = norm(blob)
+    return any(b in n for b in OTHER_BRANDS) and not (mentions_taai(blob) or mentions_manoj(blob))
+
+
+def message_kind(m):
+    """'supply' (a course file, a cloud or bot link, or an offer to sell),
+    'request' (asking for it), or 'chat'."""
+    text = m.message or ""
+    if is_course_file(m) or cloud_links_in(m):
+        return "supply"
+    if PAY_RE.search(text):
+        return "supply"
+    if not AMOUNT_RE.search(text) and (REQUEST_RE.search(text) or ASK_PRICE_RE.search(text) or "?" in text):
+        return "request"
+    if OFFER_RE.search(text) or PRICE_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text)):
+        return "supply"
+    if any(n.lower().endswith("bot") for n in links_in(m)):
+        return "supply"
+    return "chat"
+
+
 TME_RE = re.compile(r"(?:https?://)?(?:t\.me|telegram\.me)/(\+[\w-]+|joinchat/[\w-]+|[A-Za-z0-9_]{5,32})(?:/\d+)?", re.I)
 AT_RE = re.compile(r"(?<![\w@])@([A-Za-z0-9_]{5,32})")
 SKIP_USERNAMES = {"joinchat", "share", "addstickers", "proxy", "iv", "s", "c"}
@@ -1114,6 +1165,7 @@ async def scan():
         link_up(canon(e["src"]), canon(e["dst"]), e["kind"])
     thumbs = []               # (message, channel key, post link) to read credits from
     captures = {}             # post link -> saved post (evidence)
+    requests = {}             # (channel key, post id) -> a request for our course, counted without names
     clouds = {}               # cloud link -> row
     admin_groups = 0
     people_done = set()
@@ -1514,10 +1566,13 @@ async def scan():
                     fsize = (m.file.size or 0) if m.file else 0
                     taai_post = (mentions_taai(blob) or mentions_manoj(blob) or (has_lms_mark(blob) and score > 0) or (hits and (score > 0 or len(hits) > 1))
                                  or (fsize >= FP_MIN_BYTES and fsize in fps))
-                    # A TAAI file, or a sale post: not someone merely talking about TAAI.
-                    sells = re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b|\bdm\b", m.message or "", re.I) or (PRICE_HINT_RE and PRICE_HINT_RE.search(m.message or ""))
-                    upload = taai_post and (m.file or sells)
-                    if upload or (m.file and me in pirates):
+                    # Supplying our material (a file, a link, an offer to sell), not
+                    # asking for it: a student's "anyone has the course? pls dm" makes
+                    # nobody a suspect (2026-12-15). "Posted" needs a course file that
+                    # isn't plainly another brand's.
+                    kind = message_kind(m)
+                    upload = taai_post and kind == "supply"
+                    if upload or (me in pirates and is_course_file(m) and not other_brand_only(blob)):
                         note_edge(note_person(sid.user_id, getattr(m, "sender", None)), me, "uploaded" if upload else "posted", sample)
                 fid = getattr(getattr(m, "fwd_from", None), "from_id", None)
                 if isinstance(fid, types.PeerUser):
@@ -1533,6 +1588,7 @@ async def scan():
                         note_edge(me, "tg:" + str(fid.channel_id), "forward", sample)
             trail = set()
             hit_courses = set()
+            n_requests = 0
             sample_msgs = []
             evidence_msgs = []    # every brand post this read (capped): a dated upload record
             for m in uniq.values():
@@ -1541,6 +1597,14 @@ async def scan():
                 blob = text + " " + fname
                 taai = mentions_taai(blob) or mentions_manoj(blob)
                 hits = course_hits(blob)
+                mkind = message_kind(m)
+                if mkind == "request" and (taai or hits):
+                    # Counted, never evidence: channel, post id, day and course only.
+                    asked = (hits[0] if hits else "course not named")
+                    requests[(me, m.id)] = {"channel_key": me, "msg_id": m.id, "day": (m.date or datetime.now(timezone.utc)).strftime("%Y-%m-%d"),
+                                            "course": asked[:80], "channel_title": (title or "")[:120]}
+                    n_requests += 1
+                    continue
                 lyst = has_lms_mark(fname) and (score > 0 or taai or bool(hits))  # LMS watermark (Learnyst "lyst") + brand context
                 size = (m.file.size or 0) if m.file else 0
                 fp = fps.get(size) if size >= FP_MIN_BYTES else None
@@ -1569,7 +1633,7 @@ async def scan():
                     if fname and len(files) < 6:
                         files.append(fname)
                     hit_courses.update(hits)
-                    if taai and (re.search(r"(₹|rs\.?|inr)\s?\d|\bfee\b|\bprice\b", text, re.I) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text))):
+                    if taai and mkind == "supply" and not m.file and (PRICE_RE.search(text) or OFFER_RE.search(text) or PAY_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text))):
                         reasons.append(f"Sale or price post mentioning {B}")
                     trail |= links_in(m)
                     if m.fwd_from and isinstance(getattr(m.fwd_from, "from_id", None), types.PeerChannel):
@@ -1586,6 +1650,8 @@ async def scan():
                 if taai:
                     reasons.append(f"Posts mention {B}")
 
+            if n_requests:
+                reasons.append(f"Students ask for {B} courses here ({n_requests} request{'s' if n_requests != 1 else ''})")  # context, no score
             if any(f"Posts mention {B}" == r for r in reasons):
                 score += 3
             if any(r.startswith(f"{LMS} file names") for r in reasons):
@@ -1903,6 +1969,7 @@ async def scan():
         db.save_fingerprints(list(new_fps.values()))
         db.save_rows("piracy_captures", list(captures.values()), "post_link", keep_first=True)
         db.save_rows("piracy_cloud_links", list(clouds.values()), "url")
+        db.save_rows("piracy_requests", list(requests.values()), "channel_key,msg_id", keep_first=True)
         for row in found.values():
             for t in row.get("matched_terms") or []:
                 if t in term_stats:

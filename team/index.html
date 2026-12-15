@@ -1566,6 +1566,13 @@
   .net-opts > summary::after { content: ' ▾'; opacity: 0.7; }
   .net-opts-body { position: absolute; right: 0; top: calc(100% + 6px); z-index: 7; display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; width: 280px; border: 1px solid var(--line); border-radius: 12px; background: var(--card, #1a1a1a); box-shadow: 0 10px 28px rgba(0,0,0,0.5); }
   .net-legend-mini { opacity: 0.8; }
+  .net-clean-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 12px; margin: 0 0 10px; border-radius: 10px; border: 1px solid rgba(96,165,250,0.45); background: rgba(96,165,250,0.07); font-size: 13px; }
+  .net-clean { padding: 12px 14px; margin: 0 0 12px; border-radius: 12px; border: 1px solid rgba(96,165,250,0.45); }
+  .net-clean-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 15px; }
+  .net-clean-list { list-style: none; margin: 6px 0 0; padding: 0; max-height: 420px; overflow: auto; }
+  .net-clean-list li { padding: 7px 0; border-top: 1px dashed var(--line); }
+  .net-clean-list .ev-check { margin: 0; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .net-clean-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
   /* Bigger map (2026-12-15): tall by default, full screen on request */
   .net-wrap { position: relative; grid-template-columns: minmax(0, 1fr) 320px; }
   .net-box { height: min(80vh, 900px); min-height: 520px; }

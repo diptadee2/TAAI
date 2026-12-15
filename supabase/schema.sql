@@ -2055,3 +2055,19 @@ ALTER TABLE piracy_reports ADD COLUMN IF NOT EXISTS channel_tg_id TEXT;
 -- GitHub from /team > Piracy "Run a scan". The scanner takes this lock while it
 -- runs ({by, token, at}); a lock older than 3 hours is treated as left over.
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_scan_lock JSONB;
+
+-- Requests for our courses in pirate groups (2026-12-15): the scanner counts
+-- students ASKING ("anyone has the course? pls dm") separately from pirates
+-- supplying. No names, no message text: the group, the post id (so a rescan
+-- doesn't count it twice), the day and which course was asked for.
+CREATE TABLE IF NOT EXISTS piracy_requests (
+  channel_key   TEXT NOT NULL,
+  msg_id        BIGINT NOT NULL,
+  day           DATE NOT NULL,
+  course        TEXT,
+  channel_title TEXT,
+  PRIMARY KEY (channel_key, msg_id)
+);
+CREATE INDEX IF NOT EXISTS piracy_requests_day ON piracy_requests (day);
+ALTER TABLE piracy_requests ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_requests TO service_role;

@@ -7269,6 +7269,7 @@
       p.ingest = data.ingest || null;
       p.families = data.families || [];
       p.captures = data.captures || [];
+      p.requests = data.requests || []; p.requestsReady = !!data.requestsReady;
       p.clouds = data.clouds || [];
       p.cloudsReady = !!data.cloudsReady;
       p.learned = data.learned || [];
@@ -8661,7 +8662,7 @@
     network_created: 'Created a pirate network', network_changed: 'Changed a pirate network', network_deleted: 'Deleted a pirate network',
     network_member_added: 'Added to a pirate network', network_member_removed: 'Removed from a pirate network',
     draft_created: 'Started a notice draft', draft_sent: 'Marked a notice as sent', draft_discarded: 'Discarded a notice draft', draft_reopened: 'Reopened a notice draft'
-  , brand_changed: 'Brand profile changed', cloud_links_checked: 'Cloud links checked', links_verified: 'Checked still-up links by Telegram ID', scan_started: 'Started a Telegram scan'};
+  , brand_changed: 'Brand profile changed', cloud_links_checked: 'Cloud links checked', links_verified: 'Checked still-up links by Telegram ID', scan_started: 'Started a Telegram scan', scanner_links_cleaned: 'Removed scanner guesses (students asking, not pirates)'};
   // Network (2026-12-12): who forwards from, links to or looks like whom
   // (team-piracy-graph.js, lib/piracy-graph.js). Drawn with a small force
   // layout in the browser, no library.
@@ -8745,6 +8746,74 @@
     var out = {}; nodes.forEach(function (x, i) { out[x.key] = { x: P[i].x, y: P[i].y }; });
     return out;
   }
+  // Clean-up (2026-12-15): scanner guesses that may be students asking or
+  // sharing unrelated files, not pirates. People tied to channels only by
+  // "posted/uploaded" (no admin, credit or payment tie), and finds that are
+  // "strong" only because a post mentioned a price. Nothing in the log or a
+  // network is listed.
+  function netCleanupList(g) {
+    var p = state.piracy, byKey = {}; g.nodes.forEach(function (x) { byKey[x.key] = x; });
+    var people = g.nodes.filter(function (x) { return x.type === 'person' && /^user:\d+$/.test(x.key) && !x.inLog && !(x.networks && x.networks.length) && x.state !== 'cleared'; })
+      .map(function (x) {
+        var ls = g.links.filter(function (l) { return l.a === x.key || l.b === x.key; });
+        var weak = ls.filter(function (l) { return l.kinds.posted || l.kinds.uploaded; });
+        if (!weak.length || ls.some(function (l) { return l.kinds.admin || l.kinds.credited || l.kinds.payment; })) return null;
+        return { x: x, weak: weak.map(function (l) { return { o: byKey[l.a === x.key ? l.b : l.a], sample: l.sample }; }) };
+      }).filter(Boolean)
+      .sort(function (a, b) { return (b.x.state === 'suspect') - (a.x.state === 'suspect') || b.weak.length - a.weak.length; });
+    var SALE = 'Sale or price post';
+    var finds = (p.candidates || []).filter(function (c) {
+      var r = Array.isArray(c.reasons) ? c.reasons : [];
+      return (c.status === 'new' || c.status === 'aside') && r.some(function (t) { return String(t).indexOf(SALE) === 0; }) && pirIsStrong(c) && !pirIsStrong({ reasons: r.filter(function (t) { return String(t).indexOf(SALE) !== 0; }) });
+    });
+    return { people: people, finds: finds };
+  }
+  function renderNetCleanup(g) {
+    var n = state.piracy.net, cl = netCleanupList(g), total = cl.people.length + cl.finds.length;
+    if (!total) return '';
+    if (!n.cleanOpen) return '<div class="net-clean-banner"><span><b>' + total + '</b> may be students asking or sharing unrelated files, not pirates (saved before the scanner could tell the difference).</span><button type="button" class="btn btn-small" id="net-clean-open">Review them</button></div>';
+    var sel = n.cleanSel || (n.cleanSel = {}), nSel = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+    var sus = cl.people.filter(function (r) { return r.x.state === 'suspect'; }), grey = cl.people.filter(function (r) { return r.x.state !== 'suspect'; });
+    if (sel['grey']) nSel += grey.length - 1;
+    return '<div class="net-clean">' +
+      '<div class="net-clean-head"><b>Check these scanner guesses</b><button type="button" class="linklike" id="net-clean-close">Close</button></div>' +
+      '<div class="field-hint">Open the post. If it was a student asking, or a file that isn\'t a ' + escapeHtml(pirB().name) + ' course, tick it and remove the guess. Real sellers stay. Your takedown log, networks and reviewed finds aren\'t touched, and the next scan only saves real supply.</div>' +
+      (sus.length ? '<h4 class="pir-group">People shown as suspects (' + sus.length + ')</h4><ul class="net-clean-list">' + sus.map(function (r) {
+        var k = 'p:' + r.x.key;
+        return '<li><label class="ev-check"><input type="checkbox" class="js-clean" data-k="' + escapeHtml(k) + '"' + (sel[k] ? ' checked' : '') + '> <b>' + escapeHtml(netLabel(r.x)) + '</b>' + (r.x.state === 'suspect' ? ' <span class="net-back-tag">suspect</span>' : '') + '</label>' +
+          '<div class="field-hint">Posted in ' + r.weak.map(function (w) { return escapeHtml(w.o ? netLabel(w.o) : '?') + (w.sample ? ' (<a href="' + escapeHtml(w.sample) + '" target="_blank" rel="noopener noreferrer">open the post</a>)' : ''); }).join(', ') + '</div></li>';
+      }).join('') + '</ul>' : '') +
+      (grey.length ? '<ul class="net-clean-list"><li><label class="ev-check"><input type="checkbox" class="js-clean" data-k="grey"' + (sel.grey ? ' checked' : '') + '> <b>' + grey.length + ' more people</b> shown in grey, each only for posting a file in a pirate group</label><div class="field-hint">Not suspects, just clutter on the map. Removing them tidies the map; anyone who really uploads ' + escapeHtml(pirB().name) + ' files comes back on the next scan.</div></li></ul>' : '') +
+      (cl.finds.length ? '<h4 class="pir-group">Finds marked strong only because of a price word (' + cl.finds.length + ')</h4><ul class="net-clean-list">' + cl.finds.map(function (c) {
+        var k = 'f:' + c.id, s1 = (Array.isArray(c.sample_links) ? c.sample_links : [])[0];
+        return '<li><label class="ev-check"><input type="checkbox" class="js-clean" data-k="' + escapeHtml(k) + '"' + (sel[k] ? ' checked' : '') + '> <b>' + escapeHtml(c.title || c.link) + '</b></label>' +
+          '<div class="field-hint"><a href="' + escapeHtml(c.link) + '" target="_blank" rel="noopener noreferrer">open the channel</a>' + (s1 ? ' · <a href="' + escapeHtml(s1) + '" target="_blank" rel="noopener noreferrer">a matching post</a>' : '') + '. Ticking it drops only the price reason; the find stays in New finds as a weaker match.</div></li>';
+      }).join('') + '</ul>' : '') +
+      '<div class="net-clean-foot"><button type="button" class="btn btn-small" id="net-clean-all">Tick all</button><button type="button" class="btn btn-small btn-primary" id="net-clean-go"' + (nSel ? '' : ' disabled') + '>Remove ' + nSel + ' guess' + (nSel === 1 ? '' : 'es') + '</button><span class="field-hint" id="net-clean-msg"></span></div>' +
+    '</div>';
+  }
+  function bindNetCleanup() {
+    var p = state.piracy, n = p.net;
+    var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('net-clean-open', function () { n.cleanOpen = true; render(); });
+    on('net-clean-close', function () { n.cleanOpen = false; render(); });
+    on('net-clean-all', function () { n.cleanSel = n.cleanSel || {}; document.querySelectorAll('.js-clean').forEach(function (b) { n.cleanSel[b.getAttribute('data-k')] = true; }); render(); });
+    document.querySelectorAll('.js-clean').forEach(function (b) { b.addEventListener('change', function () { n.cleanSel = n.cleanSel || {}; n.cleanSel[b.getAttribute('data-k')] = b.checked; render(); }); });
+    on('net-clean-go', function () {
+      var keys = Object.keys(n.cleanSel || {}).filter(function (k) { return n.cleanSel[k]; });
+      var people = keys.filter(function (k) { return k.indexOf('p:') === 0; }).map(function (k) { return k.slice(2); });
+      if (n.cleanSel.grey) netCleanupList(n.graph).people.forEach(function (r) { if (r.x.state !== 'suspect' && people.indexOf(r.x.key) === -1) people.push(r.x.key); });
+      var finds = keys.filter(function (k) { return k.indexOf('f:') === 0; }).map(function (k) { return k.slice(2); });
+      var nGuess = people.length + finds.length;
+      if (!window.confirm('Remove ' + nGuess + ' scanner guess' + (nGuess === 1 ? '' : 'es') + '? People lose their "posted/uploaded" links; finds lose the price reason. This is recorded in Activity.')) return;
+      var b = document.getElementById('net-clean-go'); b.disabled = true; b.textContent = 'Removing…';
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'cleanup_requests', people: people, finds: finds }) }).then(function (r) {
+        p.msg = 'Removed ' + (r.edges || 0) + ' links from ' + people.length + ' people and fixed ' + (r.fixed || 0) + ' find' + (r.fixed === 1 ? '' : 's') + '.';
+        n.cleanSel = {}; n.cleanOpen = false; n.loaded = false; n.graph = null; n.layout = null; n.vb = null;
+        loadPiracy();
+      }).catch(function (err) { b.disabled = false; b.textContent = 'Remove'; var m = document.getElementById('net-clean-msg'); if (m) m.textContent = err.message; });
+    });
+  }
   function renderPiracyNetwork() {
     var n = state.piracy.net;
     if (!n.loaded) { if (!n.loading) setTimeout(loadPiracyNetwork, 0); return '<div class="field-hint">Loading the network…</div>'; }
@@ -8767,6 +8836,7 @@
     var opLabel = function (o) { var x = byKey[o.key]; return netLabel(x); };
     return (
       (!n.ready ? '<div class="msg" style="margin-bottom:12px;">The network tables aren\'t set up yet, so this only shows the takedown log and "same pirate" links. Run the <code>piracy_nodes</code> / <code>piracy_edges</code> SQL at the end of <code>supabase/schema.sql</code>, then the scanner fills in who forwards from and links to whom.</div>' : '') +
+      renderNetCleanup(g) +
       '<p class="net-sum"><b>' + act.reup + '</b> reported but not removed yet, <b>' + act.todo + '</b> to check' + (back ? ', <b>' + back + '</b> look like a comeback' : '') + (ops.length ? ', <b>' + ops.length + '</b> ' + (ops.length === 1 ? 'person or detail' : 'people or details') + ' behind several channels' : '') + '. Click a dot to see why it\'s there.</p>' +
       '<details class="net-help"><summary>How to read the map</summary>' + '<div class="net-legend" style="margin:8px 0;">' + legend + '<span><i class="ring"></i>came back</span>' +
         '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
@@ -8879,6 +8949,7 @@
     on('net-pickmode', 'change', function () { n.pickMode = $('net-pickmode').checked; });
     on('net-depth', 'change', function () { n.depth = +$('net-depth').value; n.layout = null; n.vb = null; render(); });
     on('net-unfocus', 'click', function () { refocus(null); });
+    bindNetCleanup();
     on('net-fullbtn', 'click', function () { n.full = !n.full; n.vb = null; document.body.classList.toggle('net-noscroll', !!n.full); render(); });
     on('net-fit', 'click', function () { n.vb = null; render(); });
     if (!window.__netEsc) { window.__netEsc = true; document.addEventListener('keydown', function (e) { var nn = state.piracy && state.piracy.net; if (e.key === 'Escape' && nn && nn.full) { nn.full = false; nn.vb = null; document.body.classList.remove('net-noscroll'); render(); } }); }
@@ -9093,6 +9164,7 @@
     if (r.action === 'log_added' || r.action === 'notice_auto_logged') return (d.added || 0) + ' added, ' + (d.updated || 0) + ' updated' + (d.links ? ' (' + d.links.length + ' links)' : '');
     if (r.action === 'case_pack_exported') return (d.files ? d.files.length : 0) + ' files' + (d.mismatched ? ', ' + d.mismatched + ' fingerprint mismatch' : '') + (d.zip ? ' · ' + d.zip : '');
     if (r.action === 'evidence_opened' || r.action === 'evidence_downloaded') return d.via === 'drive' ? 'sent to Google Drive (large file)' : '';
+    if (r.action === 'scanner_links_cleaned') return (d.edges_removed || 0) + ' links removed from ' + (d.people ? d.people.length : 0) + ' people, ' + (d.finds_fixed || 0) + ' finds fixed';
     if (r.action === 'evidence_list_loaded') return (d.files || 0) + ' files';
     if (r.action === 'records_loaded') return (d.cases || 0) + ' cases';
     if (r.action === 'evidence_links_checked') return (d.links || 0) + ' links: ' + (d.up || 0) + ' up, ' + (d.removed || 0) + ' removed' + (d.queued ? ', ' + d.queued + ' queued for a screenshot' : '');
@@ -9904,6 +9976,8 @@
     if (p.sub === 'pool' || p.sub === 'drafts' || p.sub === 'cases') bindPiracyPool();
     if (p.sub === 'stillup') bindPirStillUp();
     if (p.sub === 'found') bindPirFoundExtras();
+    var rqd = document.getElementById('pir-req-days');
+    if (rqd) rqd.addEventListener('change', function () { p.reqDays = +rqd.value; render(); });
     if (p.sub === 'settings') bindPirSettings();
     if (p.sub === 'radar') { if (!p.radar.loading && (!p.radar.loaded || Date.now() - (p.radar.fetchedAt || 0) > 5 * 60 * 1000)) loadPiracyRadar(); if (p.radar.loaded) bindPiracyRadar(); }
     if (p.sub === 'notice') bindPiracyNoticeHead();
@@ -10468,7 +10542,31 @@
       (longest.length ? '<h4 class="pir-group">Up the longest</h4><ul class="pir-reasons">' + longest.map(function (r) {
         return '<li><a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</a> · ' + pirDaysBetween(r.first_reported_on || r.last_reported_on, today) + ' days since first report' + (r.times_reported > 1 ? ', reported ' + r.times_reported + ' times' : '') + '</li>';
       }).join('') + '</ul><button type="button" class="btn btn-small" data-pirgo="stillup">Open Still up ›</button>' : '') +
-      '<div class="field-hint" style="margin-top:14px;">' + again.length + ' link' + (again.length === 1 ? ' was' : 's were') + ' reported more than once; ' + again.filter(function (r) { return r.status === 'removed'; }).length + ' of those are now removed.</div>';
+      '<div class="field-hint" style="margin-top:14px;">' + again.length + ' link' + (again.length === 1 ? ' was' : 's were') + ' reported more than once; ' + again.filter(function (r) { return r.status === 'removed'; }).length + ' of those are now removed.</div>' +
+      renderPirRequests();
+  }
+  // Students asking for our courses in pirate groups (2026-12-15): counts only.
+  function renderPirRequests() {
+    var p = state.piracy, head = '<h4 class="pir-group">Asked for in pirate groups</h4>';
+    if (!p.requestsReady) return head + '<div class="field-hint">Shows after the piracy_requests SQL (end of supabase/schema.sql) is run and the next scan. Counts students asking for ' + escapeHtml(pirB().name) + '\'s courses, without names.</div>';
+    var days = p.reqDays || 30, since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+    var rows = (p.requests || []).filter(function (r) { return r.day >= since; });
+    var pick = '<select id="pir-req-days" aria-label="Period">' + [[30, 'last 30 days'], [90, 'last 90 days']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === days ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+    if (!rows.length) return head + '<div class="field-hint">No requests seen in the ' + (days === 30 ? 'last 30 days' : 'last 90 days') + '. ' + pick + '</div>';
+    var byCourse = {}, byGroup = {};
+    rows.forEach(function (r) {
+      var c = byCourse[r.course] || (byCourse[r.course] = { n: 0, g: {} }); c.n++; c.g[r.channel_key] = 1;
+      var g = byGroup[r.channel_key] || (byGroup[r.channel_key] = { n: 0, title: r.channel_title || r.channel_key }); g.n++;
+    });
+    var cs = Object.keys(byCourse).sort(function (a, b) { return byCourse[b].n - byCourse[a].n; });
+    var gs = Object.keys(byGroup).sort(function (a, b) { return byGroup[b].n - byGroup[a].n; }).slice(0, 5);
+    var max = byCourse[cs[0]].n;
+    var cap = function (t) { return t === 'course not named' ? 'Course not named' : t.replace(/\b\w/g, function (x) { return x.toUpperCase(); }); };
+    return head + '<div class="field-hint" style="margin-bottom:8px;">' + rows.length + ' request' + (rows.length === 1 ? '' : 's') + ' from students in ' + Object.keys(byGroup).length + ' group' + (Object.keys(byGroup).length === 1 ? '' : 's') + ', ' + pick + '. Only counts are kept, never who asked, so these people are never treated as pirates.</div>' +
+      '<div class="pir-res-grid"><div class="pir-res-box">' + cs.map(function (k) {
+        return '<div class="pir-bar-row"><span>' + escapeHtml(cap(k)) + '</span><div class="pir-bar"><i style="width:' + Math.round(byCourse[k].n / max * 100) + '%"></i></div><b>' + byCourse[k].n + '</b></div>';
+      }).join('') + '</div>' +
+      '<div class="pir-res-box"><div class="field-hint" style="margin-bottom:6px;">Where students ask most (pirates sell where students ask)</div><ul class="pir-reasons">' + gs.map(function (k) { return '<li>' + escapeHtml(byGroup[k].title) + ': ' + byGroup[k].n + '</li>'; }).join('') + '</ul></div></div>';
   }
 
   // Inline channel preview on a find (Telegram's public page, via team-piracy 'preview').

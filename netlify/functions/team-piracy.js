@@ -58,6 +58,14 @@ export async function handler(event, context) {
         .order('score', { ascending: false }).limit(500);
       if (!cErr) { candidates = c || []; candidatesReady = true; }
     } catch (e) { /* table not added yet */ }
+    // Requests for our courses in pirate groups (2026-12-15): counts only,
+    // no names. Last 90 days, a few small columns.
+    let requests = [], requestsReady = false;
+    try {
+      const since = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+      const { data: q, error: qErr } = await supabase.from('piracy_requests').select('channel_key, channel_title, day, course').gte('day', since).limit(5000);
+      if (!qErr) { requests = q || []; requestsReady = true; }
+    } catch (e) { /* table not added yet */ }
     let runs = [];
     try {
       const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
@@ -115,7 +123,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady });
   }
 
   let body;
@@ -147,6 +155,35 @@ export async function handler(event, context) {
       const tally = {}; r.results.forEach(x => { tally[x.verdict] = (tally[x.verdict] || 0) + 1; });
       await piracyAudit(supabase, actorOf(auth), 'links_verified', r.results.length + ' links', { ids, tally });
       return json(200, r);
+    } catch (e) { return json(500, { error: e.message }); }
+  }
+
+  // Clean-up (2026-12-15): scanner guesses that came from students asking, not
+  // pirates supplying. people: person keys whose "uploaded"/"posted" links go;
+  // finds: scanner finds whose price-word reason goes (score -2). Only scanner
+  // guesses: the takedown log, networks and reviewed finds are not touched.
+  if (event.httpMethod === 'POST' && body.action === 'cleanup_requests') {
+    const people = (Array.isArray(body.people) ? body.people : []).filter(k => typeof k === 'string' && /^user:\d+$/.test(k)).slice(0, 200);
+    const finds = (Array.isArray(body.finds) ? body.finds : []).filter(x => typeof x === 'string').slice(0, 200);
+    if (!people.length && !finds.length) return json(400, { error: 'nothing selected' });
+    let edges = 0, fixed = 0;
+    try {
+      if (people.length) {
+        const { data, error } = await supabase.from('piracy_edges').delete().in('src', people).in('kind', ['uploaded', 'posted']).select('src');
+        if (error) return json(500, { error: error.message });
+        edges = (data || []).length;
+      }
+      const SALE = 'Sale or price post';
+      for (const id of finds) {
+        const { data: c } = await supabase.from('piracy_candidates').select('id, status, score, reasons').eq('id', id).maybeSingle();
+        if (!c || !['new', 'aside'].includes(c.status) || !Array.isArray(c.reasons)) continue;
+        const reasons = c.reasons.filter(r => !String(r).startsWith(SALE));
+        if (reasons.length === c.reasons.length) continue;
+        const { error } = await supabase.from('piracy_candidates').update({ reasons, score: Math.max(0, (c.score || 0) - 2) }).eq('id', id).eq('status', c.status);
+        if (!error) fixed++;
+      }
+      await piracyAudit(supabase, actorOf(auth), 'scanner_links_cleaned', people.length + ' people, ' + finds.length + ' finds', { people, finds, edges_removed: edges, finds_fixed: fixed });
+      return json(200, { ok: true, edges, fixed });
     } catch (e) { return json(500, { error: e.message }); }
   }
 
