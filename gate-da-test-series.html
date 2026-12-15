@@ -2355,6 +2355,13 @@ html body #root .feat-f .frk-short { display: none; }
   html body #root .feat-f .frk-air > .frk-delta { grid-column: 1 / -1; }
 }
 </style>
+<style>
+/* Rounded price cards (2026-12-16). Hover lift is instant: no animated
+   transform/box-shadow on a rounded, shadowed element (Chromium leak). */
+html body #root .ts-plan:not(#_) { border-radius: 22px !important; transition: border-color .2s ease !important; }
+html body #root .ts-plan-featured-frame:not(#_) { border-radius: 22px !important; }
+html body #root .ts-plan-included:not(#_), html body #root .ts-plan-badge:not(#_) { border-radius: 10px !important; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>

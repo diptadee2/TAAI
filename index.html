@@ -2764,6 +2764,18 @@ html body #root .hero-guide-link .hg-short, html body #root .hero-guide-link .hg
 @media (max-width: 420px) { html body #root .hero-guide-link .hg-long { display: none; } html body #root .hero-guide-link .hg-short { display: inline; } }
 @media (max-width: 360px) { html body #root .hero-guide-link .hg-short { display: none; } html body #root .hero-guide-link .hg-tiny { display: inline; } }
 </style>
+<style>
+/* Rounded neo-brutalist cards (2026-12-16, "some cards can have rounded
+   corners"): big content cards get soft corners, buttons/badges stay square.
+   Their hover lift is already switched off further up. */
+html body #root .hero-bento-1:not(#_), html body #root .hero-bento-2:not(#_),
+html body #root .bd-card:not(#_), html body #root .prep-projects:not(#_),
+html body #root .testi:not(#_), html body #root .gitem:not(#_),
+html body #root .prep-card:not(#_) { border-radius: 20px !important; }
+html body #root .topper-card:not(#_), html body #root .project-tile:not(#_) { border-radius: 16px !important; overflow: hidden; }
+html body #root .bd-visual:not(#_), html body #root .project-art:not(#_) { border-radius: 12px !important; }
+html body #root .testi:not(#_), html body #root .gitem:not(#_), html body #root .bd-card:not(#_) { overflow: hidden; }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
