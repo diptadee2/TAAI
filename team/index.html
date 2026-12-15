@@ -823,7 +823,7 @@
   .pir-tabs-more { display: flex; gap: 2px; padding-left: 10px; }
   @media (max-width: 600px) { .tabs.subtabs.pir-tabs { flex-wrap: wrap; overflow: visible; } .tabs.pir-tabs .tab-btn { padding-left: 10px; padding-right: 10px; } .pir-tabs-more { padding-left: 0; } }
   .pir-tabs-more .tab-btn { font-size: 12px; opacity: .8; }
-  .pir-subswitch { display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 18px; }
+  .pir-subswitch { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 18px; }
   .pir-subswitch button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft, #aaa); cursor: pointer; }
   .pir-subswitch button.active { background: var(--ink, #eee); color: var(--bg, #111); border-color: var(--ink, #eee); }
   #brand-save { white-space: nowrap; }
@@ -1408,6 +1408,26 @@
   .pool-suggest-chan i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .nl-payment { stroke: rgba(52,211,153,0.8); stroke-width: 1.6; }
   @media (max-width: 760px) { .radar-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  /* Piracy: Today strip, compact finds, strong/weaker sections (2026-12-15) */
+  .pir-today { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; display: flex; flex-direction: column; gap: 8px; }
+  .pir-today-items { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pir-today-item { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft, #aaa); cursor: pointer; }
+  .pir-today-item.hot { color: var(--ink, #eee); border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.08); }
+  .pir-today-item:hover { border-color: var(--ink-soft, #aaa); }
+  .pir-today-meta { font-size: 12px; color: var(--ink-soft, #aaa); }
+  .pir-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .pir-chips li { font-size: 12.5px; line-height: 1.4; padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,0.06); overflow-wrap: anywhere; }
+  .pir-found .pir-warn { padding: 6px 10px; font-size: 12.5px; }
+  .pir-found-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-top: 2px; }
+  .pir-found-foot .pir-found-actions { margin-top: 0; gap: 6px; }
+  .pir-more-btn { font-size: 12.5px; color: var(--ink-soft, #aaa); text-align: left; text-decoration: none !important; }
+  .pir-more-btn:hover { color: var(--ink, #eee); }
+  .pir-more-body { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); }
+  .pir-group { margin: 22px 0 2px; font-size: 14px; }
+  .pir-group:first-of-type { margin-top: 4px; }
+  .pir-group span { color: var(--ink-soft, #aaa); font-weight: 500; margin-left: 4px; }
+  .pir-group-hint { margin: 0 0 10px; }
 </style>
 </head>
 <body>
