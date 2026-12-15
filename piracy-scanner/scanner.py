@@ -690,6 +690,40 @@ class Supabase:
         except Exception:
             print("run stats not saved")
 
+    # One scan at a time (2026-12-15): scans can start on this computer or on GitHub
+    # (the /team "Run a scan" button), and one Telegram session used from two places
+    # at once can get logged out. site_settings.piracy_scan_lock = {by, token, at};
+    # a lock older than LOCK_HOURS is treated as left over from a crash.
+    def take_lock(self, by):
+        try:
+            r = self.http.get("/site_settings", params={"id": "eq.main", "select": "piracy_scan_lock"})
+            if r.status_code != 200:
+                print("scan lock not available (run the piracy_scan_lock SQL); going ahead without it")
+                return None, None
+            rows = r.json()
+            cur = rows[0].get("piracy_scan_lock") if rows else None
+            if isinstance(cur, dict) and cur.get("at"):
+                try:
+                    age_h = (datetime.now(timezone.utc) - datetime.fromisoformat(str(cur["at"]).replace("Z", "+00:00"))).total_seconds() / 3600
+                except Exception:
+                    age_h = LOCK_HOURS + 1
+                if age_h < LOCK_HOURS:
+                    return None, cur
+            token = os.urandom(8).hex()
+            self.patch("site_settings", {"id": "main"}, {"piracy_scan_lock": {"by": by, "token": token, "at": datetime.now(timezone.utc).isoformat()}})
+            return token, None
+        except Exception:
+            return None, None
+
+    def release_lock(self, token):
+        try:
+            r = self.http.get("/site_settings", params={"id": "eq.main", "select": "piracy_scan_lock"})
+            cur = (r.json() or [{}])[0].get("piracy_scan_lock") if r.status_code == 200 else None
+            if isinstance(cur, dict) and cur.get("token") == token:
+                self.patch("site_settings", {"id": "main"}, {"piracy_scan_lock": None})
+        except Exception:
+            pass
+
     def has_table(self, table):
         try:
             return self.http.get("/" + table, params={"select": "*", "limit": "1"}).status_code == 200
@@ -812,6 +846,10 @@ async def read_thumbnails(client, thumbs, note_node, note_edge):
     print(f"thumbnails: {len(imgs)} read, {found} credits found")
 
 
+LOCK_HOURS = 3
+LOCK = {"db": None, "token": None}
+
+
 async def scan():
     if os.environ.get("GITHUB_ACTIONS") and not SESSION:
         print("Scanner not set up on GitHub (no TG_SESSION secret); skipping.")
@@ -819,6 +857,11 @@ async def scan():
     if not (API_ID and API_HASH and SUPABASE_URL and SUPABASE_KEY):
         sys.exit("Missing or wrong values in .env: fill in TG_API_ID (numbers only), TG_API_HASH, TG_PHONE, SUPABASE_URL and SUPABASE_SERVICE_KEY.")
     db = Supabase()
+    token, busy = db.take_lock("github" if os.environ.get("GITHUB_ACTIONS") else "this computer")
+    if busy:
+        print(f"Another scan is already running (started on {busy.get('by')} at {busy.get('at')}); not starting a second one.")
+        return
+    LOCK["db"], LOCK["token"] = db, token
     apply_brand(db.brand())
     terms = db.terms()
     if SESSION:
@@ -1904,4 +1947,8 @@ async def scan():
 
 
 if __name__ == "__main__":
-    asyncio.run(scan())
+    try:
+        asyncio.run(scan())
+    finally:
+        if LOCK["db"] and LOCK["token"]:
+            LOCK["db"].release_lock(LOCK["token"])

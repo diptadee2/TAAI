@@ -6,9 +6,16 @@
 # prints channel names or links in the log.
 name: Piracy scanner
 
-# Manual only (2026-12-14): no daily schedule, run it from the "Run workflow" button.
+# Manual only (2026-12-14): no daily schedule. Started from /team > Piracy
+# ("Run a scan", 2026-12-15) or the "Run workflow" button on GitHub.
 on:
   workflow_dispatch: {}
+
+# Never two scans at once on GitHub; the scanner's own lock also covers a scan
+# running on a computer at the same time.
+concurrency:
+  group: piracy-scanner
+  cancel-in-progress: false
 
 jobs:
   scan:

@@ -7564,11 +7564,13 @@
   // finds) -> Act (parked finds, saved notices, writing a notice) ->
   // Takedowns (the log and its evidence) -> Cases (pirate networks, imported
   // case records, the map). Activity and Settings sit to the right.
+  // Regrouped 2026-12-15 to follow the work: Inbox (finds to judge) -> Notices
+  // (write and send) -> Takedowns (did it work?) -> Investigate (who is behind it).
   var PIR_GROUPS = [
-    { key: 'review', label: 'Review', subs: [['found', 'Found'], ['radar', 'Radar']] },
-    { key: 'act', label: 'Act', subs: [['pool', 'To act on'], ['notice', 'Write a notice']] },
-    { key: 'takedowns', label: 'Takedowns', subs: [['log', 'Links'], ['evidence', 'Evidence']] },
-    { key: 'cases', label: 'Cases', subs: [['cases', 'Networks and cases'], ['network', 'Map']] },
+    { key: 'inbox', label: 'Inbox', subs: [['found', 'New finds'], ['pool', 'Parked']] },
+    { key: 'notices', label: 'Notices', subs: [['notice', 'Write'], ['drafts', 'Saved']] },
+    { key: 'takedowns', label: 'Takedowns', subs: [['log', 'All links'], ['stillup', 'Still up'], ['evidence', 'Evidence'], ['results', 'Results']] },
+    { key: 'investigate', label: 'Investigate', subs: [['cases', 'Networks'], ['network', 'Map'], ['radar', 'Radar']] },
   ];
   function pirGroupOf(sub) {
     for (var i = 0; i < PIR_GROUPS.length; i++) if (PIR_GROUPS[i].subs.some(function (s) { return s[0] === sub; })) return PIR_GROUPS[i];
@@ -7578,8 +7580,10 @@
     var p = state.piracy;
     if (p.sub === 'records') p.sub = 'cases';
     var fresh = p.candidates.filter(function (c) { return c.status === 'new'; }).length;
-    var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length + p.pool.drafts.filter(function (d) { return d.status === 'draft'; }).length;
-    var counts = { review: fresh ? fresh + ' new' : 0, act: parked, takedowns: p.rows.length, cases: p.pool.networks.length + (p.rec.data ? (p.rec.data.cases || []).length : 0) };
+    var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length;
+    var drafts = p.pool.drafts.filter(function (d) { return d.status === 'draft'; }).length;
+    var upN = pirStillUpRows().length;
+    var counts = { inbox: fresh ? fresh + ' new' : parked, notices: drafts, takedowns: upN ? upN + ' up' : 0, investigate: p.pool.networks.length + (p.rec.data ? (p.rec.data.cases || []).length : 0) };
     var g = pirGroupOf(p.sub);
     var top = '<div class="tabs subtabs pir-tabs">' + PIR_GROUPS.map(function (x) {
       return '<button class="tab-btn' + (g === x ? ' active' : '') + '" data-pirtab="' + x.subs[0][0] + '" data-pirgroup="' + x.key + '">' + x.label + (counts[x.key] ? ' <span class="tab-count">' + counts[x.key] + '</span>' : '') + '</button>';
@@ -7624,7 +7628,7 @@
     return renderPirToday() + '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
-      (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
+      (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
       renderPirNetPicker() +
     '</div>';
   }
@@ -7875,12 +7879,12 @@
     return Object.keys(out).map(function (k) { var o = out[k]; o.cand = byCand[k]; return o; }).sort(function (a, b) { return b.score - a.score; }).slice(0, 15);
   }
 
-  function renderPiracyPool() {
+  function renderPiracyPool(part) {
     var p = state.piracy, c = p.pool;
     if (!c.loaded) return '<div class="field-hint">Loading…</div>';
     var parked = p.candidates.filter(function (x) { return x.status === 'pending'; }).concat(p.candidates.filter(function (x) { return x.status === 'hold'; }));
     var nDrafts = c.drafts.filter(function (d) { return d.status === 'draft'; }).length;
-    var html = '<div class="field-hint" style="margin:0 0 12px;">Piracy to act on later, investigations on hold, and saved notices. Pirate networks are under Cases. Anything on hold can\'t go into a notice or the takedown log until the hold is released.</div>';
+    var html = part === 'drafts' ? '<div class="field-hint" style="margin:0 0 12px;">Notices saved for later, and ones already sent.</div>' : '<div class="field-hint" style="margin:0 0 12px;">Piracy to act on later and investigations on hold. Pirate networks are under Investigate. Anything on hold can\'t go into a notice or the takedown log until the hold is released.</div>';
     if (!c.ready) html += '<div class="msg msg-error">Networks and saved drafts need three new tables: run the piracy_networks, piracy_network_members and piracy_drafts SQL (and the piracy_candidates columns above it) at the end of supabase/schema.sql.</div>';
     // Parked finds: act later, then on hold
     var findRow = function (x) {
@@ -7895,10 +7899,10 @@
           : '<button type="button" class="btn btn-small js-pir-one-takedown" data-id="' + escapeHtml(x.id) + '">Draft takedown</button><button type="button" class="btn btn-small js-pir-cand" data-id="' + escapeHtml(x.id) + '" data-status="hold">On hold</button>') +
           '<button type="button" class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(x.id) + '">Add to network…</button></div></div></li>';
     };
-    html += '<details class="ev-group pool-sec" data-poolsec="finds"' + (c.open.finds !== false ? ' open' : '') + '><summary><span>Parked finds</span><span class="field-hint">' + parked.length + '</span></summary><div class="ev-rep-body">' +
+    if (part !== 'drafts') html += '<details class="ev-group pool-sec" data-poolsec="finds"' + (c.open.finds !== false ? ' open' : '') + '><summary><span>Parked finds</span><span class="field-hint">' + parked.length + '</span></summary><div class="ev-rep-body">' +
       (parked.length ? renderPirSelBar() + '<ul class="pool-list">' + parked.map(findRow).join('') + '</ul>' : '<div class="field-hint">Nothing parked. In Found, press "Act later" or "On hold" on a find.</div>') + '</div></details>';
     // Saved notices
-    html += '<details class="ev-group pool-sec" data-poolsec="drafts" style="margin-top:18px;"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Saved notices</span><span class="field-hint">' + (nDrafts ? nDrafts + ' draft' + (nDrafts === 1 ? '' : 's') : '') + '</span></summary><div class="ev-rep-body">' +
+    if (part !== 'finds') html += '<details class="ev-group pool-sec" data-poolsec="drafts" style="margin-top:' + (part === 'drafts' ? 0 : 18) + 'px;"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Saved notices</span><span class="field-hint">' + (nDrafts ? nDrafts + ' draft' + (nDrafts === 1 ? '' : 's') : '') + '</span></summary><div class="ev-rep-body">' +
       (c.drafts.length ? '<ul class="pool-list">' + c.drafts.map(function (d) {
         var net = c.networks.filter(function (n) { return n.id === d.network_id; })[0];
         return '<li><div class="pool-li-body"><div class="pool-li-top"><span class="ev-live" style="--c:' + (d.kind === 'legal' ? '#7c3aed' : '#2563eb') + '">' + (d.kind === 'legal' ? 'Legal' : 'Takedown') + '</span> <b>' + escapeHtml(d.title || 'Untitled') + '</b>' +
@@ -8203,19 +8207,19 @@
   function bindPiracyNoticeHead() {
     var p = state.piracy;
     document.querySelectorAll('[data-noticemode]').forEach(function (b) { b.addEventListener('click', function () { p.noticeMode = b.getAttribute('data-noticemode'); render(); }); });
-    var tp = document.getElementById('pir-to-pool'); if (tp) tp.addEventListener('click', function () { p.sub = 'pool'; render(); window.scrollTo(0, 0); });
+    var tp = document.getElementById('pir-to-pool'); if (tp) tp.addEventListener('click', function () { p.sub = 'drafts'; render(); window.scrollTo(0, 0); });
     var ds = document.getElementById('pir-draft-save');
     if (ds) ds.addEventListener('click', function () {
       ds.disabled = true;
       casesApi({ action: 'save_draft', kind: 'takedown', title: p.draft.label, body: p.draft }).then(function (r) {
-        p.draftId = r.draft.id; p.draftSavedAt = r.draft.updated_at; p.pool.drafts.unshift(r.draft); pirSaveDraft(true); p.msg = 'Saved. Find it under Act > To act on > Saved notices.'; render();
+        p.draftId = r.draft.id; p.draftSavedAt = r.draft.updated_at; p.pool.drafts.unshift(r.draft); pirSaveDraft(true); p.msg = 'Saved. Find it under Notices > Saved.'; render();
       }).catch(function (err) { p.error = err.message; render(); });
     });
     var ls = document.getElementById('pir-legal-save');
     if (ls) ls.addEventListener('click', function () {
       ls.disabled = true;
       casesApi({ action: 'save_draft', kind: 'legal', title: p.legal.title, network_id: p.legalNet, body: p.legal }).then(function (r) {
-        p.legalId = r.draft.id; p.pool.drafts.unshift(r.draft); pirLegalAutosave(); p.msg = 'Saved. Find it under Act > To act on > Saved notices.'; render();
+        p.legalId = r.draft.id; p.pool.drafts.unshift(r.draft); pirLegalAutosave(); p.msg = 'Saved. Find it under Notices > Saved.'; render();
       }).catch(function (err) { p.error = err.message; render(); });
     });
     if (p.noticeMode !== 'legal') return;
@@ -8657,7 +8661,7 @@
     network_created: 'Created a pirate network', network_changed: 'Changed a pirate network', network_deleted: 'Deleted a pirate network',
     network_member_added: 'Added to a pirate network', network_member_removed: 'Removed from a pirate network',
     draft_created: 'Started a notice draft', draft_sent: 'Marked a notice as sent', draft_discarded: 'Discarded a notice draft', draft_reopened: 'Reopened a notice draft'
-  , brand_changed: 'Brand profile changed', cloud_links_checked: 'Cloud links checked'};
+  , brand_changed: 'Brand profile changed', cloud_links_checked: 'Cloud links checked', links_verified: 'Checked still-up links by Telegram ID', scan_started: 'Started a Telegram scan'};
   // Network (2026-12-12): who forwards from, links to or looks like whom
   // (team-piracy-graph.js, lib/piracy-graph.js). Drawn with a small force
   // layout in the browser, no library.
@@ -9696,8 +9700,20 @@
     });
     if (!p.ev.loading && (!p.ev.loaded || (p.sub === 'evidence' && Date.now() - p.ev.fetchedAt > 50 * 60 * 1000))) loadPiracyEvidence();
     if (!p.pool.loading && !p.pool.loaded) loadPiracyCases();
+    if (!(p.scan && (p.scan.loading || p.scan.loaded))) loadPirScan();
+    var runBtn = document.getElementById('pir-scan-run');
+    if (runBtn) runBtn.addEventListener('click', function () {
+      if (!window.confirm('Start a Telegram scan on GitHub now? It takes 20 to 45 minutes and uses the scanner\'s Telegram account.')) return;
+      var sc = p.scan; sc.starting = true; sc.error = null; render();
+      api('/team-piracy-scan', { method: 'POST', body: '{}' }).then(function () {
+        sc.starting = false;
+        setTimeout(loadPirScan, 4000);
+      }).catch(function (err) { sc.starting = false; sc.error = err.message; render(); });
+    });
     bindPirCommon();
-    if (p.sub === 'pool' || p.sub === 'cases') bindPiracyPool();
+    if (p.sub === 'pool' || p.sub === 'drafts' || p.sub === 'cases') bindPiracyPool();
+    if (p.sub === 'stillup') bindPirStillUp();
+    if (p.sub === 'found') bindPirFoundExtras();
     if (p.sub === 'settings') bindPirSettings();
     if (p.sub === 'radar') { if (!p.radar.loading && (!p.radar.loaded || Date.now() - (p.radar.fetchedAt || 0) > 5 * 60 * 1000)) loadPiracyRadar(); if (p.radar.loaded) bindPiracyRadar(); }
     if (p.sub === 'notice') bindPiracyNoticeHead();
@@ -10098,6 +10114,255 @@
     });
   }
 
+
+  // ── Still up, Results, find previews, keyboard (2026-12-15) ───────────────
+  function pirDaysBetween(a, b) { return a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 86400000) : null; }
+  function pirStillUpRows() { return state.piracy.rows.filter(function (r) { return r.status === 'up'; }); }
+  // What the last "still up?" check said about who owns the username now.
+  function pirIdBadge(r) {
+    var n = r.check_note || '';
+    if (r.status === 'moved') return ['Username reused', '#d97706', 'The username now belongs to a different channel: the pirate left it.'];
+    if (/^Same channel/.test(n)) return ['Same channel', '#16a34a', 'Checked by its permanent Telegram ID.'];
+    if (/Telegram ID recorded/.test(n)) return ['ID recorded', '#2563eb', 'Its Telegram ID is saved now; the next check compares it.'];
+    if (/accounts have no public posts/.test(n)) return ['Account', '#6b7280', 'Accounts can only be checked by their page.'];
+    if (/Not verified by Telegram ID/.test(n)) return ['Not verified', '#6b7280', 'No public post to read its Telegram ID from; only the title was compared.'];
+    return ['Not checked by ID', '#6b7280', 'Press "Check by Telegram ID".'];
+  }
+  function renderPirStillUp() {
+    var p = state.piracy, u = p.up || (p.up = { sel: {}, onlyDue: true });
+    var today = pirToday();
+    var all = pirStillUpRows();
+    var due = all.filter(function (r) { return pirDaysBetween(r.last_reported_on, today) >= 7; });
+    var list = (u.onlyDue ? due : all).slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); });
+    var reused = p.rows.filter(function (r) { return r.status === 'moved'; });
+    var nSel = list.filter(function (r) { return u.sel[r.id]; }).length;
+    var nSame = list.filter(function (r) { return /^Same channel/.test(r.check_note || ''); }).length;
+    var html = '<div class="field-hint" style="margin:0 0 12px;">Links you reported that are still up. After a pirate leaves a username, a different channel can take it, so "Check by Telegram ID" also compares the channel\'s permanent Telegram ID with the one on record. Only re-report links that are still the same channel.</div>' +
+      '<div class="chal-toolbar">' +
+        '<label class="ev-check"><input type="checkbox" id="pir-up-due"' + (u.onlyDue ? ' checked' : '') + '> Only links last reported 7+ days ago (' + due.length + ' of ' + all.length + ')</label>' +
+        '<button type="button" class="btn" id="pir-up-verify"' + (u.running || !list.length ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check ' + list.length + ' by Telegram ID') + '</button>' +
+      '</div>' +
+      (u.result ? '<div class="msg msg-ok">' + escapeHtml(u.result) + '</div>' : '') +
+      (list.length && (nSel || nSame) ? '<div class="pir-selbar pir-up-bar"><b>' + nSel + ' selected</b>' +
+        '<button type="button" class="btn btn-small btn-primary" id="pir-up-report"' + (nSel ? '' : ' disabled') + '>Report selected again</button>' +
+        (nSame ? '<button type="button" class="btn btn-small" id="pir-up-selsame">Select the ' + nSame + ' verified</button>' : '') +
+        (nSel ? '<button type="button" class="btn btn-small" id="pir-up-clear">Clear</button>' : '') + '</div>' : '') +
+      (list.length ? '<ul class="pir-up-list">' + list.map(function (r) {
+        var b = pirIdBadge(r), up = pirDaysBetween(r.first_reported_on || r.last_reported_on, today);
+        return '<li><label class="pool-sel"><input type="checkbox" class="js-pir-up-sel" data-id="' + escapeHtml(r.id) + '"' + (u.sel[r.id] ? ' checked' : '') + ' aria-label="Select ' + escapeHtml(r.channel_name || r.link) + '"></label>' +
+          '<div class="pir-up-main"><div class="pir-name">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</div>' +
+            '<a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.link.replace('https://', '')) + '</a>' +
+            '<div class="field-hint">' + escapeHtml(({ channel: 'Channel', message: 'Message', invite: 'Invite link', account: 'Account' })[r.kind] || r.kind) +
+              ' · first reported ' + escapeHtml(pirFmtDate(r.first_reported_on || r.last_reported_on)) + (r.times_reported > 1 ? ', reported ' + r.times_reported + ' times (last ' + escapeHtml(pirFmtDate(r.last_reported_on)) + ')' : '') + '</div></div>' +
+          '<div class="pir-up-age"><b>' + (up == null ? '?' : up) + '</b><span>days up</span></div>' +
+          '<div class="pir-up-id"><span class="ev-live" style="--c:' + b[1] + '" title="' + escapeHtml(b[2]) + '">' + escapeHtml(b[0]) + '</span>' +
+            (r.check_note ? '<div class="field-hint">' + escapeHtml(r.check_note) + (r.checked_at ? ' · ' + escapeHtml(fmtIstDateTime(r.checked_at)) : '') + '</div>' : '') + '</div>' +
+          '<div class="pir-up-acts">' + (r.kind !== 'account' ? '<button class="btn btn-small js-pir-again" data-id="' + escapeHtml(r.id) + '">Report again</button>' : '') + '</div></li>';
+      }).join('') + '</ul>' : '<div class="field-hint">' + (all.length ? 'Nothing reported 7+ days ago is still up. Untick the box to see all ' + all.length + '.' : 'No reported link is still up.') + '</div>');
+    if (reused.length) html += '<h4 class="pir-group">Username now used by a different channel <span>' + reused.length + '</span></h4>' +
+      '<div class="field-hint pir-group-hint">The pirate left these usernames and another channel took them. Nothing to re-report; check the new channel in the Inbox if the scanner finds it.</div>' +
+      '<ul class="pir-up-list">' + reused.map(function (r) {
+        return '<li><span class="pool-sel pool-sel-gap" aria-hidden="true"></span><div class="pir-up-main"><div class="pir-name">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</div><a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.link.replace('https://', '')) + '</a>' +
+          '<div class="field-hint">' + escapeHtml(r.check_note || '') + '</div></div></li>';
+      }).join('') + '</ul>';
+    html += '<details class="pir-sig" style="margin-top:18px;"><summary>If reporting again doesn\'t work</summary><ul class="pir-reasons">' +
+      '<li>Send the notice to dmca@telegram.org as well as abuse@telegram.org, with the same screenshots and proof of ownership.</li>' +
+      '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
+      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Inbox > New finds).</li>' +
+      '<li>A pirate that keeps coming back: put it in a network under Investigate and build a case pack for a legal notice.</li></ul></details>';
+    return html;
+  }
+  function bindPirStillUp() {
+    var p = state.piracy, u = p.up;
+    var due = document.getElementById('pir-up-due');
+    if (due) due.addEventListener('change', function () { u.onlyDue = due.checked; render(); });
+    document.querySelectorAll('.js-pir-up-sel').forEach(function (b) { b.addEventListener('change', function () { u.sel[b.getAttribute('data-id')] = b.checked; render(); }); });
+    var visible = function () {
+      var today = pirToday();
+      return pirStillUpRows().filter(function (r) { return !u.onlyDue || pirDaysBetween(r.last_reported_on, today) >= 7; });
+    };
+    var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    on('pir-up-clear', function () { u.sel = {}; render(); });
+    on('pir-up-selsame', function () { visible().forEach(function (r) { if (/^Same channel/.test(r.check_note || '')) u.sel[r.id] = true; }); render(); });
+    on('pir-up-report', function () {
+      var rows = visible().filter(function (r) { return u.sel[r.id] && r.kind !== 'account'; });
+      if (!rows.length) return;
+      var secs = rows.map(function (r) {
+        var sec = pirNewSection();
+        sec.name = r.channel_name || '';
+        if (r.kind === 'message' || /^https:\/\/t\.me\/c\/\d+\/\d+$/.test(r.link)) { sec.scope = 'messages'; sec.messages = r.link; sec.link = r.link.replace(/\/\d+$/, ''); }
+        else { sec.link = r.link; sec.scope = r.scope === 'suspected' ? 'suspected' : 'whole'; }
+        if (r.subscribers) sec.subs = String(r.subscribers);
+        return sec;
+      });
+      var blank = p.draft.sections.length === 1 && !p.draft.sections[0].link && !p.draft.sections[0].messages;
+      p.draft.sections = blank ? secs : p.draft.sections.concat(secs);
+      pirSaveDraft();
+      u.sel = {};
+      p.sub = 'notice'; p.msg = rows.length + ' still-up link' + (rows.length === 1 ? '' : 's') + ' added to the notice. Mention that they were reported before and are still up.'; render(); window.scrollTo(0, 0);
+    });
+    on('pir-up-verify', function () {
+      var ids = visible().filter(function (r) { return tgOk(r.link); }).map(function (r) { return r.id; });
+      if (!ids.length) return;
+      u.running = true; u.done = 0; u.total = ids.length; u.result = null; render();
+      var tally = {};
+      var next = function (i) {
+        if (i >= ids.length) {
+          u.running = false;
+          u.result = 'Checked ' + u.done + ': ' + [['same', 'same channel'], ['reused', 'username reused'], ['recorded', 'ID recorded'], ['unverified', 'not verifiable'], ['removed', 'removed'], ['error', 'no answer']].filter(function (x) { return tally[x[0]]; }).map(function (x) { return tally[x[0]] + ' ' + x[1]; }).join(', ') + '.';
+          render(); return;
+        }
+        var batch = ids.slice(i, i + 10);
+        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'verify', ids: batch }) }).then(function (r) {
+          (r.results || []).forEach(function (x) {
+            var row = p.rows.filter(function (y) { return y.id === x.id; })[0];
+            var key = x.status === 'removed' ? 'removed' : x.verdict;
+            tally[key] = (tally[key] || 0) + 1;
+            if (row && x.verdict !== 'error') { row.status = x.status; row.check_note = x.note; row.checked_at = new Date().toISOString(); if (x.status === 'removed' && !row.removed_on) row.removed_on = pirToday(); }
+          });
+          u.done += batch.length; render(); next(i + 10);
+        }).catch(function (err) { u.running = false; p.error = err.message; render(); });
+      };
+      next(0);
+    });
+    function tgOk(link) { return /^https:\/\/t\.me\/(?!\+|joinchat)/.test(link); }
+  }
+
+  function renderPirResults() {
+    var p = state.piracy, rows = p.rows, today = pirToday();
+    if (!rows.length) return '<div class="field-hint">No takedowns logged yet.</div>';
+    var c = { removed: 0, up: 0, moved: 0, unchecked: 0, reported: 0 };
+    rows.forEach(function (r) { c[r.status] = (c[r.status] || 0) + 1; });
+    var decided = c.removed + c.up;
+    var rate = decided ? Math.round(c.removed / decided * 100) : null;
+    var days = rows.filter(function (r) { return r.status === 'removed' && r.removed_on; }).map(function (r) { return pirDaysBetween(r.first_reported_on || r.last_reported_on, r.removed_on); }).filter(function (d) { return d != null && d >= 0; }).sort(function (a, b) { return a - b; });
+    var median = days.length ? days[Math.floor(days.length / 2)] : null;
+    var buckets = [['Within 3 days', 0, 3], ['4 to 7 days', 4, 7], ['8 to 14 days', 8, 14], ['15 to 30 days', 15, 30], ['Over 30 days', 31, 1e9]].map(function (b) { return [b[0], days.filter(function (d) { return d >= b[1] && d <= b[2]; }).length]; });
+    var maxB = Math.max.apply(null, buckets.map(function (b) { return b[1]; }).concat([1]));
+    var kinds = [['channel', 'Whole channels'], ['message', 'Single posts'], ['invite', 'Invite links'], ['account', 'Accounts'], ['private', 'Private']];
+    var byKind = kinds.map(function (k) {
+      var rs = rows.filter(function (r) { return r.kind === k[0]; });
+      var rm = rs.filter(function (r) { return r.status === 'removed'; }).length, upN = rs.filter(function (r) { return r.status === 'up'; }).length;
+      var ds = rs.filter(function (r) { return r.status === 'removed' && r.removed_on; }).map(function (r) { return pirDaysBetween(r.first_reported_on || r.last_reported_on, r.removed_on); }).filter(function (d) { return d != null && d >= 0; }).sort(function (a, b) { return a - b; });
+      return { label: k[1], n: rs.length, removed: rm, up: upN, rate: rm + upN ? Math.round(rm / (rm + upN) * 100) : null, median: ds.length ? ds[Math.floor(ds.length / 2)] : null };
+    }).filter(function (k) { return k.n; });
+    var months = {};
+    rows.forEach(function (r) { var m = String(r.first_reported_on || r.last_reported_on || '').slice(0, 7); if (!m) return; months[m] = months[m] || { n: 0, removed: 0 }; months[m].n++; if (r.status === 'removed') months[m].removed++; });
+    var mKeys = Object.keys(months).sort();
+    var maxM = Math.max.apply(null, mKeys.map(function (k) { return months[k].n; }).concat([1]));
+    var longest = pirStillUpRows().slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); }).slice(0, 5);
+    var cameBack = (p.families || []).filter(function (f) { return f.came_back; }).length;
+    var again = rows.filter(function (r) { return r.times_reported > 1; });
+    var mName = function (k) { return new Date(k + '-01T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', month: 'short', year: 'numeric' }); };
+    return '<div class="chal-stats">' +
+        '<div class="chal-stat"><b>' + (rate == null ? '–' : rate + '%') + '</b><span>removal rate (removed out of removed + still up)</span></div>' +
+        '<div class="chal-stat"><b>' + (median == null ? '–' : median + ' days') + '</b><span>typical time to removal</span></div>' +
+        '<div class="chal-stat"><b>' + c.removed + '</b><span>removed</span></div>' +
+        '<div class="chal-stat"><b>' + c.up + '</b><span>still up</span></div>' +
+        '<div class="chal-stat"><b>' + cameBack + '</b><span>pirates that came back</span></div>' +
+      '</div>' +
+      '<div class="field-hint" style="margin:8px 0 0;">Removal time counts from the first report to the first check that found the link gone, so it is an upper bound: checks only run when you press them. ' + c.unchecked + ' private links can\'t be checked from outside and ' + (c.moved || 0) + ' usernames were taken by other channels; they are left out of the rate.</div>' +
+      '<div class="pir-res-grid">' +
+        '<div class="pir-res-box"><h4 class="pir-group">How long removals took</h4>' + buckets.map(function (b) {
+          return '<div class="pir-bar-row"><span>' + b[0] + '</span><div class="pir-bar"><i style="width:' + Math.round(b[1] / maxB * 100) + '%"></i></div><b>' + b[1] + '</b></div>';
+        }).join('') + '</div>' +
+        '<div class="pir-res-box"><h4 class="pir-group">Reported per month</h4>' + mKeys.map(function (k) {
+          var m = months[k];
+          return '<div class="pir-bar-row"><span>' + escapeHtml(mName(k)) + '</span><div class="pir-bar"><i style="width:' + Math.round(m.n / maxM * 100) + '%"></i><i class="ok" style="width:' + Math.round(m.removed / maxM * 100) + '%"></i></div><b>' + m.removed + '/' + m.n + '</b></div>';
+        }).join('') + '<div class="field-hint">Green: removed so far, out of all reported that month.</div></div>' +
+      '</div>' +
+      '<h4 class="pir-group">What works best</h4>' +
+      '<div class="students-table-wrap"><table class="students-table pir-table"><thead><tr><th>Reported as</th><th>Links</th><th>Removed</th><th>Still up</th><th>Removal rate</th><th>Typical days</th></tr></thead><tbody>' +
+        byKind.map(function (k) { return '<tr><td>' + k.label + '</td><td>' + k.n + '</td><td>' + k.removed + '</td><td>' + k.up + '</td><td>' + (k.rate == null ? '–' : k.rate + '%') + '</td><td>' + (k.median == null ? '–' : k.median) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' +
+      (longest.length ? '<h4 class="pir-group">Up the longest</h4><ul class="pir-reasons">' + longest.map(function (r) {
+        return '<li><a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</a> · ' + pirDaysBetween(r.first_reported_on || r.last_reported_on, today) + ' days since first report' + (r.times_reported > 1 ? ', reported ' + r.times_reported + ' times' : '') + '</li>';
+      }).join('') + '</ul><button type="button" class="btn btn-small" data-pirgo="stillup">Open Still up ›</button>' : '') +
+      '<div class="field-hint" style="margin-top:14px;">' + again.length + ' link' + (again.length === 1 ? ' was' : 's were') + ' reported more than once; ' + again.filter(function (r) { return r.status === 'removed'; }).length + ' of those are now removed.</div>';
+  }
+
+  // Inline channel preview on a find (Telegram's public page, via team-piracy 'preview').
+  function renderPirPreview(c) {
+    var p = state.piracy, v = (p.previews || {})[c.id];
+    if (!v) return '';
+    if (v.loading) return '<div class="pir-prev field-hint">Loading the channel from Telegram…</div>';
+    if (v.error) return '<div class="pir-prev"><div class="msg msg-error">' + escapeHtml(v.error) + '</div></div>';
+    var d = v.data || {};
+    if (d.gone) return '<div class="pir-prev field-hint">Telegram shows nothing at this username now: the channel was removed, or it changed its username.</div>';
+    return '<div class="pir-prev"><div class="pir-prev-head"><b>' + escapeHtml(d.title || '') + '</b>' + (d.extra ? ' <span class="field-hint">' + escapeHtml(d.extra) + '</span>' : '') + '</div>' +
+      (d.description ? '<div class="pir-prev-desc">' + escapeHtml(d.description.slice(0, 400)) + '</div>' : '') +
+      (d.previewOn ? (d.posts.length ? '<ul class="pir-prev-posts">' + d.posts.map(function (x) {
+        return '<li><div class="field-hint">' + (x.date ? escapeHtml(fmtIstDateTime(x.date)) : '') + (x.views ? ' · ' + escapeHtml(x.views) + ' views' : '') + (x.media ? ' · ' + x.media : '') +
+          ' · <a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer">open</a></div>' +
+          (x.files.length ? '<div class="pir-prev-files">' + x.files.map(function (f) { return '<span>📄 ' + escapeHtml(f) + '</span>'; }).join('') + '</div>' : '') +
+          (x.text ? '<div class="pir-prev-text">' + escapeHtml(x.text.length > 260 ? x.text.slice(0, 260) + '…' : x.text) + '</div>' : '') + '</li>';
+      }).join('') + '</ul>' : '<div class="field-hint">No posts on the public page.</div>')
+        : '<div class="field-hint">' + (d.kind === 'invite' ? 'Private invite link: only its join page can be seen from outside.' : 'This channel hides its posts from the web preview. Open it in Telegram to see them (o).') + '</div>') +
+      '</div>';
+  }
+  function bindPirFoundExtras() {
+    var p = state.piracy;
+    p.previews = p.previews || {};
+    document.querySelectorAll('.js-pir-preview').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-id'), c = p.candidates.filter(function (x) { return x.id === id; })[0];
+        if (!c) return;
+        if (p.previews[id] && !p.previews[id].loading) { delete p.previews[id]; render(); return; }
+        p.previews[id] = { loading: true }; render();
+        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'preview', link: c.link }) })
+          .then(function (d) { p.previews[id] = { data: d }; render(); })
+          .catch(function (err) { p.previews[id] = { error: err.message }; render(); });
+      });
+    });
+    document.querySelectorAll('.js-pir-strong-draft').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var held = pirHeld();
+        var list = p.candidates.filter(function (c) { return c.status === 'new' && pirIsStrong(c) && !pirHeldWhy(c.link, held); });
+        if (!list.length) return;
+        pirStartTakedown(pirSectionsFor(list.map(memberFromCandidate)), pirFmtDate(pirToday()) + ' notice (' + list.length + ' channels)');
+      });
+    });
+    if (!window.__pirKeys) {
+      window.__pirKeys = true;
+      document.addEventListener('keydown', function (e) {
+        var p = state.piracy;
+        if (state.tab !== 'piracy' || p.sub !== 'found' || e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target, tag = t && t.tagName;
+        if (t && (t.isContentEditable || tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && t.type !== 'checkbox'))) return;
+        if (e.key === ' ' && (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A')) return;
+        if (document.getElementById('pir-modal')) return;
+        var cards = Array.prototype.slice.call(document.querySelectorAll('.pir-found[data-id]'));
+        if (!cards.length) return;
+        var idx = -1;
+        cards.forEach(function (c, i) { if (c.getAttribute('data-id') === p.kfocus) idx = i; });
+        var focus = function (i) {
+          p.kfocus = cards[i].getAttribute('data-id');
+          cards.forEach(function (c, j) { c.classList.toggle('kfocus', j === i); });
+          cards[i].scrollIntoView({ block: 'center' });
+        };
+        var k = e.key;
+        if (k === 'j' || k === 'k') { e.preventDefault(); focus(idx < 0 ? 0 : Math.max(0, Math.min(cards.length - 1, idx + (k === 'j' ? 1 : -1)))); return; }
+        if (idx < 0) return;
+        var card = cards[idx];
+        var press = function (sel, moveOn) {
+          var b = card.querySelector(sel);
+          if (!b || b.disabled) return;
+          e.preventDefault();
+          if (moveOn) { var nx = cards[idx + 1] || cards[idx - 1]; p.kfocus = nx ? nx.getAttribute('data-id') : null; }
+          b.click();
+        };
+        if (k === 'p') press('.js-pir-preview');
+        else if (k === 'o') { var a = card.querySelector('.pir-found-main a'); if (a) { e.preventDefault(); window.open(a.href, '_blank', 'noopener'); } }
+        else if (k === 'd') press('.js-pir-found-draft');
+        else if (k === 'l') press('.js-pir-cand[data-status="pending"]', true);
+        else if (k === 'h') press('.js-pir-cand[data-status="hold"]', true);
+        else if (k === 'x') press('.js-pir-found-status[data-status="dismissed"]', true);
+        else if (k === 'n') press('.js-pir-addnet');
+        else if (k === ' ') { var cb = card.querySelector('.js-pir-sel'); if (cb) { e.preventDefault(); cb.click(); } }
+      });
+    }
+  }
+
   // Strong = the brand's own files or a sale post (shared by Found and the Today strip).
   function pirIsStrong(c) {
     var STRONG = [pirB().name ? 'Same file as a ' + pirB().name + ' file' : null, (pirB().lms_name || 'Learnyst') + ' file names', 'Sale or price post', 'Private invite link whose name mentions'].filter(Boolean);
@@ -10139,21 +10404,57 @@
     var strongN = fresh.filter(pirIsStrong).length;
     var up = p.rows.filter(function (r) { return r.status === 'up'; }).length;
     var cameBack = (p.families || []).filter(function (f) { return f.came_back; }).length;
-    var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length + ((p.pool && p.pool.drafts) || []).filter(function (d) { return d.status === 'draft'; }).length;
+    var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length;
     var lastRun = (p.runs || []).reduce(function (a, r) { return r.ran_at && (!a || r.ran_at > a) ? r.ran_at : a; }, null);
     var lastCheck = pirLastChecked(p.rows);
     var items = [
       ['found', fresh.length ? fresh.length + ' new find' + (fresh.length === 1 ? '' : 's') + (strongN ? ', ' + strongN + ' strong' : '') : 'No new finds', fresh.length > 0],
-      ['log:up', up + ' reported link' + (up === 1 ? '' : 's') + ' still up', up > 0],
+      ['stillup', up + ' reported link' + (up === 1 ? '' : 's') + ' still up', up > 0],
     ];
+    var savedN = ((p.pool && p.pool.drafts) || []).filter(function (d) { return d.status === 'draft'; }).length;
     if (cameBack) items.push(['log:families', cameBack + ' came back after removal', true]);
     if (parked) items.push(['pool', parked + ' parked to act on', true]);
+    if (savedN) items.push(['drafts', savedN + ' saved notice' + (savedN === 1 ? '' : 's') + ' not sent', true]);
     return '<div class="pir-today"><div class="pir-today-items">' + items.map(function (x) {
       return '<button type="button" class="pir-today-item' + (x[2] ? ' hot' : '') + '" data-pirgo="' + x[0] + '">' + escapeHtml(x[1]) + ' ›</button>';
     }).join('') + '</div>' +
+      renderPirScanCtl() +
       '<div class="pir-today-meta">Last scan: ' + (lastRun ? escapeHtml(fmtIstDateTime(lastRun)) + ' (' + (function (d) { return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; })(Math.floor((Date.now() - Date.parse(lastRun)) / 86400000)) + ')' : 'none yet') +
       ' · Links last checked: ' + (lastCheck ? escapeHtml(fmtIstDateTime(lastCheck)) : 'never') +
       ' · Scans and checks run only when you start them.</div></div>';
+  }
+  // "Run a scan" (2026-12-15): starts the scanner on GitHub through team-piracy-scan.js.
+  function renderPirScanCtl() {
+    var p = state.piracy, sc = p.scan || {};
+    if (!sc.loaded) return '';
+    var d = sc.data || {}, run = (d.runs || [])[0], active = run && run.status !== 'completed';
+    var state_ = '';
+    if (active) state_ = 'Scan ' + (run.status === 'queued' ? 'queued' : 'running') + ' on GitHub since ' + escapeHtml(fmtIstDateTime(run.created_at)) + '. New finds show here when it ends (20 to 45 min).';
+    else if (d.lock) state_ = 'A scan is running on ' + escapeHtml(d.lock.by) + ' since ' + escapeHtml(fmtIstDateTime(d.lock.at)) + '.';
+    else if (run && run.event === 'workflow_dispatch') {
+      var scanned = d.lastScan && d.lastScan.ran_at && Date.parse(d.lastScan.ran_at) >= Date.parse(run.created_at);
+      state_ = run.conclusion !== 'success' ? 'The last scan on GitHub ' + escapeHtml(run.conclusion || 'stopped') + '.'
+        : scanned ? 'The last scan on GitHub finished ' + escapeHtml(fmtIstDateTime(run.updated_at)) + ' with ' + d.lastScan.candidates + ' finds.'
+        : 'The last GitHub run ended without scanning: its Telegram secrets (TG_SESSION etc.) are not set up on GitHub yet.';
+    }
+    var btn = d.configured
+      ? '<button type="button" class="btn btn-small" id="pir-scan-run"' + (active || d.lock || sc.starting ? ' disabled' : '') + '>' + (sc.starting ? 'Starting…' : '▶ Run a scan') + '</button>'
+      : '<span class="field-hint" title="Add GITHUB_SCAN_TOKEN in Netlify and the Telegram secrets on GitHub">Scans from here aren\'t set up yet</span>';
+    return '<div class="pir-scan">' + btn +
+      (state_ ? '<span class="field-hint">' + state_ + (run && run.url && (active || run.event === 'workflow_dispatch') ? ' <a href="' + escapeHtml(run.url) + '" target="_blank" rel="noopener noreferrer">GitHub ›</a>' : '') + '</span>' : '') +
+      (sc.error ? '<span class="msg msg-error">' + escapeHtml(sc.error) + '</span>' : '') + (d.ghError ? '<span class="field-hint">' + escapeHtml(d.ghError) + '</span>' : '') + '</div>';
+  }
+  function loadPirScan() {
+    var p = state.piracy, sc = p.scan || (p.scan = {});
+    sc.loading = true;
+    return api('/team-piracy-scan').then(function (d) {
+      var wasActive = sc.data && (sc.data.runs || [])[0] && sc.data.runs[0].status !== 'completed';
+      var nowActive = (d.runs || [])[0] && d.runs[0].status !== 'completed';
+      sc.data = d; sc.loaded = true; sc.loading = false;
+      if (wasActive && !nowActive) loadPiracy(); else if (state.tab === 'piracy') render();
+      clearTimeout(sc.timer);
+      if (nowActive || d.lock) sc.timer = setTimeout(function () { if (state.tab === 'piracy' && !document.hidden) loadPirScan(); else sc.loaded = false; }, 30000);
+    }).catch(function (err) { sc.loading = false; sc.loaded = true; sc.data = { configured: false }; sc.error = err.message; if (state.tab === 'piracy') render(); });
   }
 
   function renderPiracyFound() {
@@ -10176,7 +10477,7 @@
       var files = Array.isArray(c.file_names) ? c.file_names : [];
       var nets = pirNetworksOf(c.link), heldWhy = pirHeldWhy(c.link);
       var selectable = c.status === 'new' || c.status === 'pending';
-      return '<div class="pir-found' + (c.status === 'hold' ? ' pir-found-held' : '') + '">' +
+      return '<div class="pir-found' + (c.status === 'hold' ? ' pir-found-held' : '') + (p.kfocus === c.id ? ' kfocus' : '') + '" data-id="' + escapeHtml(c.id) + '">' +
         '<div class="pir-found-head">' +
           (selectable ? '<label class="pool-sel" title="Select"><input type="checkbox" class="js-pir-sel" data-id="' + escapeHtml(c.id) + '"' + (p.sel[c.id] ? ' checked' : '') + ' aria-label="Select ' + escapeHtml(c.title || c.link) + '"></label>' : '') +
           '<div class="pir-found-main"><div class="pir-name">' + escapeHtml(c.title || c.username || c.link) + '</div>' +
@@ -10218,8 +10519,10 @@
           c._moreBtn = bits.length || c.found_via ? '<button type="button" class="linklike pir-more-btn js-pir-more" data-id="' + escapeHtml(c.id) + '" aria-expanded="' + open + '">' + (open ? '▾ Hide details' : '▸ Details' + (bits.length ? ': ' + escapeHtml(bits.join(' · ')) : '')) + '</button>' : '<span></span>';
           return body;
         })() +
+        renderPirPreview(c) +
         '<div class="pir-found-foot">' + c._moreBtn +
         '<div class="pir-found-actions">' +
+          (/^https:\/\/t\.me\//.test(c.link) ? '<button type="button" class="btn btn-small js-pir-preview" data-id="' + escapeHtml(c.id) + '" title="Recent posts and files from Telegram\'s public page (p)">' + ((p.previews || {})[c.id] ? 'Hide preview' : 'Preview') + '</button>' : '') +
           (c.status === 'new' || c.status === 'pending'
             ? '<button class="btn btn-primary btn-small js-pir-found-draft" data-id="' + escapeHtml(c.id) + '"' + (heldWhy ? ' disabled' : '') + '>Draft takedown now</button>' +
               (c.status === 'new' ? '<button class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="pending">Act later</button>' : '') +
@@ -10239,7 +10542,7 @@
     var strongList = list.filter(strongOf), weakList = list.filter(function (c) { return !strongOf(c); });
     var cards = !list.length ? '<div class="field-hint">' + (p.foundFilter === 'new' ? 'Nothing new to review. Run the scanner to look for more.' : 'None.') + '</div>'
       : !(p.foundFilter === 'new' && strongList.length && weakList.length) ? list.map(cardOf).join('')
-      : '<h4 class="pir-group">Strong evidence <span>' + strongList.length + '</span></h4><div class="field-hint pir-group-hint">' + escapeHtml(pirB().name) + ' files or a sale post. Start here.</div>' +
+      : '<div class="pir-group-row"><h4 class="pir-group">Strong evidence <span>' + strongList.length + '</span></h4><button type="button" class="btn btn-small btn-primary js-pir-strong-draft">Draft one notice for all ' + strongList.length + '</button></div><div class="field-hint pir-group-hint">' + escapeHtml(pirB().name) + ' files or a sale post. Start here.</div>' +
         strongList.map(cardOf).join('') +
         '<h4 class="pir-group">Weaker matches <span>' + weakList.length + '</span></h4><div class="field-hint pir-group-hint">Matched on names, words or links to known pirates only. Open the link and check before acting.</div>' +
         (p.showWeak ? weakList.map(cardOf).join('') : '<button type="button" class="btn js-pir-showweak">Show ' + weakList.length + ' weaker match' + (weakList.length === 1 ? '' : 'es') + '</button>');
@@ -10251,7 +10554,8 @@
           }).join('') +
         '</select>' +
       '</div>' +
-      '<div class="field-hint" style="margin:0 0 12px;">Found by the Telegram scanner, which only matches names, words and file names: open each link and check it really is ' + escapeHtml(pirB().name) + ' content. Tick several to act on them together.</div>' +
+      '<div class="field-hint" style="margin:0 0 12px;">Found by the Telegram scanner, which only matches names, words and file names: open each link (or Preview it) and check it really is ' + escapeHtml(pirB().name) + ' content. Tick several to act on them together.</div>' +
+      '<div class="pir-keys">Keys: <kbd>j</kbd>/<kbd>k</kbd> next/previous · <kbd>p</kbd> preview · <kbd>o</kbd> open · <kbd>d</kbd> draft takedown · <kbd>l</kbd> act later · <kbd>h</kbd> hold · <kbd>x</kbd> not piracy · <kbd>n</kbd> network · <kbd>space</kbd> select</div>' +
       renderPirSelBar() +
       cards +
       renderPirClouds() +

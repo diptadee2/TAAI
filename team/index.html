@@ -1416,6 +1416,7 @@
   .pir-today-item.hot { color: var(--ink, #eee); border-color: rgba(251,191,36,0.55); background: rgba(251,191,36,0.08); }
   .pir-today-item:hover { border-color: var(--ink-soft, #aaa); }
   .pir-today-meta { font-size: 12px; color: var(--ink-soft, #aaa); }
+  .pir-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12.5px; }
   .pir-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .pir-chips li { font-size: 12.5px; line-height: 1.4; padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,0.06); overflow-wrap: anywhere; }
   .pir-found .pir-warn { padding: 6px 10px; font-size: 12.5px; }
@@ -1425,9 +1426,44 @@
   .pir-more-btn:hover { color: var(--ink, #eee); }
   .pir-more-body { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.03); }
   .pir-group { margin: 22px 0 2px; font-size: 14px; }
-  .pir-group:first-of-type { margin-top: 4px; }
   .pir-group span { color: var(--ink-soft, #aaa); font-weight: 500; margin-left: 4px; }
   .pir-group-hint { margin: 0 0 10px; }
+
+  /* Piracy: preview, keys, Still up, Results (2026-12-15) */
+  .pir-found.kfocus { border-color: var(--purple, #a78bfa); box-shadow: 0 0 0 1px var(--purple, #a78bfa); }
+  .pir-keys { font-size: 12px; color: var(--ink-soft, #aaa); margin: -4px 0 12px; line-height: 1.9; }
+  .pir-keys kbd { font: inherit; font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: rgba(255,255,255,0.05); }
+  @media (hover: none) { .pir-keys { display: none; } }
+  .pir-group-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .pir-res-grid + .pir-group, .students-table-wrap + .pir-group { margin-top: 24px; }
+  .pir-group-row .pir-group { margin: 0; }
+  .pir-prev { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; background: rgba(255,255,255,0.02); }
+  .pir-prev-head { font-size: 13.5px; overflow-wrap: anywhere; }
+  .pir-prev-desc { font-size: 12.5px; color: var(--ink-soft, #aaa); white-space: pre-line; overflow-wrap: anywhere; }
+  .pir-prev-posts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+  .pir-prev-posts li { border-top: 1px solid var(--line); padding-top: 8px; }
+  .pir-prev-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+  .pir-prev-files span { font-size: 12.5px; padding: 2px 8px; border-radius: 6px; background: rgba(251,191,36,0.1); overflow-wrap: anywhere; }
+  .pir-prev-text { font-size: 12.5px; white-space: pre-line; overflow-wrap: anywhere; }
+  .pir-up-list { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .pir-up-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) 64px minmax(0, 0.9fr) auto; gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; overflow-wrap: anywhere; }
+  .pir-up-main a { word-break: break-all; }
+  .pir-up-age { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+  .pir-up-age b { font-size: 18px; }
+  .pir-up-age span { font-size: 10.5px; color: var(--ink-soft, #aaa); }
+  .pir-up-id { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  @media (max-width: 760px) {
+    .pir-up-list li { grid-template-columns: auto minmax(0, 1fr) 56px; }
+    .pir-up-id, .pir-up-acts { grid-column: 2 / -1; }
+  }
+  .pir-res-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin: 16px 0 4px; }
+  .pir-res-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .pir-res-box .pir-group { margin: 0 0 4px; }
+  .pir-bar-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 52px; gap: 8px; align-items: center; font-size: 12.5px; }
+  .pir-bar-row b { text-align: right; font-weight: 600; }
+  .pir-bar { position: relative; height: 10px; border-radius: 5px; background: rgba(255,255,255,0.06); overflow: hidden; }
+  .pir-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: rgba(167,139,250,0.55); }
+  .pir-bar i.ok { background: #16a34a; }
 </style>
 </head>
 <body>

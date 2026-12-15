@@ -21,6 +21,8 @@ import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
 import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
 import { checkCloudLinks } from './lib/piracy-cloud.js';
+import { tgPreview } from './lib/piracy-preview.js';
+import { verifyPiracyLinks } from './lib/piracy-verify.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
 
@@ -125,6 +127,26 @@ export async function handler(event, context) {
       const result = await checkPiracyLinks(supabase, { ids, concurrency: 8, budgetMs: 8000 });
       await piracyAudit(supabase, actorOf(auth), 'links_checked', ids ? ids.length + ' links' : 'all links', { ids, result: summarize(result) });
       return json(200, result);
+    } catch (e) { return json(500, { error: e.message }); }
+  }
+
+  // A find's recent posts and files from Telegram's public page (2026-12-15).
+  if (event.httpMethod === 'POST' && body.action === 'preview') {
+    const link = String(body.link || '');
+    if (!/^https:\/\/t\.me\//.test(link)) return json(400, { error: 'not a t.me link' });
+    try { return json(200, await tgPreview(link)); }
+    catch (e) { return json(502, { error: e.name === 'AbortError' ? 'Telegram did not answer in time' : e.message }); }
+  }
+
+  // Still-up links checked by the channel's permanent Telegram id (2026-12-15).
+  if (event.httpMethod === 'POST' && body.action === 'verify') {
+    const ids = Array.isArray(body.ids) ? body.ids.filter(x => typeof x === 'string').slice(0, 12) : [];
+    if (!ids.length) return json(400, { error: 'no links' });
+    try {
+      const r = await verifyPiracyLinks(supabase, ids, { budgetMs: 8000 });
+      const tally = {}; r.results.forEach(x => { tally[x.verdict] = (tally[x.verdict] || 0) + 1; });
+      await piracyAudit(supabase, actorOf(auth), 'links_verified', r.results.length + ' links', { ids, tally });
+      return json(200, r);
     } catch (e) { return json(500, { error: e.message }); }
   }
 

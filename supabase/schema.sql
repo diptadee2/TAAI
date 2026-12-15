@@ -2044,3 +2044,14 @@ CREATE TABLE IF NOT EXISTS piracy_suggestions_dismissed (
 );
 ALTER TABLE piracy_suggestions_dismissed ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_suggestions_dismissed TO service_role;
+
+-- Piracy "still up?" checks by Telegram ID (2026-12-15): the channel's permanent
+-- Telegram id, saved on the first verified check, so a username handed over to a
+-- different channel shows as reused instead of still up. Optional: checks work
+-- without it (they then rely on the scanner's ids and titles).
+ALTER TABLE piracy_reports ADD COLUMN IF NOT EXISTS channel_tg_id TEXT;
+
+-- One piracy scan at a time (2026-12-15): scans can start on a computer or on
+-- GitHub from /team > Piracy "Run a scan". The scanner takes this lock while it
+-- runs ({by, token, at}); a lock older than 3 hours is treated as left over.
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_scan_lock JSONB;
