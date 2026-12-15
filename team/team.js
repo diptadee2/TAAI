@@ -7625,7 +7625,7 @@
     var p = state.piracy;
     if (!p.draft) p.draft = pirLoadDraft();
     if (p.loading && !p.loaded) return '<div class="card"><div class="field-hint">Loading…</div></div>';
-    return renderPirToday() + '<div class="card">' +
+    return (p.sub === 'found' ? renderPirToday() : '') + '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
       (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
@@ -8767,23 +8767,20 @@
     var opLabel = function (o) { var x = byKey[o.key]; return netLabel(x); };
     return (
       (!n.ready ? '<div class="msg" style="margin-bottom:12px;">The network tables aren\'t set up yet, so this only shows the takedown log and "same pirate" links. Run the <code>piracy_nodes</code> / <code>piracy_edges</code> SQL at the end of <code>supabase/schema.sql</code>, then the scanner fills in who forwards from and links to whom.</div>' : '') +
-      '<div class="chal-stats">' +
-        '<div class="chal-stat"><b>' + act.reup + '</b><span>reported, not removed yet</span></div>' +
-        '<div class="chal-stat"><b>' + act.todo + '</b><span>to check and report</span></div>' +
-        '<div class="chal-stat"><b>' + back + '</b><span>look like a comeback of a removed channel</span></div>' +
-        '<div class="chal-stat"><b>' + ops.length + '</b><span>people or details behind 2+ channels</span></div>' +
-        '<div class="chal-stat"><b>' + counts.removed + '</b><span>removed or blocked</span></div>' +
-        '<div class="chal-stat"><b>' + (tot.scanned || 0) + '</b><span>channels read by the scanner</span></div>' +
-      '</div>' +
-      '<details class="net-help"><summary>How to read the map</summary><div class="field-hint" style="line-height:1.6;">Circles are Telegram channels, groups and invites; squares are people (kept by their permanent Telegram ID, so a rename doesn\'t hide them); diamonds are bots, often "file store" bots that hand out the videos; triangles are ripper credits ("Ripped by X", read from captions and video thumbnails); hexagons are payment details. Lines mean one forwarded posts from the other, linked to it, or looks like the same pirate. A ring around a dot means it looks like the same pirate as a channel that was removed: it came back. A <b>suspect</b> isn\'t in the log yet but has ' + escapeHtml(pirB().name) + ' content, shares an uploader with a pirate, looks like a comeback of one, or (for people, bots and credits) is tied to pirates. <b>Same operators, other brands</b> are channels the same pirates run for other companies\' courses. Open and check before you report anything; a link alone isn\'t proof. Click a dot for details; Shift or Ctrl + click (or "Tap to select" on a phone) picks several to act on together. Drag to move, scroll or pinch to zoom.</div></details>' +
+      '<p class="net-sum"><b>' + act.reup + '</b> reported but not removed yet, <b>' + act.todo + '</b> to check' + (back ? ', <b>' + back + '</b> look like a comeback' : '') + (ops.length ? ', <b>' + ops.length + '</b> ' + (ops.length === 1 ? 'person or detail' : 'people or details') + ' behind several channels' : '') + '. Click a dot to see why it\'s there.</p>' +
+      '<details class="net-help"><summary>How to read the map</summary>' + '<div class="net-legend" style="margin:8px 0;">' + legend + '<span><i class="ring"></i>came back</span>' +
+        '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
+        '<span><i class="ln ln-same"></i>same pirate</span><span><i class="ln ln-uploaded"></i>uploaded</span><span><i class="ln ln-forward"></i>forwarded</span><span><i class="ln ln-link"></i>link</span></div>' + '<div class="field-hint" style="line-height:1.6;">Circles are Telegram channels, groups and invites; squares are people (kept by their permanent Telegram ID, so a rename doesn\'t hide them); diamonds are bots, often "file store" bots that hand out the videos; triangles are ripper credits ("Ripped by X", read from captions and video thumbnails); hexagons are payment details. Lines mean one forwarded posts from the other, linked to it, or looks like the same pirate. A ring around a dot means it looks like the same pirate as a channel that was removed: it came back. A <b>suspect</b> isn\'t in the log yet but has ' + escapeHtml(pirB().name) + ' content, shares an uploader with a pirate, looks like a comeback of one, or (for people, bots and credits) is tied to pirates. <b>Same operators, other brands</b> are channels the same pirates run for other companies\' courses. Open and check before you report anything; a link alone isn\'t proof. Click a dot for details; Shift or Ctrl + click (or "Tap to select" on a phone) picks several to act on together. Drag to move, scroll or pinch to zoom.</div></details>' +
       '<div class="chal-toolbar net-tools">' +
         '<input type="search" id="net-search" list="net-names" placeholder="Find a channel, person or @name" value="' + escapeHtml(n.q || '') + '" aria-label="Find on the map">' +
         '<datalist id="net-names">' + g.nodes.map(function (x) { return '<option value="' + escapeHtml(netLabel(x)) + '">'; }).join('') + '</datalist>' +
+        '<details class="net-opts" id="net-opts"' + (n.optsOpen ? ' open' : '') + '><summary>Options</summary><div class="net-opts-body">' +
         (n.focus ? '' : '<select id="net-show" aria-label="What to show">' + [['linked', 'Channels with links'], ['live', 'Only pirates still up and suspects'], ['all', 'Everything, also channels with no links']].map(function (o) { return '<option value="' + o[0] + '"' + (n.show === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
         '<select id="net-color" aria-label="Colour by"><option value="act"' + (mode === 'act' ? ' selected' : '') + '>Colour by what to do</option><option value="state"' + (mode === 'state' ? ' selected' : '') + '>Colour by status</option></select>' +
         '<label class="ev-check net-money-t"><input type="checkbox" id="net-money"' + (n.money ? ' checked' : '') + '> Follow the money (' + pays.length + ')</label>' +
         '<label class="ev-check"><input type="checkbox" id="net-pickmode"' + (n.pickMode ? ' checked' : '') + '> Tap to select</label>' +
         '<button type="button" class="btn" id="net-reload">↻ Reload</button>' +
+        '</div></details>' +
       '</div>' +
       (n.focus && byKey[n.focus] ? '<div class="net-focusbar">Focused on <b>' + escapeHtml(netLabel(byKey[n.focus])) + '</b>, showing ' +
         '<select id="net-depth" aria-label="How far out"><option value="1"' + (n.depth === 2 ? '' : ' selected') + '>what it\'s linked with</option><option value="2"' + (n.depth === 2 ? ' selected' : '') + '>two steps out</option></select>' +
@@ -8795,10 +8792,9 @@
         '<button type="button" class="btn btn-small" id="net-pick-legal">Draft legal notice</button>' +
         '<button type="button" class="btn btn-small" id="net-pick-clear">Clear</button>' +
         '<span class="field-hint">For a case pack for police or a lawyer, add them to a network, then Records.</span></div>' : '') +
-      '<div class="net-legend">' + legend + '<span><i class="ring"></i>came back</span>' +
-        '<span><i class="sq"></i>person</span><span><i class="dm"></i>bot</span><span><i class="tri"></i>ripper credit</span>' +
-        '<span><i class="ln ln-same"></i>same pirate</span><span><i class="ln ln-uploaded"></i>uploaded</span><span><i class="ln ln-forward"></i>forwarded</span><span><i class="ln ln-link"></i>link</span></div>' +
-      '<div class="net-wrap"><div class="net-box" id="net-box"></div><div class="net-info" id="net-info"><div class="field-hint">Click a dot to see the channel, why it\'s here and what it\'s linked with.</div></div></div>' +
+      '<div class="net-legend net-legend-mini">' + (mode === 'state' ? '' : ['reup', 'todo', 'parked', 'gone'].map(function (k) { return '<span><i style="background:' + NET_ACT[k][1] + '"></i>' + escapeHtml(NET_ACT[k][0].replace(/:.*$/, '')) + '</span>'; }).join('')) + '<span><i class="ring"></i>came back</span></div>' +
+      '<div class="net-wrap' + (n.full ? ' net-full' : '') + '" id="net-wrap"><div class="net-box" id="net-box"></div>' +
+        '<div class="net-boxbtns"><button type="button" class="btn btn-small" id="net-fit" title="Show the whole drawing">Fit</button><button type="button" class="btn btn-small" id="net-fullbtn">' + (n.full ? '✕ Close full screen' : '⤢ Full screen') + '</button></div><div class="net-info" id="net-info"><div class="field-hint">Click a dot to see the channel, why it\'s here and what it\'s linked with.</div></div></div>' +
       (t0 ? '<div class="net-time"><button type="button" class="btn btn-small" id="net-play" aria-label="Play the timeline">' + (n.playing ? '❚❚ Pause' : '▶ Play') + '</button>' +
         '<input type="range" id="net-until" min="0" max="' + span + '" value="' + tv + '" aria-label="Show the map as it was on a date">' +
         '<span id="net-until-l" class="net-time-l">' + (tv >= span ? 'Today' : escapeHtml(pirFmtDate(netDay(t0, tv)))) + '</span></div>' +
@@ -8883,6 +8879,12 @@
     on('net-pickmode', 'change', function () { n.pickMode = $('net-pickmode').checked; });
     on('net-depth', 'change', function () { n.depth = +$('net-depth').value; n.layout = null; n.vb = null; render(); });
     on('net-unfocus', 'click', function () { refocus(null); });
+    on('net-fullbtn', 'click', function () { n.full = !n.full; n.vb = null; document.body.classList.toggle('net-noscroll', !!n.full); render(); });
+    on('net-fit', 'click', function () { n.vb = null; render(); });
+    if (!window.__netEsc) { window.__netEsc = true; document.addEventListener('keydown', function (e) { var nn = state.piracy && state.piracy.net; if (e.key === 'Escape' && nn && nn.full) { nn.full = false; nn.vb = null; document.body.classList.remove('net-noscroll'); render(); } }); }
+    if (!n.full || state.tab !== 'piracy' || p.sub !== 'network') document.body.classList.remove('net-noscroll');
+    var oo = $('net-opts'); if (oo) oo.addEventListener('toggle', function () { n.optsOpen = oo.open; });
+    if (!window.__netOptsClose) { window.__netOptsClose = true; document.addEventListener('pointerdown', function (e) { var d = document.getElementById('net-opts'); if (d && d.open && !d.contains(e.target)) { d.open = false; } }); }
     on('net-reload', 'click', function () { stopPlay(); n.loaded = false; n.graph = null; n.vb = null; n.layout = null; render(); });
     var box = $('net-box');
     if (!box || !n.graph) return;
@@ -10588,15 +10590,12 @@
   function renderPirToday() {
     var p = state.piracy;
     if (!p.loaded) return '';
-    var fresh = p.candidates.filter(function (c) { return c.status === 'new'; });
-    var strongN = fresh.filter(pirIsStrong).length;
     var up = p.rows.filter(function (r) { return r.status === 'up'; }).length;
     var cameBack = (p.families || []).filter(function (f) { return f.came_back; }).length;
     var parked = p.candidates.filter(function (c) { return c.status === 'pending' || c.status === 'hold'; }).length;
     var lastRun = (p.runs || []).reduce(function (a, r) { return r.ran_at && (!a || r.ran_at > a) ? r.ran_at : a; }, null);
     var lastCheck = pirLastChecked(p.rows);
     var items = [
-      ['found', fresh.length ? fresh.length + ' new find' + (fresh.length === 1 ? '' : 's') + (strongN ? ', ' + strongN + ' strong' : '') : 'No new finds', fresh.length > 0],
       ['stillup', up + ' reported link' + (up === 1 ? '' : 's') + ' still up', up > 0],
     ];
     var savedN = ((p.pool && p.pool.drafts) || []).filter(function (d) { return d.status === 'draft'; }).length;
@@ -10607,9 +10606,8 @@
       return '<button type="button" class="pir-today-item' + (x[2] ? ' hot' : '') + '" data-pirgo="' + x[0] + '">' + escapeHtml(x[1]) + ' ›</button>';
     }).join('') + '</div>' +
       renderPirScanCtl() +
-      '<div class="pir-today-meta">Last scan: ' + (lastRun ? escapeHtml(fmtIstDateTime(lastRun)) + ' (' + (function (d) { return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; })(Math.floor((Date.now() - Date.parse(lastRun)) / 86400000)) + ')' : 'none yet') +
-      ' · Links last checked: ' + (lastCheck ? escapeHtml(fmtIstDateTime(lastCheck)) : 'never') +
-      ' · Scans and checks run only when you start them.</div></div>';
+      '<div class="pir-today-meta" title="Scans and checks run only when you start them.">Last scan ' + (lastRun ? (function (d) { return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; })(Math.floor((Date.now() - Date.parse(lastRun)) / 86400000)) : 'never') +
+      ' · links checked ' + (lastCheck ? escapeHtml(pirFmtDate(new Date(lastCheck).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) : 'never') + '</div></div>';
   }
   // "Run a scan" (2026-12-15): starts the scanner on GitHub through team-piracy-scan.js.
   function renderPirScanCtl() {
@@ -10643,6 +10641,126 @@
       clearTimeout(sc.timer);
       if (nowActive || d.lock) sc.timer = setTimeout(function () { if (state.tab === 'piracy' && !document.hidden) loadPirScan(); else sc.loaded = false; }, 30000);
     }).catch(function (err) { sc.loading = false; sc.loaded = true; sc.data = { configured: false }; sc.error = err.message; if (state.tab === 'piracy') render(); });
+  }
+
+  // ── New finds, one at a time (2026-12-15, "too many buttons") ──────────
+  // One find, what Telegram shows for it, one question and three answers.
+  // "Yes" parks it as piracy (status pending) in a "Ready to report" tray;
+  // one button drafts a single notice for the whole tray.
+  function pirReviewQueue() {
+    var p = state.piracy, skip = p.revSkip || {};
+    var all = p.candidates.filter(function (c) { return c.status === 'new'; })
+      .map(function (c, i) { return { c: c, i: i, s: pirIsStrong(c) }; })
+      .sort(function (a, b) { return (b.s - a.s) || a.i - b.i; }).map(function (x) { return x.c; });
+    return { all: all, todo: all.filter(function (c) { return !skip[c.id]; }), skipped: all.filter(function (c) { return skip[c.id]; }) };
+  }
+  function pirReviewCurrent() {
+    var p = state.piracy, q = pirReviewQueue();
+    return q.todo.filter(function (x) { return x.id === p.revId; })[0] || q.todo[0] || null;
+  }
+  function renderPirReview(tail) {
+    var p = state.piracy, q = pirReviewQueue(), c = pirReviewCurrent();
+    var ready = p.candidates.filter(function (x) { return x.status === 'pending'; });
+    if (c) p.revId = c.id;
+    var undo = p.revLast ? '<div class="rv-undo">' + escapeHtml(p.revLast.text) + ' <button type="button" class="linklike" id="rv-undo">Undo</button></div>' : '';
+    var tray = ready.length ? '<div class="rv-tray"><span><b>' + ready.length + '</b> ready to report</span>' +
+      '<button type="button" class="btn btn-primary btn-small" id="rv-draft">Draft one notice for ' + (ready.length === 1 ? 'it' : 'all ' + ready.length) + '</button>' +
+      '<button type="button" class="linklike" data-pirgo="pool">See them</button></div>' : '';
+    if (!c) {
+      return tray + undo + '<div class="rv-done">' + (q.all.length
+        ? '<b>All done.</b> You skipped ' + q.skipped.length + '. <button type="button" class="btn btn-small" id="rv-reskip">Go through the skipped ones</button>'
+        : '<b>Nothing new to review.</b> New finds show up here after a scan.') + '</div>' + tail;
+    }
+    var strong = pirIsStrong(c), reasons = Array.isArray(c.reasons) ? c.reasons : [];
+    var famLine = (function () {
+      var i = (p.famOf || {})[c.link], f = i === undefined ? null : (p.families || [])[i];
+      if (!f) return '';
+      var others = f.channels.filter(function (x) { return x.find_id !== c.id; }), gone = others.filter(function (x) { return x.removed; });
+      return '<div class="rv-back">' + (gone.length ? '<b>Came back.</b> Same pirate as ' + escapeHtml(gone.map(function (x) { return pirFamWho(x.id); }).join(', ')) + ', which was removed ' + escapeHtml(pirFmtDate(gone[gone.length - 1].removed)) + '.'
+        : '<b>Same pirate</b> as ' + escapeHtml(others.map(function (x) { return pirFamWho(x.id); }).join(', ')) + '.') + '</div>';
+    })();
+    var done = p.revDone || 0, left = q.todo.length;
+    return tray + undo +
+      '<div class="rv-top"><span class="rv-count">' + left + ' left' + (q.skipped.length ? ', ' + q.skipped.length + ' skipped' : '') + '</span><span class="rv-bar"><i style="width:' + Math.round(100 * done / (done + left + q.skipped.length || 1)) + '%"></i></span>' +
+        '<button type="button" class="linklike js-rv-list">See all as a list</button></div>' +
+      '<div class="rv-card" id="rv-card" data-id="' + escapeHtml(c.id) + '">' +
+        '<span class="rv-kind' + (strong ? ' strong' : '') + '">' + (strong ? 'Strong evidence' : 'Weaker match') + '</span>' +
+        '<h3 class="rv-title">' + escapeHtml(c.title || c.username || c.link) + '</h3>' +
+        '<div class="rv-meta"><a href="' + escapeHtml(c.link) + '" target="_blank" rel="noopener noreferrer">Open in Telegram ↗</a>' +
+          (c.subscribers ? ' · ' + Number(c.subscribers).toLocaleString('en-IN') + ' members' : '') + '</div>' +
+        famLine +
+        '<div class="rv-why"><b>Why it was flagged</b><ul>' + pirTopReasons(reasons, 3).map(function (r) { return '<li>' + escapeHtml(r) + '</li>'; }).join('') + '</ul></div>' +
+        (/^https:\/\/t\.me\//.test(c.link) ? (renderPirPreview(c) || '<div class="pir-prev field-hint">Loading the channel from Telegram…</div>') : '') +
+        '<div class="rv-q">Is this sharing ' + escapeHtml(pirB().name) + '\'s courses?</div>' +
+        '<div class="rv-actions">' +
+          '<button type="button" class="btn btn-primary rv-big" id="rv-yes">Yes, it\'s piracy</button>' +
+          '<button type="button" class="btn rv-big" id="rv-no">No</button>' +
+          '<button type="button" class="btn rv-big rv-skip" id="rv-skip">Not sure, skip</button>' +
+        '</div>' +
+        '<details class="rv-more"><summary>More options</summary><div class="rv-more-body">' +
+          '<button type="button" class="btn btn-small js-pir-found-draft" data-id="' + escapeHtml(c.id) + '">Report only this one now</button>' +
+          '<button type="button" class="btn btn-small js-pir-cand" data-id="' + escapeHtml(c.id) + '" data-status="hold">Hold for an investigation</button>' +
+          '<button type="button" class="btn btn-small js-pir-addnet" data-id="' + escapeHtml(c.id) + '">Add to a network</button>' +
+          (reasons.length > 3 ? '<ul class="pir-reasons">' + reasons.map(function (r) { return '<li>' + escapeHtml(pirHuman(r)) + '</li>'; }).join('') + '</ul>' : '') +
+          '<div class="field-hint">Found ' + escapeHtml(fmtIstDateTime(c.first_seen_at)) + (c.found_via ? ' · ' + escapeHtml(c.found_via) : '') + ' · score ' + c.score + '</div>' +
+        '</div></details>' +
+        '<div class="rv-keys">Keys: <kbd>y</kbd> yes · <kbd>n</kbd> no · <kbd>s</kbd> skip · <kbd>o</kbd> open · <kbd>u</kbd> undo</div>' +
+      '</div>' + tail;
+  }
+  function bindPirReview() {
+    var p = state.piracy, card = document.getElementById('rv-card');
+    p.previews = p.previews || {};
+    var byId = function (id) { return p.candidates.filter(function (x) { return x.id === id; })[0]; };
+    var loadPrev = function (c) {
+      if (!c || p.previews[c.id] || !/^https:\/\/t\.me\//.test(c.link)) return;
+      p.previews[c.id] = { loading: true };
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'preview', link: c.link }) })
+        .then(function (d) { p.previews[c.id] = { data: d }; if (p.revId === c.id) render(); })
+        .catch(function (err) { p.previews[c.id] = { error: err.message }; if (p.revId === c.id) render(); });
+    };
+    var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    document.querySelectorAll('.js-rv-list').forEach(function (b) { b.addEventListener('click', function () { p.foundView = 'list'; render(); }); });
+    on('rv-reskip', function () { p.revSkip = {}; p.revId = null; render(); });
+    on('rv-undo', function () {
+      var l = p.revLast; if (!l) return;
+      p.revLast = null;
+      if (l.skip) { delete (p.revSkip || {})[l.id]; p.revId = l.id; render(); return; }
+      pirSetCandStatus(l.id, 'new', null).then(function () { p.revDone = Math.max(0, (p.revDone || 1) - 1); p.revId = l.id; render(); }).catch(function (err) { p.error = err.message; render(); });
+    });
+    on('rv-draft', function () {
+      var ready = p.candidates.filter(function (x) { return x.status === 'pending'; });
+      pirStartTakedown(pirSectionsFor(ready.map(memberFromCandidate)), pirFmtDate(pirToday()) + ' notice (' + ready.length + ' channel' + (ready.length === 1 ? '' : 's') + ')').then(function () {
+        if (p.sub === 'notice') ready.forEach(function (x) { pirSetCandStatus(x.id, 'confirmed', null).catch(function () {}); });
+      });
+    });
+    if (!card) return;
+    var c = byId(card.getAttribute('data-id'));
+    loadPrev(c);
+    var q = pirReviewQueue(), next = q.todo[q.todo.indexOf(c) + 1];
+    loadPrev(next); // ready before you get there
+    var name = function () { return '"' + (c.title || c.link).slice(0, 40) + '"'; };
+    var answer = function (status, text) {
+      card.classList.add('rv-going');
+      p.revId = next ? next.id : null;
+      pirSetCandStatus(c.id, status, null).then(function () { p.revDone = (p.revDone || 0) + 1; p.revLast = { id: c.id, text: text }; render(); })
+        .catch(function (err) { p.revId = c.id; p.error = err.message; render(); });
+    };
+    on('rv-yes', function () { answer('pending', name() + ' added to Ready to report.'); });
+    on('rv-no', function () { answer('dismissed', name() + ' marked not piracy.'); });
+    on('rv-skip', function () { (p.revSkip = p.revSkip || {})[c.id] = 1; p.revId = next ? next.id : null; p.revLast = { id: c.id, skip: true, text: name() + ' skipped for now.' }; render(); });
+    if (!window.__pirRevKeys) {
+      window.__pirRevKeys = true;
+      document.addEventListener('keydown', function (e) {
+        if (state.tab !== 'piracy' || state.piracy.sub !== 'found' || e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target, tag = t && t.tagName;
+        if (t && (t.isContentEditable || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'INPUT')) return;
+        if (document.getElementById('pir-modal') || !document.getElementById('rv-card') && e.key !== 'u') return;
+        var map = { y: 'rv-yes', n: 'rv-no', x: 'rv-no', s: 'rv-skip', u: 'rv-undo' };
+        if (e.key === 'o') { var a = document.querySelector('#rv-card .rv-meta a'); if (a) { e.preventDefault(); window.open(a.href, '_blank', 'noopener'); } return; }
+        var b = map[e.key] && document.getElementById(map[e.key]);
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+      });
+    }
   }
 
   function renderPiracyFound() {
@@ -10755,18 +10873,20 @@
     var also = '<div class="pir-found-also">Already reviewed: ' + Object.keys(FF).map(function (k) {
         return '<button type="button" class="linklike js-pir-ff" data-ff="' + k + '">' + escapeHtml(FF[k].replace(/ \(.*$/, '')) + ' (' + (counts[k] || 0) + ')</button>';
       }).join(' · ') + (nPark ? ' · <button type="button" class="linklike" data-pirgo="pool">Parked (' + nPark + ')</button>' : '') + '</div>';
+    var clouds = (function () {
+      var cl = renderPirClouds(); if (!cl) return '';
+      var nNew = (p.clouds || []).filter(function (c) { return c.status === 'new'; }).length;
+      return '<details class="pir-clouds-d" id="pir-clouds-d"' + (p.cloudsOpen ? ' open' : '') + '><summary>Cloud links found in pirate posts (' + (p.clouds || []).length + (nNew ? ', ' + nNew + ' new' : '') + ')</summary>' + cl.replace(/^<h3[^>]*>.*?<\/h3>/, '') + '</details>';
+    })();
+    if (!viewing && p.foundView !== 'list') return renderPirReview(also + clouds);
     return (
       (viewing ? '<div class="pir-found-viewing"><button type="button" class="btn btn-small js-pir-ff" data-ff="new">‹ Back to new finds</button> <b>' + escapeHtml(FF[viewing]) + '</b> (' + (counts[viewing] || 0) + ')</div>'
-        : '<div class="field-hint" style="margin:0 0 10px;">Check each one before reporting (Preview it or open the link): the scanner only matches names, words and file names.</div>') +
+        : '<div class="pir-found-viewing"><button type="button" class="btn btn-small js-rv-one">‹ One at a time</button><span class="field-hint">All new finds as a list. Tick several to act on them together.</span></div>') +
       '<details class="pir-keys"><summary>Keyboard shortcuts</summary><kbd>j</kbd>/<kbd>k</kbd> next/previous · <kbd>p</kbd> preview · <kbd>o</kbd> open · <kbd>d</kbd> report · <kbd>x</kbd> not piracy · <kbd>l</kbd> act later · <kbd>h</kbd> hold · <kbd>n</kbd> network · <kbd>space</kbd> select</details>' +
       renderPirSelBar() +
       cards +
       (viewing ? '' : also) +
-      (function () {
-        var cl = renderPirClouds(); if (!cl) return '';
-        var nNew = (p.clouds || []).filter(function (c) { return c.status === 'new'; }).length;
-        return '<details class="pir-clouds-d" id="pir-clouds-d"' + (p.cloudsOpen ? ' open' : '') + '><summary>Cloud links found in pirate posts (' + (p.clouds || []).length + (nNew ? ', ' + nNew + ' new' : '') + ')</summary>' + cl.replace(/^<h3[^>]*>.*?<\/h3>/, '') + '</details>';
-      })()
+      clouds
     );
   }
 
@@ -10833,6 +10953,8 @@
 
   function bindPiracyFound() {
     var p = state.piracy;
+    bindPirReview();
+    document.querySelectorAll('.js-rv-one').forEach(function (b) { b.addEventListener('click', function () { p.foundView = null; render(); window.scrollTo(0, 0); }); });
     document.querySelectorAll('.js-pir-ff').forEach(function (b) { b.addEventListener('click', function () { p.foundFilter = b.getAttribute('data-ff'); p.kfocus = null; render(); window.scrollTo(0, 0); }); });
     document.querySelectorAll('.js-pir-menu').forEach(function (b) {
       b.addEventListener('click', function () { var id = b.getAttribute('data-id'); p.menuOpen = p.menuOpen || {}; var was = p.menuOpen[id]; p.menuOpen = {}; if (!was) p.menuOpen[id] = true; render(); });
