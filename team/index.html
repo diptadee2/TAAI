@@ -1712,6 +1712,60 @@
   .nt-reply pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 13px; margin: 6px 0 0; padding: 8px 10px; background: var(--bg-soft, rgba(255,255,255,.04)); border-radius: 8px; }
   .pir-sent summary .nt-chip { margin-left: auto; }
 </style>
+<style>
+  /* Piracy pages share one header and compact rows (2026-12-16) */
+  .pg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 16px; }
+  .pg-head-t { flex: 1 1 320px; min-width: 0; }
+  .pg-head-t h3.cmp-h { margin: 0 0 4px; }
+  .pg-sum { font-size: 14px; line-height: 1.55; color: var(--ink-soft, #a1a1a1); }
+  .pg-sum b { color: var(--ink); }
+  .pg-act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative; }
+  .pg-more > summary { cursor: pointer; list-style: none; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 14px; font-weight: 600; color: var(--ink-soft, #a1a1a1); }
+  .pg-more > summary::-webkit-details-marker { display: none; }
+  .pg-more > summary::after { content: ' ▾'; }
+  .pg-more[open] > summary { color: var(--ink); }
+  .pg-more-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(360px, calc(100vw - 40px)); display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+  .pg-more-menu > .btn { width: 100%; justify-content: center; }
+  .pg-num { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(255,255,255,.25); text-underline-offset: 3px; }
+  .pg-num.on { color: var(--ink); text-decoration-color: currentColor; }
+  .lk-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .lk + .lk { border-top: 1px solid var(--line); }
+  .lk-row { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 14px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .lk-row:hover, .lk.open .lk-row { background: rgba(255,255,255,.03); }
+  .lk-row .pir-st { justify-self: start; white-space: nowrap; }
+  .lk-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lk-meta { font-size: 13px; color: var(--ink-soft, #a1a1a1); white-space: nowrap; }
+  .lk-ref { font: 600 11px/1.4 ui-monospace, Menlo, monospace; color: var(--ink-soft, #a1a1a1); white-space: nowrap; }
+  .lk-body { padding: 4px 14px 14px; display: grid; gap: 6px; background: rgba(255,255,255,.03); }
+  .lk-body > a { word-break: break-all; }
+  .lk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+  .lk-del { margin-left: auto; }
+  .nt-count { display: inline-block; margin-left: 6px; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,.1); vertical-align: middle; }
+  .rp-part .nt-list { margin-bottom: 0; }
+  @media (max-width: 640px) {
+    .lk-row { grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; padding: 10px 12px; }
+    .lk-meta { grid-column: 2; white-space: normal; }
+    .lk-ref { display: none; }
+    .pg-act { width: 100%; }
+    .pg-act > .btn { flex: 1; }
+    .pg-more-menu { left: 0; right: auto; width: calc(100vw - 48px); }
+  }
+</style>
+<style>
+  .up-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+  .up-row:hover { background: rgba(255,255,255,.03); }
+  .up-row input { width: 18px; height: 18px; margin: 0; }
+  .up-main { display: grid; min-width: 0; }
+  .up-main .lk-meta { overflow: hidden; text-overflow: ellipsis; }
+  .up-side { display: flex; align-items: center; gap: 12px; }
+  .up-days { font-size: 13px; color: var(--ink-soft, #a1a1a1); white-space: nowrap; }
+  .up-days b { color: var(--ink); font-size: 15px; }
+  @media (max-width: 640px) {
+    .up-row { grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; padding: 10px 12px; }
+    .up-side { grid-column: 2; gap: 10px; flex-wrap: wrap; }
+    .up-main .lk-meta { grid-column: auto; white-space: normal; overflow-wrap: anywhere; }
+  }
+</style>
 </head>
 <body>
   <div id="root"></div>
