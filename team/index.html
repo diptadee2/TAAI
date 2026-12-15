@@ -572,7 +572,7 @@
   .pir-actions { width: 1%; }
   .pir-actions .btn { display: block; width: 100%; white-space: nowrap; }
   .pir-actions .btn + .btn { margin-top: 6px; }
-  #pir-filter, #pir-found-filter { height: 36px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+  #pir-filter, #pir-found-filter, #pir-platform { height: 36px; padding: 0 10px; font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 8px; }
   #pir-filter option, #pir-found-filter option { color: #000; }
   .pir-st { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
   .pir-st-up { color: #fca5a5; border-color: rgba(248,113,113,0.5); background: rgba(248,113,113,0.12); }
@@ -1586,6 +1586,19 @@
   @media (max-width: 900px) { .net-box { height: 70vh; min-height: 380px; } .net-info { max-height: none; } .net-full { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } .net-full .net-box { height: auto; } .net-full .net-info { height: auto; max-height: 38vh; } }
   @media (hover: none), (pointer: coarse) { .rv-keys { display: none; } }
   @media (max-width: 600px) { .rv-card { padding: 16px; } .rv-actions { grid-template-columns: 1fr 1fr; } .rv-actions #rv-yes { grid-column: 1 / -1; } .pir-today-meta { margin-left: 0; } }
+</style>
+<style>
+  /* Piracy register (2026-12-15): case IDs, notice register. */
+  .pir-ref { font: 600 11px/1.4 ui-monospace, Menlo, monospace; color: var(--muted, #9aa3b2); letter-spacing: .02em; }
+  #pir-platform option { color: #000; }
+  .pir-sent-list { display: flex; flex-direction: column; gap: 6px; }
+  .pir-sent { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .pir-sent summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+  .pir-sent summary b { font-family: ui-monospace, Menlo, monospace; }
+  .pir-sent-body { margin-top: 8px; }
+  .pir-sent-links { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .pir-sent-links li { overflow-wrap: anywhere; }
+  .pir-sent-links code { font-size: 11px; margin-right: 6px; }
 </style>
 </head>
 <body>

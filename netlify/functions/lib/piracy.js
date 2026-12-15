@@ -14,6 +14,7 @@
 // stay "can't check".
 
 import crypto from 'node:crypto';
+import { checkCloudLink } from './piracy-cloud.js';
 
 export const PIRACY_TABLE = 'piracy_reports';
 const UA = 'Mozilla/5.0 (compatible; takedown-check/1.0)';
@@ -55,6 +56,79 @@ export function tgLinkType(link) {
   if (/^https:\/\/t\.me\/\+/.test(link)) return 'invite';
   if (/^https:\/\/t\.me\/[A-Za-z0-9_]+\/\d+$/.test(link)) return 'message';
   return 'channel';
+}
+
+// ── Any platform (2026-12-15): the register holds Drive, Mega, TeraBox,
+// YouTube and other links too, not only Telegram.
+const PLATFORM_HOSTS = [
+  [/(^|\.)t\.me$|(^|\.)telegram\.(me|dog)$/, 'telegram'],
+  [/(^|\.)(drive|docs)\.google\.com$/, 'gdrive'],
+  [/(^|\.)mega\.(nz|co\.nz|io)$/, 'mega'],
+  [/terabox|1024tera|terasharelink|teraboxapp|4funbox|mirrobox|nephobox|momerybox|freeterabox/, 'terabox'],
+  [/(^|\.)mediafire\.com$/, 'mediafire'],
+  [/(^|\.)dropbox\.com$|(^|\.)db\.tt$/, 'dropbox'],
+  [/(^|\.)pixeldrain\.com$/, 'pixeldrain'],
+  [/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/, 'youtube'],
+];
+export const PLATFORMS = ['telegram', 'gdrive', 'mega', 'terabox', 'mediafire', 'dropbox', 'pixeldrain', 'youtube', 'web'];
+function hostOf(url) { try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; } }
+export function isTgLink(raw) {
+  const s = String(raw || '').trim();
+  return /^@[A-Za-z]/.test(s) || /^-?\d{8,}$/.test(s) || /^(https?:\/\/)?(www\.)?(t\.me|telegram\.me|telegram\.dog)\//i.test(s);
+}
+export function platformOf(link) {
+  if (isTgLink(link)) return 'telegram';
+  const h = hostOf(link);
+  for (const [re, p] of PLATFORM_HOSTS) if (re.test(h)) return p;
+  return 'web';
+}
+// One canonical form per link, so the same file is one register row.
+export function normalizeAnyLink(raw) {
+  if (isTgLink(raw)) return normalizeTgLink(raw);
+  let s = String(raw || '').trim().replace(/[)>\].,;]+$/, '');
+  if (!/^https?:\/\//i.test(s)) { if (/^[\w-]+(\.[\w-]+)+\//.test(s)) s = 'https://' + s; else return ''; }
+  let u; try { u = new URL(s); } catch (e) { return ''; }
+  u.protocol = 'https:'; u.hash = u.hostname.includes('mega.') ? u.hash : '';  // Mega keeps its key after #
+  const p = platformOf(u.href);
+  if (p === 'youtube') {
+    const id = u.hostname.endsWith('youtu.be') ? u.pathname.slice(1).split('/')[0] : (u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{6,})/) || [])[1]);
+    if (id) return 'https://www.youtube.com/watch?v=' + id;
+  }
+  ['utm_source', 'utm_medium', 'utm_campaign', 'si', 'usp', 'feature'].forEach(k => u.searchParams.delete(k));
+  return u.href.replace(/\/+$/, '').replace(/\?$/, '');
+}
+export function linkKey(link) {
+  if (isTgLink(link)) return tgKey(link);
+  const n = normalizeAnyLink(link);
+  try { const u = new URL(n); return u.protocol + '//' + u.hostname.toLowerCase() + u.pathname + u.search + u.hash; } catch (e) { return n; }
+}
+function kindOfOther(link, platform) {
+  if (platform === 'youtube') return /[?&]list=|\/(channel|c|@)/.test(link) ? 'page' : 'video';
+  if (/\/folders?\/|\/folder\/|#F!|\/drive\/u\/\d\/folders/.test(link)) return 'folder';
+  if (platform === 'web') return 'page';
+  return 'file';
+}
+// Default recipient per platform, for the notice record.
+export const PLATFORM_SENT_TO = { telegram: 'dmca@telegram.org', gdrive: 'Google copyright form', youtube: 'YouTube copyright form', mega: 'copyright@mega.nz', terabox: 'TeraBox copyright contact', mediafire: 'MediaFire DMCA form', dropbox: 'Dropbox copyright form', pixeldrain: 'Pixeldrain abuse contact', web: 'Site host' };
+
+// Non-Telegram register rows: cloud hosts through piracy-cloud.js, YouTube
+// through its public oEmbed lookup (404 / 401 / 403 = removed or private).
+export async function checkOtherLink(link, timeoutMs = 7000, deadline = null) {
+  const platform = platformOf(link);
+  if (platform === 'youtube') {
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(link), { signal: ctl.signal, headers: { 'User-Agent': UA } });
+      clearTimeout(t);
+      if (r.status === 404 || r.status === 400) return { status: 'removed', note: 'YouTube: video not found (removed)' };
+      if (r.status === 401 || r.status === 403) return { status: 'removed', note: 'YouTube: private or blocked' };
+      if (!r.ok) return { status: 'error', note: 'YouTube answered ' + r.status };
+      const j = await r.json().catch(() => ({}));
+      return { status: 'up', note: 'YouTube video still up', title: j.title || null };
+    } catch (e) { return { status: 'error', note: 'YouTube check failed' }; }
+  }
+  if (platform === 'web' || platform === 'terabox') return { status: 'unchecked', note: platform === 'terabox' ? 'TeraBox can\'t be checked from outside' : 'Websites aren\'t checked automatically' };
+  return checkCloudLink(link, timeoutMs, deadline);
 }
 
 async function fetchText(url, timeoutMs) {
@@ -139,7 +213,7 @@ export async function checkPiracyLinks(supabase, { ids = null, concurrency = 8, 
     while (i < rows.length) {
       const row = rows[i++];
       if (Date.now() - started > budgetMs) { results.skipped++; continue; }
-      const r = await checkTgLink(row.link, row.expected_title, 7000, started + budgetMs + 4000);
+      const r = isTgLink(row.link) ? await checkTgLink(row.link, row.expected_title, 7000, started + budgetMs + 4000) : await checkOtherLink(row.link, 7000, started + budgetMs + 4000);
       const patch = { checked_at: new Date().toISOString(), check_note: r.note };
       if (r.status !== 'error') patch.status = r.status;
       if (r.subscribers != null) patch.subscribers = r.subscribers;
@@ -203,26 +277,28 @@ export async function piracyStatusEmbed(supabase, row) {
   return [{ title: row.title || '🛡️ Piracy takedown status', description, color: row.color ?? 0xef4444 }];
 }
 
-const KINDS = ['channel', 'message', 'invite', 'private', 'account'];
+const KINDS = ['channel', 'message', 'invite', 'private', 'account', 'file', 'folder', 'video', 'page'];
 const SCOPES = ['whole', 'messages', 'suspected', 'account', 'promo'];
 const clip = (v, n) => (v == null ? null : String(v).trim().slice(0, n) || null);
 
 // Adds or updates one log row per link (a link reported again keeps its row:
 // times_reported +1, last_reported_on / notice_label updated). Shared by
 // /team's "Add to log" and the Gmail auto-log (piracy-ingest.js).
-export async function addPiracyItems(supabase, { items, notice_label, reported_on }) {
+export async function addPiracyItems(supabase, { items, notice_label, reported_on, brand, source, sent_to, method, created_by, draft_id }) {
   const reportedOn = /^\d{4}-\d{2}-\d{2}$/.test(reported_on || '') ? reported_on : todayIST();
   const notice = clip(notice_label, 120);
-  const seen = [];
+  const brandKey = String(brand || 'taai').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'taai';
+  const seen = new Set();
   const clean = [];
   for (const it of (items || []).slice(0, 300)) {
-    const link = normalizeTgLink(it.link);
-    if (!link || seen.includes(tgKey(link))) continue;
-    seen.push(tgKey(link));
-    const type = tgLinkType(link);
+    const link = normalizeAnyLink(it && it.link);
+    if (!link || seen.has(linkKey(link))) continue;
+    seen.add(linkKey(link));
+    const platform = platformOf(link);
+    const type = platform === 'telegram' ? tgLinkType(link) : kindOfOther(link, platform);
     clean.push({
-      link,
-      kind: KINDS.includes(it.kind) ? it.kind : type,
+      link, platform,
+      kind: KINDS.includes(it.kind) && (platform === 'telegram') === ['channel', 'message', 'invite', 'private', 'account'].includes(it.kind) ? it.kind : type,
       scope: SCOPES.includes(it.scope) ? it.scope : null,
       channel_name: clip(it.channel_name, 200),
       subscribers: Number.isFinite(+it.subscribers) && +it.subscribers > 0 ? Math.round(+it.subscribers) : null,
@@ -232,27 +308,56 @@ export async function addPiracyItems(supabase, { items, notice_label, reported_o
   if (!clean.length) return { added: 0, updated: 0, empty: true };
   const { data: existing, error: exErr } = await supabase.from(PIRACY_TABLE).select('id, link, times_reported, status');
   if (exErr) throw exErr;
-  const byLink = Object.fromEntries((existing || []).map(r => [tgKey(r.link), r]));
-  let added = 0, updated = 0;
+  const byLink = Object.fromEntries((existing || []).map(r => [linkKey(r.link), r]));
+  let added = 0, updated = 0, registerReady = true;
+  const ids = [], links = [];
+  // Other platforms first: before the register SQL they are refused, and
+  // that must happen before any Telegram row of the same batch is written.
+  clean.sort((a, b) => (a.platform === 'telegram') - (b.platform === 'telegram'));
   for (const row of clean) {
-    const ex = byLink[tgKey(row.link)];
+    const ex = byLink[linkKey(row.link)];
     if (ex) {
       const patch = { last_reported_on: reportedOn, notice_label: notice, times_reported: (ex.times_reported || 1) + 1 };
       for (const k of ['scope', 'channel_name', 'subscribers', 'role']) if (row[k] != null) patch[k] = row[k];
       if (ex.status === 'removed') patch.status = 'reported';
       const { error } = await supabase.from(PIRACY_TABLE).update(patch).eq('id', ex.id);
       if (error) throw error;
+      ids.push(ex.id); links.push(ex.link);
       updated++;
     } else {
-      const { error } = await supabase.from(PIRACY_TABLE).insert(Object.assign({}, row, {
+      const base = Object.assign({}, row, {
         notice_label: notice, first_reported_on: reportedOn, last_reported_on: reportedOn,
         status: row.kind === 'private' ? 'unchecked' : 'reported',
-      }));
+      });
+      delete base.platform;
+      // platform / brand are register columns (schema.sql 2026-12-15); before
+      // that SQL is run, Telegram rows still save without them.
+      let { data: ins, error } = await supabase.from(PIRACY_TABLE).insert(Object.assign({}, base, { platform: row.platform, brand: brandKey })).select('id').single();
+      if (error && /platform|brand|ref/.test(error.message)) {
+        registerReady = false;
+        if (row.platform !== 'telegram') throw new Error('Run the piracy register SQL (end of supabase/schema.sql) before logging ' + row.platform + ' links.');
+        ({ data: ins, error } = await supabase.from(PIRACY_TABLE).insert(base).select('id').single());
+      }
       if (error) throw error;
+      ids.push(ins.id); links.push(row.link);
       added++;
     }
   }
-  return { added, updated };
+  // The notice itself, as its own record (best effort: the log is what counts).
+  let noticeRef = null;
+  if (registerReady) {
+    try {
+      const plats = [...new Set(clean.map(r => r.platform))];
+      const platform = plats.length === 1 ? plats[0] : 'mixed';
+      const { data: n } = await supabase.from('piracy_notices').insert({
+        brand: brandKey, platform, sent_on: reportedOn, sent_to: clip(sent_to, 200) || PLATFORM_SENT_TO[platform] || null,
+        method: clip(method, 40) || (source === 'gmail' ? 'email' : null), subject: notice || null, report_ids: ids, links,
+        draft_id: /^[0-9a-f-]{36}$/i.test(draft_id || '') ? draft_id : null, source: ['team', 'gmail'].includes(source) ? source : 'team', created_by: clip(created_by, 200),
+      }).select('ref').single();
+      noticeRef = n ? n.ref : null;
+    } catch (e) { /* notices table not added yet */ }
+  }
+  return { added, updated, noticeRef };
 }
 
 // Reads a sent takedown notice (plain text, written in /team or in Claude

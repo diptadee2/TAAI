@@ -66,6 +66,14 @@ export async function handler(event, context) {
       const { data: q, error: qErr } = await supabase.from('piracy_requests').select('channel_key, channel_title, day, course').gte('day', since).limit(5000);
       if (!qErr) { requests = q || []; requestsReady = true; }
     } catch (e) { /* table not added yet */ }
+    // Notice register (2026-12-15): one row per notice sent, newest first.
+    let notices = [], noticesReady = false;
+    try {
+      const { data: n, error: nErr } = await supabase.from('piracy_notices')
+        .select('id, ref, brand, platform, sent_on, sent_to, method, subject, report_ids, links, reply, reply_on, source, created_by, created_at')
+        .order('sent_on', { ascending: false }).order('created_at', { ascending: false }).limit(1000);
+      if (!nErr) { notices = n || []; noticesReady = true; }
+    } catch (e) { /* table not added yet */ }
     let runs = [];
     try {
       const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
@@ -123,7 +131,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady });
   }
 
   let body;
@@ -201,13 +209,13 @@ export async function handler(event, context) {
     const conflict = await holdConflict(supabase, body.items.map(i => i && i.link));
     if (conflict) return json(409, { error: conflict, hold: true });
     try {
-      const r = await addPiracyItems(supabase, { items: body.items, notice_label: body.notice_label, reported_on: body.reported_on });
-      if (r.empty) return json(400, { error: 'no valid Telegram links' });
+      const r = await addPiracyItems(supabase, { items: body.items, notice_label: body.notice_label, reported_on: body.reported_on, source: 'team', created_by: actorOf(auth), sent_to: body.sent_to, method: body.method, draft_id: body.draft_id });
+      if (r.empty) return json(400, { error: 'no valid links' });
       await piracyAudit(supabase, actorOf(auth), 'log_added', body.notice_label || null, {
         reported_on: body.reported_on || null, added: r.added, updated: r.updated,
         links: body.items.slice(0, 200).map(it => it && it.link).filter(Boolean),
       });
-      return json(200, { ok: true, added: r.added, updated: r.updated });
+      return json(200, { ok: true, added: r.added, updated: r.updated, noticeRef: r.noticeRef });
     } catch (e) { return json(500, { error: e.message }); }
   }
 

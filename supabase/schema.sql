@@ -2071,3 +2071,107 @@ CREATE TABLE IF NOT EXISTS piracy_requests (
 CREATE INDEX IF NOT EXISTS piracy_requests_day ON piracy_requests (day);
 ALTER TABLE piracy_requests ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_requests TO service_role;
+
+-- ── Piracy register (2026-12-15) ─────────────────────────────────────────
+-- One register for every infringing link on any platform, ready for client
+-- brands: each row gets a brand, a platform and a stable case ID
+-- ("TAAI-TG-00042": brand, platform code, number), assigned once and never
+-- reused. Every notice sent is its own record ("TAAI-N-00007") listing the
+-- register rows it covered, so a lawyer can follow link -> notices -> outcome.
+ALTER TABLE piracy_reports ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT 'telegram';
+ALTER TABLE piracy_reports ADD COLUMN IF NOT EXISTS brand TEXT NOT NULL DEFAULT 'taai';
+ALTER TABLE piracy_reports ADD COLUMN IF NOT EXISTS ref TEXT UNIQUE;
+
+CREATE TABLE IF NOT EXISTS piracy_ref_counters (
+  prefix TEXT PRIMARY KEY,           -- e.g. TAAI-TG
+  n      INTEGER NOT NULL DEFAULT 0
+);
+ALTER TABLE piracy_ref_counters ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE ON piracy_ref_counters TO service_role;
+
+CREATE OR REPLACE FUNCTION piracy_platform_code(p TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE lower(coalesce(p, ''))
+    WHEN 'telegram' THEN 'TG' WHEN 'gdrive' THEN 'GD' WHEN 'mega' THEN 'MG' WHEN 'terabox' THEN 'TB'
+    WHEN 'mediafire' THEN 'MF' WHEN 'dropbox' THEN 'DB' WHEN 'pixeldrain' THEN 'PD' WHEN 'youtube' THEN 'YT'
+    WHEN 'web' THEN 'WB' ELSE 'OT' END
+$$;
+
+CREATE OR REPLACE FUNCTION piracy_next_ref(prefix TEXT, width INTEGER DEFAULT 5) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE v INTEGER;
+BEGIN
+  INSERT INTO piracy_ref_counters (prefix, n) VALUES (prefix, 1)
+  ON CONFLICT (prefix) DO UPDATE SET n = piracy_ref_counters.n + 1
+  RETURNING n INTO v;
+  RETURN prefix || '-' || lpad(v::text, width, '0');
+END $$;
+
+CREATE OR REPLACE FUNCTION piracy_reports_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.ref IS NULL THEN
+    NEW.ref := piracy_next_ref(upper(NEW.brand) || '-' || piracy_platform_code(NEW.platform));
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS piracy_reports_ref ON piracy_reports;
+CREATE TRIGGER piracy_reports_ref BEFORE INSERT ON piracy_reports FOR EACH ROW EXECUTE FUNCTION piracy_reports_set_ref();
+
+-- Number the existing rows once, oldest first.
+DO $$
+DECLARE r RECORD;
+BEGIN
+  FOR r IN SELECT id, brand, platform FROM piracy_reports WHERE ref IS NULL ORDER BY created_at, first_reported_on, link LOOP
+    UPDATE piracy_reports SET ref = piracy_next_ref(upper(r.brand) || '-' || piracy_platform_code(r.platform)) WHERE id = r.id;
+  END LOOP;
+END $$;
+
+-- Notices sent: one row per notice, with the register rows it covered.
+CREATE TABLE IF NOT EXISTS piracy_notices (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ref         TEXT UNIQUE,                 -- TAAI-N-00007, set by the trigger
+  brand       TEXT NOT NULL DEFAULT 'taai',
+  platform    TEXT NOT NULL DEFAULT 'telegram',
+  sent_on     DATE NOT NULL,
+  sent_to     TEXT,                        -- e.g. dmca@telegram.org, or a web form's name
+  method      TEXT,                        -- email / web form / backfill
+  subject     TEXT,
+  report_ids  UUID[] NOT NULL DEFAULT '{}',
+  links       TEXT[] NOT NULL DEFAULT '{}',
+  draft_id    UUID,
+  reply       TEXT,
+  reply_on    DATE,
+  source      TEXT NOT NULL DEFAULT 'team', -- team / gmail / backfill
+  created_by  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS piracy_notices_reports ON piracy_notices USING GIN (report_ids);
+CREATE INDEX IF NOT EXISTS piracy_notices_sent ON piracy_notices (sent_on DESC);
+ALTER TABLE piracy_notices ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_notices TO service_role;
+
+CREATE OR REPLACE FUNCTION piracy_notices_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.ref IS NULL THEN NEW.ref := piracy_next_ref(upper(NEW.brand) || '-N'); END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS piracy_notices_ref ON piracy_notices;
+CREATE TRIGGER piracy_notices_ref BEFORE INSERT ON piracy_notices FOR EACH ROW EXECUTE FUNCTION piracy_notices_set_ref();
+
+-- Past notices, rebuilt once from the log: links reported together on the
+-- same day under the same notice label. Marked source = 'backfill' (the log
+-- kept only the first and the latest report of each link, so older repeat
+-- reports aren't listed).
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM piracy_notices WHERE source = 'backfill') THEN
+    INSERT INTO piracy_notices (brand, platform, sent_on, sent_to, method, subject, report_ids, links, source)
+    SELECT brand, platform, d, CASE WHEN platform = 'telegram' THEN 'dmca@telegram.org' END, 'backfill',
+           coalesce(notice_label, 'Takedown notice'), array_agg(id ORDER BY ref), array_agg(link ORDER BY ref), 'backfill'
+    FROM (
+      SELECT id, ref, link, brand, platform, notice_label, first_reported_on AS d FROM piracy_reports
+      UNION
+      SELECT id, ref, link, brand, platform, notice_label, last_reported_on AS d FROM piracy_reports WHERE last_reported_on <> first_reported_on
+    ) x
+    GROUP BY brand, platform, d, coalesce(notice_label, 'Takedown notice')
+    ORDER BY d;
+  END IF;
+END $$;

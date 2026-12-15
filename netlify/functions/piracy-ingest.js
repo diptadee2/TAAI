@@ -33,7 +33,7 @@ export async function handler(event) {
   const label = subject.replace(/^(re|fwd?):\s*/i, '').replace(/^Copyright and Trademark Infringement Notice\s*[–-]\s*/i, '').slice(0, 120) || 'Notice sent by email';
   let r = { added: 0, updated: 0 };
   if (items.length) {
-    try { r = await addPiracyItems(supabase, { items, notice_label: label, reported_on: reportedOn }); }
+    try { r = await addPiracyItems(supabase, { items, notice_label: label, reported_on: reportedOn, source: 'gmail', created_by: 'gmail-auto-log', sent_to: body.to ? String(body.to).slice(0, 200) : null }); }
     catch (e) { return json(500, { error: e.message }); }
   }
   const { error: insErr } = await supabase.from('piracy_ingested').insert({

@@ -7113,6 +7113,10 @@
   function pirNorm(raw) {
     var s = String(raw || '').trim();
     if (!s) return '';
+    // Other platforms (2026-12-15): kept as the link, minus tracking bits.
+    if (/^https?:\/\//i.test(s) && !/^https?:\/\/(www\.)?(t\.me|telegram\.me|telegram\.dog)\//i.test(s)) {
+      return s.replace(/^http:/i, 'https:').replace(/[?&](utm_[a-z]+|si|usp|feature)=[^&#]*/g, '').replace(/\?&/, '?').replace(/\?$/, '').replace(/\/+$/, '');
+    }
     var bot = s.match(/^-100(\d{6,})$/);
     if (bot) return 'https://t.me/c/' + bot[1];
     if (/^\d{8,}$/.test(s)) return 'https://t.me/c/' + s;
@@ -7123,6 +7127,7 @@
     s = s.replace(/^https:\/\/t\.me\/s\//, 'https://t.me/').replace(/^https:\/\/t\.me\/joinchat\//, 'https://t.me/+');
     return s;
   }
+  var PIR_PLATFORM = { telegram: 'Telegram', gdrive: 'Google Drive', mega: 'Mega', terabox: 'TeraBox', mediafire: 'MediaFire', dropbox: 'Dropbox', pixeldrain: 'Pixeldrain', youtube: 'YouTube', web: 'Website', mixed: 'Several platforms' };
   function pirKey(link) {
     var s = pirNorm(link);
     var m = s.match(/^https:\/\/t\.me\/([A-Za-z0-9_]{4,})(\/\d+)?$/);
@@ -7269,7 +7274,7 @@
       p.ingest = data.ingest || null;
       p.families = data.families || [];
       p.captures = data.captures || [];
-      p.requests = data.requests || []; p.requestsReady = !!data.requestsReady;
+      p.requests = data.requests || []; p.requestsReady = !!data.requestsReady; p.notices = data.notices || []; p.noticesReady = !!data.noticesReady;
       p.clouds = data.clouds || [];
       p.cloudsReady = !!data.cloudsReady;
       p.learned = data.learned || [];
@@ -7420,13 +7425,14 @@
     rows = rows.filter(function (r) {
       if (p.filter === 'families') return false;
       if (p.filter !== 'all' && r.status !== p.filter) return false;
-      if (q && [r.link, r.channel_name, r.role, r.notice_label, r.notes].join(' ').toLowerCase().indexOf(q) === -1) return false;
+      if (p.platform && (r.platform || 'telegram') !== p.platform) return false;
+      if (q && [r.ref, r.link, r.channel_name, r.role, r.notice_label, r.notes].join(' ').toLowerCase().indexOf(q) === -1) return false;
       return true;
     }).sort(function (a, b) {
       return (order[a.status] - order[b.status]) || String(b.last_reported_on).localeCompare(String(a.last_reported_on));
     });
     var last = pirLastChecked(p.rows);
-    var kindLabel = { channel: 'Channel', message: 'Message', invite: 'Invite link', private: 'Private', account: 'Account' };
+    var kindLabel = { channel: 'Channel', message: 'Message', invite: 'Invite link', private: 'Private', account: 'Account', file: 'File', folder: 'Folder', video: 'Video', page: 'Page' };
     // 50 at a time (2026-11-25): the whole log at once made this tab
     // over 20,000px tall.
     var total = rows.length, limit = p.logLimit || 50;
@@ -7438,7 +7444,7 @@
       rows.map(function (r) {
         var st = PIR_STATUS[r.status] || [r.status, ''];
         return '<tr>' +
-          '<td class="pir-link-cell">' + (r.channel_name ? '<div class="pir-name">' + escapeHtml(r.channel_name) + '</div>' : '') +
+          '<td class="pir-link-cell">' + (r.ref ? '<div class="pir-ref">' + escapeHtml(r.ref) + ((r.platform || 'telegram') !== 'telegram' ? ' · ' + escapeHtml(PIR_PLATFORM[r.platform] || r.platform) : '') + '</div>' : '') + (r.channel_name ? '<div class="pir-name">' + escapeHtml(r.channel_name) + '</div>' : '') +
             '<a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.link.replace('https://', '')) + '</a>' +
             (r.role ? '<div class="field-hint">' + escapeHtml(r.role) + '</div>' : '') +
             (r.subscribers ? '<div class="field-hint">' + Number(r.subscribers).toLocaleString('en-IN') + ' subscribers</div>' : '') +
@@ -7474,7 +7480,12 @@
             return '<option value="' + o[0] + '"' + (p.filter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('') +
         '</select>' +
-        '<input type="search" id="pir-search" placeholder="Search link, channel, account or notice" value="' + escapeHtml(p.q || '') + '">' +
+        (function () {
+          var plats = {}; p.rows.forEach(function (r) { var k = r.platform || 'telegram'; plats[k] = (plats[k] || 0) + 1; });
+          if (Object.keys(plats).length < 2) return '';
+          return '<select id="pir-platform" aria-label="Platform"><option value="">All platforms</option>' + Object.keys(plats).map(function (k) { return '<option value="' + k + '"' + (p.platform === k ? ' selected' : '') + '>' + escapeHtml(PIR_PLATFORM[k] || k) + ' (' + plats[k] + ')</option>'; }).join('') + '</select>';
+        })() +
+        '<input type="search" id="pir-search" placeholder="Search case ID, link, channel, account or notice" value="' + escapeHtml(p.q || '') + '">' +
         '<button type="button" class="btn" id="pir-check"' + (p.checking ? ' disabled' : '') + '>' + (p.checking ? 'Checking Telegram…' : '↻ Check all now') + '</button>' +
       '</div>' +
       renderPiracyIngest() +
@@ -7569,7 +7580,7 @@
   // (write and send) -> Takedowns (did it work?) -> Investigate (who is behind it).
   var PIR_GROUPS = [
     { key: 'inbox', label: 'Inbox', subs: [['found', 'New finds'], ['pool', 'Parked']] },
-    { key: 'notices', label: 'Notices', subs: [['notice', 'Write'], ['drafts', 'Saved']] },
+    { key: 'notices', label: 'Notices', subs: [['notice', 'Write'], ['drafts', 'Saved'], ['sent', 'Sent']] },
     { key: 'takedowns', label: 'Takedowns', subs: [['log', 'All links'], ['stillup', 'Still up'], ['evidence', 'Evidence'], ['results', 'Results']] },
     { key: 'investigate', label: 'Investigate', subs: [['cases', 'Networks'], ['network', 'Map'], ['radar', 'Radar']] },
   ];
@@ -7629,7 +7640,7 @@
     return (p.sub === 'found' ? renderPirToday() : '') + '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
-      (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
+      (p.sub === 'notice' ? renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'sent' ? renderPirSent() : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
       renderPirNetPicker() +
     '</div>';
   }
@@ -9898,9 +9909,9 @@
       if (!items.length) return;
       p.saving = true; p.error = null; p.msg = null;
       pirRefreshPreview();
-      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: p.draft.label, reported_on: pirToday(), items: items }) }).then(function (res) {
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: p.draft.label, reported_on: pirToday(), items: items, draft_id: p.draftId || null }) }).then(function (res) {
         p.saving = false;
-        p.msg = 'Added to the log: ' + res.added + ' new link' + (res.added === 1 ? '' : 's') + (res.updated ? ', ' + res.updated + ' already there (marked reported again)' : '') + '. Checking them on Telegram now…';
+        p.msg = (res.noticeRef ? 'Notice ' + res.noticeRef + ' recorded. ' : '') + 'Added to the log: ' + res.added + ' new link' + (res.added === 1 ? '' : 's') + (res.updated ? ', ' + res.updated + ' already there (marked reported again)' : '') + '. Checking them on Telegram now…';
         var sentKeys = {}; items.forEach(function (it) { sentKeys[pirKey(it.link)] = 1; });
         var sentDraft = p.draftId, sentNet = p.draftNet, sentBody = p.draft;
         p.candidates.forEach(function (c) {
@@ -10025,8 +10036,15 @@
     if (p.sub === 'network') bindPiracyNetwork();
     var filter = document.getElementById('pir-filter');
     if (filter) filter.addEventListener('change', function () { p.filter = filter.value; p.famFocus = null; p.logLimit = 50; render(); });
+    var sentQ = document.getElementById('pir-sent-q');
+    if (sentQ) sentQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') { p.sentQ = sentQ.value.trim(); render(); } });
+    if (sentQ) sentQ.addEventListener('change', function () { if (sentQ.value.trim() === (p.sentQ || '')) return; p.sentQ = sentQ.value.trim(); render(); });
+    var sentMore = document.getElementById('pir-sent-more');
+    if (sentMore) sentMore.addEventListener('click', function () { p.sentLimit = (p.sentLimit || 50) + 50; render(); });
+    var platSel = document.getElementById('pir-platform');
+    if (platSel) platSel.addEventListener('change', function () { p.platform = platSel.value; p.logLimit = 50; render(); });
     var search = document.getElementById('pir-search');
-    if (search) search.addEventListener('change', function () { p.q = search.value.trim(); p.logLimit = 50; render(); });
+    if (search) search.addEventListener('change', function () { if (search.value.trim() === (p.q || '')) return; p.q = search.value.trim(); p.logLimit = 50; render(); });
     if (search) search.addEventListener('keydown', function (e) { if (e.key === 'Enter') { p.q = search.value.trim(); p.logLimit = 50; render(); } });
     var pirMore = document.getElementById('pir-more');
     if (pirMore) pirMore.addEventListener('click', function () { p.logLimit = (p.logLimit || 50) + 50; render(); });
@@ -10546,6 +10564,34 @@
       renderPirRequests();
   }
   // Students asking for our courses in pirate groups (2026-12-15): counts only.
+  // Notices > Sent (2026-12-15): the notice register. One line per notice
+  // with its ID, where it went and how many links it named; open one to see
+  // the links and their case IDs and current status.
+  function renderPirSent() {
+    var p = state.piracy;
+    if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-0001') + ' and every link a case ID.</div>';
+    var list = p.notices || [];
+    if (!list.length) return '<div class="field-hint">No notices recorded yet. A notice is recorded when its links are added to the log.</div>';
+    var byId = {}; p.rows.forEach(function (r) { byId[r.id] = r; });
+    var q = (p.sentQ || '').toLowerCase();
+    var shown = list.filter(function (n) { return !q || [n.ref, n.sent_to, n.subject, (n.links || []).join(' ')].join(' ').toLowerCase().indexOf(q) !== -1; });
+    var srcLabel = { team: 'from /team', gmail: 'Gmail auto-log', backfill: 'from the old log' };
+    var totalLinks = list.reduce(function (s, n) { return s + (n.links || []).length; }, 0);
+    return '<div class="field-hint" style="margin-bottom:8px;">' + list.length + ' notice' + (list.length === 1 ? '' : 's') + ' sent, naming ' + totalLinks + ' link' + (totalLinks === 1 ? '' : 's') + ' in all.</div>' +
+      '<div class="chal-toolbar" style="margin-bottom:10px;"><input type="search" id="pir-sent-q" placeholder="Search notice ID, recipient or link" value="' + escapeHtml(p.sentQ || '') + '"></div>' +
+      '<div class="pir-sent-list">' + shown.slice(0, p.sentLimit || 50).map(function (n) {
+        var reps = (n.report_ids || []).map(function (id) { return byId[id]; }).filter(Boolean);
+        var removed = reps.filter(function (r) { return r.status === 'removed'; }).length;
+        return '<details class="pir-sent"><summary><b>' + escapeHtml(n.ref || '(no ID)') + '</b> <span>' + escapeHtml(pirFmtDate(n.sent_on)) + '</span> <span>' + escapeHtml(PIR_PLATFORM[n.platform] || n.platform || '') + '</span>' +
+          '<span class="field-hint">' + (n.links || []).length + ' link' + ((n.links || []).length === 1 ? '' : 's') + (reps.length ? ', ' + removed + ' removed' : '') + '</span></summary>' +
+          '<div class="pir-sent-body"><div class="field-hint">' + (n.sent_to ? 'To ' + escapeHtml(n.sent_to) + ' · ' : '') + escapeHtml(n.subject || '') + ' · ' + escapeHtml(srcLabel[n.source] || n.source || '') + (n.created_by && n.source === 'team' ? ' by ' + escapeHtml(n.created_by) : '') + '</div>' +
+          '<ul class="pir-sent-links">' + (reps.length ? reps.map(function (r) {
+            return '<li><code>' + escapeHtml(r.ref || '') + '</code> <a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link) + '</a> <span class="pir-st pir-st-' + escapeHtml(r.status || '') + '">' + escapeHtml(r.status || '') + '</span></li>';
+          }).join('') : (n.links || []).map(function (l) { return '<li><a href="' + escapeHtml(l) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l) + '</a></li>'; }).join('')) + '</ul></div></details>';
+      }).join('') + '</div>' +
+      (shown.length > (p.sentLimit || 50) ? '<button type="button" class="btn btn-ghost" id="pir-sent-more">Show more</button>' : '');
+  }
+
   function renderPirRequests() {
     var p = state.piracy, head = '<h4 class="pir-group">Asked for in pirate groups</h4>';
     if (!p.requestsReady) return head + '<div class="field-hint">Shows after the piracy_requests SQL (end of supabase/schema.sql) is run and the next scan. Counts students asking for ' + escapeHtml(pirB().name) + '\'s courses, without names.</div>';
