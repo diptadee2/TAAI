@@ -7274,7 +7274,7 @@
       p.ingest = data.ingest || null;
       p.families = data.families || [];
       p.captures = data.captures || [];
-      p.requests = data.requests || []; p.requestsReady = !!data.requestsReady; p.notices = data.notices || []; p.noticesReady = !!data.noticesReady;
+      p.requests = data.requests || []; p.requestsReady = !!data.requestsReady; p.notices = data.notices || []; p.noticesReady = !!data.noticesReady; p.noticeTrackReady = !!data.noticeTrackReady;
       p.clouds = data.clouds || [];
       p.cloudsReady = !!data.cloudsReady;
       p.learned = data.learned || [];
@@ -7566,7 +7566,7 @@
     };
     if (n.held && n.held.length) return part(2, 'Send it', '', w + '<div class="pool-hold">This notice names ' + n.held.length + ' link' + (n.held.length === 1 ? '' : 's') + ' on hold for an investigation, so it can\'t be sent or logged. Remove ' + (n.held.length === 1 ? 'it' : 'them') + ' from the notice, or release the hold under Investigate.</div>');
     if (!ready) return part(2, 'Send it', 'Add a channel above first.', '', true) + part(3, 'Mark it sent', '', '', true);
-    var to = pirB().notice_to || 'dmca@telegram.org';
+    var to = pirB().notice_to || 'grievance-in@telegram.org';
     var two = part(2, 'Send it', 'From ' + escapeHtml(pirB().email || 'support@taai.live') + ', as one email.',
       w +
       '<ol class="rp-send">' +
@@ -7625,6 +7625,8 @@
       lastCheck: pirLastChecked(p.rows),
       total: p.rows.length,
       removed: p.rows.filter(function (r) { return r.status === 'removed'; }).length,
+      waiting: p.noticeTrackReady ? pirTrackedNotices().filter(function (n) { return pirNoticeState(n).open; }).length : 0,
+      late: p.noticeTrackReady ? pirTrackedNotices().filter(function (n) { var st = pirNoticeState(n); return st.open && st.late; }).length : 0,
     };
   }
   function renderPiracyTabs() {
@@ -7649,7 +7651,7 @@
     var steps = [
       ['found', 'Review', f.fresh ? f.fresh + ' new' : 'done'],
       ['notice', 'Report', f.ready ? f.ready + ' ready' : f.drafts ? f.drafts + ' saved' : 'done'],
-      ['stillup', 'Follow up', f.up ? f.up + ' still up' : 'done'],
+      ['stillup', 'Follow up', f.late ? f.late + ' late' : f.up ? f.up + ' still up' : f.waiting ? f.waiting + ' waiting' : 'done'],
     ];
     return '<nav class="pir-steps" aria-label="Takedown steps">' +
       '<button type="button" class="pir-step pir-step-home' + (cur === 'home' ? ' on' : '') + '" data-pirtab="home">Overview</button>' +
@@ -7676,9 +7678,10 @@
       { key: 'notice', title: 'Send the takedown notice', todo: f.ready > 0,
         text: f.ready ? f.ready + ' confirmed pirate channel' + (f.ready === 1 ? ' is' : 's are') + ' ready. They go into one notice to Telegram.' : f.drafts ? 'Nothing new is ready. ' + f.drafts + ' saved notice' + (f.drafts === 1 ? ' was' : 's were') + ' never sent.' : 'Nothing ready to report.',
         btn: f.ready ? ['draft-ready', 'Write the notice'] : f.drafts ? ['drafts', 'Open saved notices'] : null },
-      { key: 'stillup', title: 'Follow up', todo: f.up > 0,
-        text: f.up ? f.up + ' reported link' + (f.up === 1 ? ' is' : 's are') + ' still up' + (f.cameBack ? ' and ' + f.cameBack + ' came back after removal' : '') + '. Check them, then report again what is still there.' : 'Every reported link that can be checked is down.',
-        btn: f.up ? ['stillup', 'Check and report again'] : null,
+      { key: 'stillup', title: 'Follow up', todo: f.up > 0 || f.late > 0,
+        text: (f.waiting ? f.waiting + ' notice' + (f.waiting === 1 ? ' is' : 's are') + ' with the Grievance Officer' + (f.late ? ', ' + f.late + ' past a deadline' : '') + '. ' : '') +
+          (f.up ? f.up + ' reported link' + (f.up === 1 ? ' is' : 's are') + ' still up' + (f.cameBack ? ' and ' + f.cameBack + ' came back after removal' : '') + '.' : 'Every reported link that can be checked is down.'),
+        btn: f.up || f.waiting ? ['stillup', f.late ? 'Follow up now' : 'Open follow up'] : null,
         side: f.cameBack ? ['log:families', f.cameBack + ' came back'] : null },
     ];
     var next = steps.filter(function (x) { return x.todo; })[0];
@@ -8785,7 +8788,7 @@
   // finds, every evidence file opened or downloaded, every case pack.
   var AUDIT_LABELS = {
     log_added: 'Added links to the takedown log', log_changed: 'Changed a takedown log entry', log_deleted: 'Deleted a takedown log entry',
-    links_checked: 'Checked links on Telegram', find_reviewed: 'Reviewed a scanner find', notice_auto_logged: 'Notice auto-logged from Gmail',
+    links_checked: 'Checked links on Telegram', find_reviewed: 'Reviewed a scanner find', notice_auto_logged: 'Notice auto-logged from Gmail', notice_followup: 'Updated a notice\'s follow-up',
     evidence_list_loaded: 'Loaded the evidence list', records_loaded: 'Loaded the records', evidence_opened: 'Opened an evidence file',
     evidence_downloaded: 'Downloaded an evidence file', case_pack_exported: 'Exported a case pack',
     evidence_links_checked: 'Checked reported links (Evidence)', evidence_capture_requested: 'Asked for a screenshot', evidence_capture_cancelled: 'Cancelled a screenshot request',
@@ -10035,7 +10038,7 @@
       if (!items.length) return;
       p.saving = true; p.error = null; p.msg = null;
       pirRefreshPreview();
-      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: p.draft.label, reported_on: pirToday(), items: items, draft_id: p.draftId || null }) }).then(function (res) {
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: p.draft.label, reported_on: pirToday(), items: items, draft_id: p.draftId || null, sent_to: pirB().notice_to || 'grievance-in@telegram.org', method: 'email' }) }).then(function (res) {
         p.saving = false;
         p.msg = (res.noticeRef ? 'Notice ' + res.noticeRef + ' recorded. ' : '') + 'Added to the log: ' + res.added + ' new link' + (res.added === 1 ? '' : 's') + (res.updated ? ', ' + res.updated + ' already there (marked reported again)' : '') + '. Checking them on Telegram now…';
         var sentKeys = {}; items.forEach(function (it) { sentKeys[pirKey(it.link)] = 1; });
@@ -10054,9 +10057,10 @@
             casesApi({ action: 'update_network', id: n.id, state: 'acting' }).then(function (r) { n.state = r.network.state; }).catch(function () {});
         });
         p.draft = pirNewDraft(); p.draftId = null; p.draftNet = null; pirSaveDraft(true);
-        p.sub = 'log';
+        p.sub = 'stillup';
         return api('/team-piracy').then(function (data) {
           p.rows = data.rows || [];
+          if (data.notices) { p.notices = data.notices; p.noticesReady = !!data.noticesReady; p.noticeTrackReady = !!data.noticeTrackReady; }
           render();
           return pirRunCheck();
         });
@@ -10167,6 +10171,7 @@
     var sentQ = document.getElementById('pir-sent-q');
     if (sentQ) sentQ.addEventListener('keydown', function (e) { if (e.key === 'Enter') { p.sentQ = sentQ.value.trim(); render(); } });
     if (sentQ) sentQ.addEventListener('change', function () { if (sentQ.value.trim() === (p.sentQ || '')) return; p.sentQ = sentQ.value.trim(); render(); });
+    bindNoticeTrack();
     var sentMore = document.getElementById('pir-sent-more');
     if (sentMore) sentMore.addEventListener('click', function () { p.sentLimit = (p.sentLimit || 50) + 50; render(); });
     var platSel = document.getElementById('pir-platform');
@@ -10260,7 +10265,7 @@
       ['owner_name', 'Who signs notices', 'text', ''],
       ['owner_title', 'Their title', 'text', 'Proprietor, Founder, Director…'],
       ['email', 'Email for notices and replies', 'text', ''],
-      ['notice_to', 'Where Telegram takedown notices are emailed', 'text', 'dmca@telegram.org'],
+      ['notice_to', 'Telegram Grievance Officer (India) email, where notices go', 'text', 'grievance-in@telegram.org'],
       ['website', 'Website', 'text', ''],
       ['platform_url', 'Where paying students watch the course', 'text', ''],
       ['lms_name', 'Course platform (LMS) name', 'text', ''],
@@ -10556,7 +10561,7 @@
     var reused = p.rows.filter(function (r) { return r.status === 'moved'; });
     var nSel = list.filter(function (r) { return u.sel[r.id]; }).length;
     var nSame = list.filter(function (r) { return /^Same channel/.test(r.check_note || ''); }).length;
-    var html = '<div class="field-hint" style="margin:0 0 12px;">Links you reported that are still up. After a pirate leaves a username, a different channel can take it, so "Check by Telegram ID" also compares the channel\'s permanent Telegram ID with the one on record. Only re-report links that are still the same channel.</div>' +
+    var html = renderPirGrievance() + '<h4 class="pir-group">Links still up</h4><div class="field-hint" style="margin:0 0 12px;">Links you reported that are still up. After a pirate leaves a username, a different channel can take it, so "Check by Telegram ID" also compares the channel\'s permanent Telegram ID with the one on record. Only re-report links that are still the same channel.</div>' +
       '<div class="chal-toolbar">' +
         '<label class="ev-check"><input type="checkbox" id="pir-up-due"' + (u.onlyDue ? ' checked' : '') + '> Only links last reported 7+ days ago (' + due.length + ' of ' + all.length + ')</label>' +
         '<button type="button" class="btn" id="pir-up-verify"' + (u.running || !list.length ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check ' + list.length + ' by Telegram ID') + '</button>' +
@@ -10585,7 +10590,8 @@
           '<div class="field-hint">' + escapeHtml(r.check_note || '') + '</div></div></li>';
       }).join('') + '</ul>';
     html += '<details class="pir-sig" style="margin-top:18px;"><summary>If reporting again doesn\'t work</summary><ul class="pir-reasons">' +
-      '<li>Send the notice to dmca@telegram.org as well as abuse@telegram.org, with the same screenshots and proof of ownership.</li>' +
+      '<li>No answer from the Grievance Officer: escalate the notice to the Grievance Appellate Committee (gac.gov.in) within 30 days. The notice\'s row under Follow up has the button.</li>' +
+      '<li>Copy dmca@telegram.org and abuse@telegram.org on the next notice, with the same screenshots and proof of ownership.</li>' +
       '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
       '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Inbox > New finds).</li>' +
       '<li>A pirate that keeps coming back: put it in a network under Investigate and build a case pack for a legal notice.</li></ul></details>';
@@ -10704,6 +10710,121 @@
   // Notices > Sent (2026-12-15): the notice register. One line per notice
   // with its ID, where it went and how many links it named; open one to see
   // the links and their case IDs and current status.
+  // Grievance follow-up (2026-12-16). In India the notice goes to the
+  // platform's Grievance Officer (IT Rules 2021): they acknowledge within
+  // 24 hours, act on a removal request within 72 hours (15 days at most),
+  // and an unresolved complaint can be taken to the Grievance Appellate
+  // Committee (gac.gov.in) within 30 days.
+  function pirAddDays(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+  function pirNoticeState(n) {
+    var today = pirToday(), sent = n.sent_on;
+    var ackDue = pirAddDays(sent, 1), rmDue = pirAddDays(sent, 3), lastDue = pirAddDays(sent, 15);
+    var gacBy = pirAddDays(n.outcome === 'refused' && n.done_on ? n.done_on : lastDue, 30);
+    var st = { ackDue: ackDue, rmDue: rmDue, lastDue: lastDue, gacBy: gacBy, open: !n.done_on, late: false };
+    if (n.done_on) {
+      st.key = 'done';
+      st.chip = n.outcome === 'refused' ? 'Refused' : n.outcome === 'partly' ? 'Partly removed' : 'Removed';
+      st.text = (n.outcome === 'refused' ? 'They refused on ' : n.outcome === 'partly' ? 'They removed some on ' : 'They confirmed removal on ') + pirFmtDate(n.done_on) + '.' +
+        (n.outcome !== 'removed' && !n.escalated_on && today <= gacBy ? ' You can escalate to the Grievance Appellate Committee until ' + pirFmtDate(gacBy) + '.' : '') +
+        (n.escalated_on ? ' Escalated to the GAC on ' + pirFmtDate(n.escalated_on) + '.' : '');
+      st.open = n.outcome !== 'removed' && !n.escalated_on && today <= gacBy;
+      return st;
+    }
+    if (n.escalated_on) { st.key = 'escalated'; st.chip = 'With the GAC'; st.text = 'Escalated to the Grievance Appellate Committee on ' + pirFmtDate(n.escalated_on) + '. Waiting for their decision.'; return st; }
+    if (today > lastDue) { st.key = 'gac'; st.late = true; st.chip = 'Overdue'; st.text = 'No resolution in 15 days. Escalate to the Grievance Appellate Committee by ' + pirFmtDate(gacBy) + '.'; return st; }
+    if (!n.ack_on) {
+      st.key = 'ack'; st.late = today > ackDue; st.chip = st.late ? 'No acknowledgement' : 'Sent';
+      st.text = st.late ? 'They should have acknowledged by ' + pirFmtDate(ackDue) + '. Send a reminder, or mark it if they did.' : 'Waiting for their acknowledgement, due by ' + pirFmtDate(ackDue) + '.';
+      return st;
+    }
+    st.key = 'rm'; st.late = today > rmDue; st.chip = st.late ? 'Removal late' : 'Acknowledged';
+    st.text = 'Acknowledged ' + pirFmtDate(n.ack_on) + (n.ack_ref ? ' (their ref ' + n.ack_ref + ')' : '') + '. ' +
+      (st.late ? 'Removal was due by ' + pirFmtDate(rmDue) + '; the rules allow up to ' + pirFmtDate(lastDue) + '.' : 'Removal due by ' + pirFmtDate(rmDue) + '.');
+    return st;
+  }
+  function pirTrackedNotices() {
+    var p = state.piracy;
+    return (p.notices || []).filter(function (n) { return n.source !== 'backfill' || n.ack_on || n.done_on || n.escalated_on; });
+  }
+  function renderNoticeTrack(n) {
+    var p = state.piracy, st = pirNoticeState(n), f = p.nf && p.nf.id === n.id ? p.nf : null;
+    if (!p.noticeTrackReady) return '';
+    var btn = function (step, label, primary, outcome) {
+      return '<button type="button" class="btn btn-small' + (primary ? ' btn-primary' : '') + '" data-nt="' + step + '" data-nid="' + escapeHtml(n.id) + '"' + (outcome ? ' data-out="' + outcome + '"' : '') + '>' + label + '</button>';
+    };
+    var main = '', more = [];
+    if (st.key === 'ack') { main = btn('ack', 'They acknowledged', true); more = [btn('done', 'They removed them', false, 'removed'), btn('done', 'They refused', false, 'refused')]; }
+    else if (st.key === 'rm') { main = btn('done', 'They confirmed removal', true, 'removed'); more = [btn('done', 'Only some removed', false, 'partly'), btn('done', 'They refused', false, 'refused'), btn('escalated', 'I escalated to the GAC')]; }
+    else if (st.key === 'gac') { main = btn('escalated', 'I escalated to the GAC', true); more = [btn('done', 'They removed them after all', false, 'removed'), btn('done', 'They refused', false, 'refused')]; }
+    else if (st.key === 'escalated') { main = btn('done', 'Resolved: removed', true, 'removed'); more = [btn('done', 'Still refused', false, 'refused'), btn('undo_escalated', 'Undo escalation')]; }
+    else if (st.key === 'done') { if (st.open) main = btn('escalated', 'I escalated to the GAC', false); more = [btn('undo_done', 'Undo')]; }
+    if (n.ack_on && st.key !== 'ack') more.push(btn('undo_ack', 'Undo acknowledgement'));
+    var form = '';
+    if (f) {
+      var what = f.step === 'ack' ? 'They acknowledged' : f.step === 'escalated' ? 'Escalated to the GAC' : f.outcome === 'refused' ? 'They refused' : f.outcome === 'partly' ? 'Only some removed' : 'They confirmed removal';
+      form = '<div class="nt-form"><b>' + what + '</b>' +
+        '<label>On <input type="date" id="nt-on" value="' + escapeHtml(f.on || pirToday()) + '" max="' + pirToday() + '"></label>' +
+        (f.step === 'ack' ? '<label>Their reference or ticket number (if any) <input type="text" id="nt-ref" maxlength="200" value="' + escapeHtml(f.ref || '') + '"></label>' : '') +
+        (f.step === 'escalated' ? '' : '<label>Paste their reply (optional, kept with the notice) <textarea id="nt-reply" rows="3" maxlength="4000">' + escapeHtml(f.reply || '') + '</textarea></label>') +
+        (f.error ? '<div class="msg msg-error">' + escapeHtml(f.error) + '</div>' : '') +
+        '<div class="nt-form-btns"><button type="button" class="btn btn-primary btn-small" id="nt-save"' + (f.saving ? ' disabled' : '') + '>' + (f.saving ? 'Saving…' : 'Save') + '</button><button type="button" class="btn btn-ghost btn-small" id="nt-cancel">Cancel</button></div></div>';
+    }
+    return '<div class="nt' + (st.late ? ' late' : '') + '"><div class="nt-text">' + escapeHtml(st.text) + '</div>' +
+      (f ? form : '<div class="nt-btns">' + main + (more.length ? '<details class="nt-more"><summary>Other answer</summary><div>' + more.join('') + '</div></details>' : '') + '</div>') +
+      (n.reply ? '<details class="nt-reply"><summary>Their reply' + (n.reply_on ? ', ' + escapeHtml(pirFmtDate(n.reply_on)) : '') + '</summary><pre>' + escapeHtml(n.reply) + '</pre></details>' : '') + '</div>';
+  }
+  function renderPirGrievance() {
+    var p = state.piracy;
+    if (!p.noticesReady) return '';
+    if (!p.noticeTrackReady) return '<div class="field-hint" style="margin-bottom:14px;">To follow each notice with the Grievance Officer (acknowledged, removed, escalated), run the grievance follow-up SQL at the end of supabase/schema.sql.</div>';
+    var byId = {}; p.rows.forEach(function (r) { byId[r.id] = r; });
+    var open = pirTrackedNotices().filter(function (n) { return pirNoticeState(n).open; });
+    var head = '<h4 class="pir-group">Notices with the Grievance Officer' + (open.length ? ' <span>' + open.length + '</span>' : '') + '</h4>';
+    if (!open.length) return head + '<div class="field-hint" style="margin-bottom:14px;">No notice is waiting on Telegram. A notice shows here once you mark it sent.</div>';
+    return head + '<div class="field-hint pir-group-hint">They acknowledge within 24 hours, remove within 72 hours (15 days at most). Unresolved after that: escalate to the <a href="https://gac.gov.in" target="_blank" rel="noopener noreferrer">Grievance Appellate Committee</a> within 30 days.</div>' +
+      '<ul class="nt-list">' + open.map(function (n) {
+        var st = pirNoticeState(n), reps = (n.report_ids || []).map(function (id) { return byId[id]; }).filter(Boolean);
+        var removed = reps.filter(function (r) { return r.status === 'removed'; }).length;
+        return '<li><div class="nt-head"><b>' + escapeHtml(n.ref || '(no ID)') + '</b><span class="nt-chip' + (st.late ? ' late' : '') + '">' + escapeHtml(st.chip) + '</span>' +
+          '<span class="field-hint">Sent ' + escapeHtml(pirFmtDate(n.sent_on)) + ' · ' + (n.links || []).length + ' link' + ((n.links || []).length === 1 ? '' : 's') + (reps.length ? ' · ' + removed + ' down now' : '') + '</span></div>' +
+          renderNoticeTrack(n) + '</li>';
+      }).join('') + '</ul>';
+  }
+
+  function bindNoticeTrack() {
+    var p = state.piracy;
+    document.querySelectorAll('[data-nt]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var step = b.getAttribute('data-nt'), id = b.getAttribute('data-nid');
+        if (/^undo_/.test(step)) return pirNoticeSave({ id: id, step: step });
+        p.nf = { id: id, step: step, outcome: b.getAttribute('data-out') || null, on: pirToday() };
+        if (p.sub === 'sent') p.sentOpen = id;
+        render();
+      });
+    });
+    var save = document.getElementById('nt-save');
+    if (save) save.addEventListener('click', function () {
+      var f = p.nf, on = document.getElementById('nt-on'), ref = document.getElementById('nt-ref'), reply = document.getElementById('nt-reply');
+      f.on = on && on.value || pirToday(); f.ref = ref ? ref.value : ''; f.reply = reply ? reply.value : '';
+      pirNoticeSave({ id: f.id, step: f.step, outcome: f.outcome, on: f.on, ack_ref: f.ref, reply: f.reply });
+    });
+    var cancel = document.getElementById('nt-cancel');
+    if (cancel) cancel.addEventListener('click', function () { p.nf = null; render(); });
+  }
+  function pirNoticeSave(body) {
+    var p = state.piracy;
+    if (p.nf) { p.nf.saving = true; p.nf.error = null; render(); }
+    api('/team-piracy', { method: 'PATCH', body: JSON.stringify(Object.assign({ notice: true }, body)) }).then(function (res) {
+      var n = (p.notices || []).filter(function (x) { return x.id === body.id; })[0];
+      if (n) Object.assign(n, res.patch || {});
+      if (p.sub === 'sent') p.sentOpen = body.id;
+      p.nf = null; render();
+    }).catch(function (err) {
+      if (p.nf) { p.nf.saving = false; p.nf.error = err.message; } else p.error = err.message;
+      render();
+    });
+  }
+
   function renderPirSent() {
     var p = state.piracy;
     if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-00001') + ' and every link a case ID.</div>';
@@ -10719,9 +10840,11 @@
       '<div class="pir-sent-list">' + shown.slice(0, p.sentLimit || 50).map(function (n) {
         var reps = (n.report_ids || []).map(function (id) { return byId[id]; }).filter(Boolean);
         var removed = reps.filter(function (r) { return r.status === 'removed'; }).length;
-        return '<details class="pir-sent"><summary><b>' + escapeHtml(n.ref || '(no ID)') + '</b> <span>' + escapeHtml(pirFmtDate(n.sent_on)) + '</span> <span>' + escapeHtml(PIR_PLATFORM[n.platform] || n.platform || '') + '</span>' +
-          '<span class="field-hint">' + (n.links || []).length + ' link' + ((n.links || []).length === 1 ? '' : 's') + (reps.length ? ', ' + removed + ' removed' : '') + '</span></summary>' +
+        return '<details class="pir-sent"' + (p.nf && p.nf.id === n.id || p.sentOpen === n.id ? ' open' : '') + '><summary><b>' + escapeHtml(n.ref || '(no ID)') + '</b> <span>' + escapeHtml(pirFmtDate(n.sent_on)) + '</span> <span>' + escapeHtml(PIR_PLATFORM[n.platform] || n.platform || '') + '</span>' +
+          '<span class="field-hint">' + (n.links || []).length + ' link' + ((n.links || []).length === 1 ? '' : 's') + (reps.length ? ', ' + removed + ' removed' : '') + '</span>' +
+          (p.noticeTrackReady && (n.source !== 'backfill' || n.ack_on || n.done_on || n.escalated_on) ? '<span class="nt-chip' + (pirNoticeState(n).late ? ' late' : '') + '">' + escapeHtml(pirNoticeState(n).chip) + '</span>' : '') + '</summary>' +
           '<div class="pir-sent-body"><div class="field-hint">' + (n.sent_to ? 'To ' + escapeHtml(n.sent_to) + ' · ' : '') + escapeHtml(n.subject || '') + ' · ' + escapeHtml(srcLabel[n.source] || n.source || '') + (n.created_by && n.source === 'team' ? ' by ' + escapeHtml(n.created_by) : '') + '</div>' +
+          (n.source !== 'backfill' || n.ack_on || n.done_on || n.escalated_on ? renderNoticeTrack(n) : '') +
           '<ul class="pir-sent-links">' + (reps.length ? reps.map(function (r) {
             return '<li><code>' + escapeHtml(r.ref || '') + '</code> <a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link) + '</a> <span class="pir-st pir-st-' + escapeHtml(r.status || '') + '">' + escapeHtml(r.status || '') + '</span></li>';
           }).join('') : (n.links || []).map(function (l) { return '<li><a href="' + escapeHtml(l) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l) + '</a></li>'; }).join('')) + '</ul></div></details>';

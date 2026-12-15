@@ -1687,6 +1687,31 @@
     .rp-sec-top { padding: 10px; gap: 10px; }
   }
 </style>
+<style>
+  /* Grievance follow-up on notices (2026-12-16) */
+  .nt-list { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+  .nt-list > li { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .nt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 6px; }
+  .nt-head b { font-family: ui-monospace, Menlo, monospace; }
+  .nt-chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(96,165,250,.14); color: #93c5fd; }
+  .nt-chip.late { background: rgba(248,113,113,.14); color: #fca5a5; }
+  .nt { margin: 6px 0 8px; }
+  .nt.late .nt-text { color: #fca5a5; }
+  .nt-text { font-size: 14px; line-height: 1.45; }
+  .nt-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .nt-more summary { cursor: pointer; font-size: 13px; color: var(--ink-soft, #a1a1a1); list-style: none; padding: 4px 2px; }
+  .nt-more summary::-webkit-details-marker { display: none; }
+  .nt-more summary::after { content: ' ▾'; }
+  .nt-more[open] > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .nt-form { display: grid; gap: 10px; margin-top: 8px; padding: 12px; border-radius: 10px; background: var(--bg-soft, rgba(255,255,255,.04)); border: 1px solid var(--line); max-width: 560px; }
+  .nt-form label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft, #a1a1a1); }
+  .nt-form input, .nt-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); color-scheme: dark; }
+  .nt-form textarea { min-height: 70px; resize: vertical; }
+  .nt-form-btns { display: flex; gap: 8px; }
+  .nt-reply summary { cursor: pointer; font-size: 13px; margin-top: 6px; }
+  .nt-reply pre { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 13px; margin: 6px 0 0; padding: 8px 10px; background: var(--bg-soft, rgba(255,255,255,.04)); border-radius: 8px; }
+  .pir-sent summary .nt-chip { margin-left: auto; }
+</style>
 </head>
 <body>
   <div id="root"></div>

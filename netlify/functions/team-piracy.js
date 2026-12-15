@@ -4,6 +4,7 @@
 //          famOf: { <link>: index into families } for every log row and find.
 // PATCH  /api/team-piracy {id, candidate:true, status} -> review a scanner find
 // PATCH  /api/team-piracy {brand:{...}} -> save the brand profile (site_settings.piracy_brand)
+// PATCH  /api/team-piracy {notice:true, id, step, on?, outcome?, ack_ref?, reply?} -> grievance follow-up on a notice
 // PATCH  /api/team-piracy {cloud:true, url, status} -> cloud link: new | reported | removed | ignored
 // POST   /api/team-piracy {action:'add', notice_label, reported_on, items:[...]}
 //          items: { link, kind, scope, channel_name, subscribers, role }
@@ -74,6 +75,21 @@ export async function handler(event, context) {
         .order('sent_on', { ascending: false }).order('created_at', { ascending: false }).limit(1000);
       if (!nErr) { notices = n || []; noticesReady = true; }
     } catch (e) { /* table not added yet */ }
+    // Grievance follow-up (2026-12-16): acknowledged / resolved / escalated.
+    // Own query so the register still loads before these columns exist.
+    let noticeTrackReady = false;
+    if (noticesReady) {
+      try {
+        const { data: t, error: tErr } = await supabase.from('piracy_notices')
+          .select('id, ack_on, ack_ref, done_on, outcome, escalated_on')
+          .order('sent_on', { ascending: false }).order('created_at', { ascending: false }).limit(1000);
+        if (!tErr) {
+          noticeTrackReady = true;
+          const by = {}; (t || []).forEach(x => { by[x.id] = x; });
+          notices.forEach(n => { const x = by[n.id]; if (x) Object.assign(n, { ack_on: x.ack_on, ack_ref: x.ack_ref, done_on: x.done_on, outcome: x.outcome, escalated_on: x.escalated_on }); });
+        }
+      } catch (e) { /* columns not added yet */ }
+    }
     let runs = [];
     try {
       const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
@@ -131,7 +147,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady });
   }
 
   let body;
@@ -231,6 +247,28 @@ export async function handler(event, context) {
     const changed = clean ? Object.keys(clean).filter(k => JSON.stringify(clean[k]) !== JSON.stringify((before.saved || {})[k])) : ['reset'];
     await piracyAudit(supabase, actorOf(auth), 'brand_changed', changed.join(', ').slice(0, 200) || 'no change', { fields: changed });
     return json(200, { ok: true, brand: { profile: mergeBrand(clean), saved: clean, ready: true, defaults: brandDefaults() } });
+  }
+
+  // Grievance follow-up on a notice (2026-12-16). India: the Grievance
+  // Officer acknowledges (24 h), acts (72 h for removal requests, 15 days at
+  // most), and an unresolved complaint can go to the Grievance Appellate
+  // Committee within 30 days. step: ack | done | escalated | undo_ack | undo_done | undo_escalated.
+  if (event.httpMethod === 'PATCH' && body.notice) {
+    const steps = ['ack', 'done', 'escalated', 'undo_ack', 'undo_done', 'undo_escalated'];
+    if (!body.id || !steps.includes(body.step)) return json(400, { error: 'id and a valid step required' });
+    const on = /^\d{4}-\d{2}-\d{2}$/.test(body.on || '') && body.on <= todayIST() ? body.on : todayIST();
+    const patch = body.step === 'ack' ? { ack_on: on, ack_ref: clip(body.ack_ref, 200) || null }
+      : body.step === 'done' ? { done_on: on, outcome: ['removed', 'partly', 'refused'].includes(body.outcome) ? body.outcome : 'removed' }
+      : body.step === 'escalated' ? { escalated_on: on }
+      : body.step === 'undo_ack' ? { ack_on: null, ack_ref: null }
+      : body.step === 'undo_done' ? { done_on: null, outcome: null }
+      : { escalated_on: null };
+    if (typeof body.reply === 'string' && body.reply.trim()) { patch.reply = clip(body.reply, 4000); patch.reply_on = on; }
+    const { data: before } = await supabase.from('piracy_notices').select('ref, ack_on, ack_ref, done_on, outcome, escalated_on').eq('id', body.id).maybeSingle();
+    const { error } = await supabase.from('piracy_notices').update(patch).eq('id', body.id);
+    if (error) return json(/ack_on|done_on|outcome|escalated_on|ack_ref/.test(error.message) ? 409 : 500, { error: /ack_on|done_on|outcome|escalated_on|ack_ref/.test(error.message) ? 'Run the grievance follow-up SQL at the end of supabase/schema.sql first.' : error.message });
+    await piracyAudit(supabase, actorOf(auth), 'notice_followup', before ? before.ref : String(body.id), { id: body.id, step: body.step, from: before || null, to: patch });
+    return json(200, { ok: true, patch });
   }
 
   if (event.httpMethod === 'PATCH' && body.cloud) {

@@ -2192,3 +2192,14 @@ BEGIN
 END $$;
 
 NOTIFY pgrst, 'reload schema';
+
+-- Grievance follow-up on notices (2026-12-16). In India a takedown notice
+-- goes to the platform's Grievance Officer: acknowledged within 24 hours,
+-- removal within 72 hours (15 days at most), then the Grievance Appellate
+-- Committee within 30 days if unresolved. outcome: removed / partly / refused.
+ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS ack_on DATE;
+ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS ack_ref TEXT;
+ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS done_on DATE;
+ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS outcome TEXT;
+ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS escalated_on DATE;
+NOTIFY pgrst, 'reload schema';
