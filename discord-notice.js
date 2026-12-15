@@ -1,8 +1,8 @@
-// Shows a short "what to do after joining" notice before any Discord invite
-// link on the site opens (footer icons, contact card, tracker button, blog
-// footer). Loaded as a plain <script> on every page; one delegated click
-// listener, so links rendered later by React or progress.js are covered too.
-// "Continue to Discord" opens the invite in a new tab.
+// Discord links on the site (footer icons, contact card, tracker button, blog
+// footer) open /discord, a page with the private-channel steps (2026-12-16;
+// this used to show a pop-up note first). Loaded as a plain <script> on every
+// page; one delegated click listener, so links rendered later by React or
+// progress.js are covered too. The note itself is still used on /signin.
 // It also sets body.footer-in-view while the page footer is on screen (each
 // page's floating Email/Discord stack hides on it), and adds its own
 // floating Email + Discord buttons on pages not marked <body data-float-stack> (the
@@ -218,9 +218,11 @@
       window.open('/signin?to=' + encodeURIComponent(a.href), '_blank');
       return;
     }
+    // Discord links (2026-12-16): no note any more. /discord is a page with
+    // the same steps, so every Discord link on the site just opens it; a raw
+    // invite link is sent to the page too.
     if (!a || !MATCH.test(a.getAttribute('href').replace(/^https?:\/\//i, ''))) return;
-    e.preventDefault();
-    open(/^(https?:\/\/)?((www\.)?taai\.live)?\/discord\/?([?#]|$)/i.test(a.getAttribute('href')) ? INVITE : a.href);
+    if (/discord\.(com\/invite|gg)\//i.test(a.href)) { e.preventDefault(); window.open(PAGE, a.target === '_blank' ? '_blank' : '_self'); }
   }, true);
   window.TAAIDiscordSignin = function (to) { open(INVITE, to); };
 })();
