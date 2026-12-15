@@ -2096,13 +2096,13 @@ CREATE OR REPLACE FUNCTION piracy_platform_code(p TEXT) RETURNS TEXT LANGUAGE sq
     WHEN 'web' THEN 'WB' ELSE 'OT' END
 $$;
 
-CREATE OR REPLACE FUNCTION piracy_next_ref(prefix TEXT, width INTEGER DEFAULT 5) RETURNS TEXT LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION piracy_next_ref(p_prefix TEXT, p_width INTEGER DEFAULT 5) RETURNS TEXT LANGUAGE plpgsql AS $$
 DECLARE v INTEGER;
 BEGIN
-  INSERT INTO piracy_ref_counters (prefix, n) VALUES (prefix, 1)
-  ON CONFLICT (prefix) DO UPDATE SET n = piracy_ref_counters.n + 1
-  RETURNING n INTO v;
-  RETURN prefix || '-' || lpad(v::text, width, '0');
+  INSERT INTO piracy_ref_counters AS c (prefix, n) VALUES (p_prefix, 1)
+  ON CONFLICT (prefix) DO UPDATE SET n = c.n + 1
+  RETURNING c.n INTO v;
+  RETURN p_prefix || '-' || lpad(v::text, p_width, '0');
 END $$;
 
 CREATE OR REPLACE FUNCTION piracy_reports_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -2175,3 +2175,5 @@ BEGIN
     ORDER BY d;
   END IF;
 END $$;
+
+NOTIFY pgrst, 'reload schema';
