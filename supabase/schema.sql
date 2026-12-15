@@ -2156,23 +2156,38 @@ END $$;
 DROP TRIGGER IF EXISTS piracy_notices_ref ON piracy_notices;
 CREATE TRIGGER piracy_notices_ref BEFORE INSERT ON piracy_notices FOR EACH ROW EXECUTE FUNCTION piracy_notices_set_ref();
 
--- Past notices, rebuilt once from the log: links reported together on the
--- same day under the same notice label. Marked source = 'backfill' (the log
--- kept only the first and the latest report of each link, so older repeat
--- reports aren't listed).
+-- Past notices, rebuilt from the log: links reported on the same day under
+-- the same notice name. Marked source = 'backfill'. The log keeps only the
+-- first and latest report of each link, and the notice name of the latest
+-- one, so a link's first report (when it was reported again later) joins
+-- the one notice named for that day, or a "(name not kept)" notice when the
+-- day had several. Rebuilds (and restarts notice numbers) only while no
+-- notice has been recorded from /team or Gmail yet.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM piracy_notices WHERE source = 'backfill') THEN
+  IF NOT EXISTS (SELECT 1 FROM piracy_notices WHERE source <> 'backfill') THEN
+    DELETE FROM piracy_notices WHERE source = 'backfill';
+    UPDATE piracy_ref_counters SET n = 0 WHERE prefix LIKE '%-N';
     INSERT INTO piracy_notices (brand, platform, sent_on, sent_to, method, subject, report_ids, links, source)
+    WITH x AS (
+      SELECT id, ref, link, brand, platform, coalesce(notice_label, 'Takedown notice') AS lab, first_reported_on AS d,
+             last_reported_on = first_reported_on AS ok
+      FROM piracy_reports
+      UNION ALL
+      SELECT id, ref, link, brand, platform, coalesce(notice_label, 'Takedown notice'), last_reported_on, true
+      FROM piracy_reports WHERE last_reported_on <> first_reported_on
+    ), k AS (
+      SELECT brand, platform, d, min(lab) AS lab, count(DISTINCT lab) AS n FROM x WHERE ok GROUP BY brand, platform, d
+    ), z AS (
+      SELECT x.*, CASE WHEN x.ok THEN x.lab WHEN k.n = 1 THEN k.lab
+                       ELSE to_char(x.d, 'FMDD Mon YYYY') || ' (name not kept)' END AS subj
+      FROM x LEFT JOIN k USING (brand, platform, d)
+    )
     SELECT brand, platform, d, CASE WHEN platform = 'telegram' THEN 'dmca@telegram.org' END, 'backfill',
-           coalesce(notice_label, 'Takedown notice'), array_agg(id ORDER BY ref), array_agg(link ORDER BY ref), 'backfill'
-    FROM (
-      SELECT id, ref, link, brand, platform, notice_label, first_reported_on AS d FROM piracy_reports
-      UNION
-      SELECT id, ref, link, brand, platform, notice_label, last_reported_on AS d FROM piracy_reports WHERE last_reported_on <> first_reported_on
-    ) x
-    GROUP BY brand, platform, d, coalesce(notice_label, 'Takedown notice')
-    ORDER BY d;
+           subj, array_agg(DISTINCT id), array_agg(DISTINCT link), 'backfill'
+    FROM z
+    GROUP BY brand, platform, d, subj
+    ORDER BY d, subj;
   END IF;
 END $$;
 
