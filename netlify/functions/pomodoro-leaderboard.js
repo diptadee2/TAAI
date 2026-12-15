@@ -12,7 +12,7 @@
 // viewer's own details are looked up per request. The response shape is
 // unchanged. The pre-change version is in git history (commit before
 // "Leaderboards: shared 30s cache") if this ever needs comparing again.
-import { getSupabase, json } from './lib/supabase.js';
+import { getSupabase, json, CLIENT_VERSION } from './lib/supabase.js';
 import { getSharedWeekly, getViewerDetails, mergeViewerRow, buildTodayLeaders } from './lib/board-cache.js';
 
 const EMPTY_POMO = { is_live: false, pomo_status: null, pomo_phase_end_at: null, pomo_phase_total_seconds: null, pomo_last_seen_at: null };
@@ -38,7 +38,7 @@ export async function handler(event) {
 
   const todayLeaders = buildTodayLeaders(sh, viewerEmail, viewer, viewerFlagged, nameFor);
   const liveCount = sh.liveCount;
-  if (!top.length) return json(200, { leaderboard: [], viewerRank: null, todayLeaders, liveCount });
+  if (!top.length) return json(200, { leaderboard: [], viewerRank: null, todayLeaders, liveCount, version: CLIENT_VERSION });
 
   const pomoFor = (email) => (email === viewerEmail && viewer ? viewer.live : sh.liveByEmail[email]) || EMPTY_POMO;
 
@@ -98,5 +98,7 @@ export async function handler(event) {
     } catch (e) { /* not migrated yet */ }
   }
 
-  return json(200, { leaderboard, viewerRank, todayLeaders, liveCount, viewerAbout });
+  // version: read by the tracker instead of a separate /api/version call
+  // (2026-12-16, fewer function runs).
+  return json(200, { leaderboard, viewerRank, todayLeaders, liveCount, viewerAbout, version: CLIENT_VERSION });
 }

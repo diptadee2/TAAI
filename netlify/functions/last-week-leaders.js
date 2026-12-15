@@ -21,14 +21,16 @@
 // of eligible students with more minutes, plus one" rule as lib
 // fetchLastWeekLeaders), and only the viewer's own all-time minutes and
 // live status are looked up per request. Same response shape.
-import { getSupabase, json } from './lib/supabase.js';
+import { getSupabase, json, CLIENT_VERSION } from './lib/supabase.js';
 import { buildLastWeekLeaders } from './lib/board-cache.js';
 
 export async function handler(event) {
   if (event.httpMethod !== 'GET') return json(405, { error: 'method not allowed' });
   const email = String(event.queryStringParameters?.email || '').trim().toLowerCase() || null;
   try {
-    return json(200, await buildLastWeekLeaders(getSupabase(), email));
+    // version: the tracker reads it here instead of a separate /api/version
+    // call (2026-12-16, fewer function runs).
+    return json(200, Object.assign({}, await buildLastWeekLeaders(getSupabase(), email), { version: CLIENT_VERSION }));
   } catch (err) {
     return json(500, { error: err.message });
   }

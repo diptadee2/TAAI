@@ -441,7 +441,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-12-1';
+  var CLIENT_VERSION = '2026-12-16-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -492,17 +492,30 @@
     });
   }
 
+  // The leaderboard polls carry the server's version too (2026-12-16, to cut
+  // function runs), so the separate /version call only happens when no poll
+  // has brought one in VERSION_STALE_MS, and never from a hidden tab (a
+  // reload waits for the tab to be visible anyway).
+  var lastVersionSeenAt = Date.now();
+  var VERSION_STALE_MS = 10 * 60 * 1000;
+  function noteServerVersion(v) {
+    if (!v) return;
+    lastVersionSeenAt = Date.now();
+    if (v !== CLIENT_VERSION) {
+      var panel = document.getElementById('pomo-settings');
+      if (panel && !panel.hidden) return;
+      reloadNowOrWhenVisible();
+    }
+  }
   function checkClientVersion() {
     api('/version')
-      .then(function (r) {
-        if (r.version && r.version !== CLIENT_VERSION) {
-          var panel = document.getElementById('pomo-settings');
-          if (panel && !panel.hidden) return;
-          reloadNowOrWhenVisible();
-        }
-      })
+      .then(function (r) { noteServerVersion(r.version); })
       .catch(function () { /* non-critical — just try again next interval */ });
   }
+  function checkClientVersionIfStale() {
+    if (!document.hidden && Date.now() - lastVersionSeenAt > VERSION_STALE_MS) checkClientVersion();
+  }
+  document.addEventListener('visibilitychange', checkClientVersionIfStale);
 
   // Refreshes the whole page once a day at local midnight, so every
   // date-derived display — the exam countdown chip, the Day X/180
@@ -1175,7 +1188,7 @@
     function close() { clearTimeout(t); el.classList.add('is-leaving'); setTimeout(function () { el.remove(); }, 300); }
     el.querySelector('.pan-x').addEventListener('click', close);
   }
-  // Is this device still the one running the session? Asked every 15s while
+  // Is this device still the one running the session? Asked every 60s (was 15s until 2026-12-16) while
   // a session runs or shows as elsewhere, and whenever the tab comes back.
   function pomoPausedMidway() { return !pomo.running && pomo.secondsLeft > 0 && pomo.secondsLeft < pomo.totalSeconds; }
   function checkPomoOwner(force) {
@@ -1257,7 +1270,7 @@
       // and the server refuses a Start here if another device is running it.
       if (!pomo.running && !state.pomoElsewhere && Date.now() - pomoLastLocalWrite > PAUSED_POLL_STOP_MS) { clearInterval(ownerPollTimer); ownerPollTimer = null; return; }
       checkPomoOwner();
-    }, 15000); // every 15s (was 30s; 2026-11-22, after the single-read merge)
+    }, 60000); // every 60s (15s from 2026-11-22; 60s since 2026-12-16 to cut function runs. A tab brought to the front still checks at once.)
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && (state.focus || pomo.running)) checkPomoOwner(true); });
 
@@ -2139,7 +2152,7 @@
       if (state.month !== currentMonthStr()) { state.focusReturnMonth = state.month; state.month = currentMonthStr(); }
     }
     loadMonth(state.month);
-    setInterval(checkClientVersion, VERSION_CHECK_MS);
+    setInterval(checkClientVersionIfStale, VERSION_CHECK_MS);
     scheduleMidnightReload();
     // Resend any completion claim a previous visit couldn't deliver.
     if (hasPendingPomoClaims()) flushPomoClaims();
@@ -2163,7 +2176,8 @@
     setupRenameTooltip();
     setupAboutBubble();
     setTimeout(checkClubWinner, 1500); // after the page has drawn
-    setInterval(function () { if (!document.hidden) checkClubWinner(true); }, 10 * 60 * 1000);
+    // every 30 min (was 10; 2026-12-16, fewer requests; announcements aren't urgent)
+    setInterval(function () { if (!document.hidden) checkClubWinner(true); }, 30 * 60 * 1000);
     if (needAuthRefresh) refreshSignIn();
     else renewSessionIfDue();
   }
@@ -7686,7 +7700,7 @@
   // there. Per-second countdown timers in the Pomodoro ring are
   // unaffected, since those already tick client-side from data already
   // fetched, independent of this poll.
-  var LEADERBOARD_POLL_MS = 60000;
+  var LEADERBOARD_POLL_MS = 120000; // 2 min (was 60s; 2026-12-16, fewer function runs)
   var leaderboardPollId = null;
   function startLeaderboardPoll() {
     stopLeaderboardPoll();
@@ -7706,7 +7720,7 @@
   // refreshing while someone actually sits on the checklist. Same 60s
   // interval and hidden-tab gating as the Focus Mode poll, but active
   // exactly when that one isn't (see the visibilitychange listener below).
-  var LAST_WEEK_POLL_MS = 60000;
+  var LAST_WEEK_POLL_MS = 120000; // 2 min, same as above
   var lastWeekPollId = null;
   function startLastWeekPoll() {
     stopLastWeekPoll();
@@ -7774,6 +7788,7 @@
     var q = state.student ? '?email=' + encodeURIComponent(state.student.email) : '';
     api('/last-week-leaders' + q)
       .then(function (r) {
+        noteServerVersion(r.version);
         applyLiveCountUpdate(r.liveCount);
         state.lastWeekLeaders = r.leaders || [];
         state.lastWeekViewerRank = r.viewerRank || null;
@@ -8197,6 +8212,7 @@
     var q = state.student ? '?email=' + encodeURIComponent(state.student.email) : '';
     api('/pomodoro-leaderboard' + q)
       .then(function (r) {
+        noteServerVersion(r.version);
         applyLiveCountUpdate(r.liveCount);
         state.leaderboard = r.leaderboard || [];
         state.viewerRank = r.viewerRank || null;
