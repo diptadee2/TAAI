@@ -2208,25 +2208,36 @@ ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS outcome TEXT;
 ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS escalated_on DATE;
 NOTIFY pgrst, 'reload schema';
 
--- 2026-12-16: notice numbers start at 1001 instead of 1. Run once in the
--- SQL editor; safe to run again (does nothing once numbers are past 1000).
--- Changes only piracy_notices.ref and its counter; case IDs (TAAI-TG-...) stay.
+-- 2026-12-16: notice IDs carry when they were sent plus a random part,
+-- e.g. TAAI-N-20261216-1432-K7Q2 (IST date and time, then 4 characters
+-- without 0/O/1/I). They sort by time and don't reveal how many notices
+-- exist. The time is left out when it isn't known (old notices rebuilt from
+-- the log, or a notice marked sent on an earlier day): TAAI-N-20261108-K7Q2.
+-- Run once in the SQL editor; safe to run again (only numbered IDs like
+-- TAAI-N-00007 or TAAI-N-01007 are rewritten). Case IDs (TAAI-TG-...) stay.
+CREATE OR REPLACE FUNCTION piracy_notice_ref(p_brand TEXT, p_day DATE, p_at TIMESTAMPTZ) RETURNS TEXT LANGUAGE plpgsql AS $$
+DECLARE a TEXT := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'; r TEXT; i INT; v TEXT;
+BEGIN
+  LOOP
+    r := '';
+    FOR i IN 1..4 LOOP r := r || substr(a, 1 + floor(random() * 32)::int, 1); END LOOP;
+    v := upper(coalesce(p_brand, 'taai')) || '-N-'
+      || to_char(coalesce(p_day, (coalesce(p_at, now()) AT TIME ZONE 'Asia/Kolkata')::date), 'YYYYMMDD')
+      || CASE WHEN p_at IS NULL THEN '' ELSE '-' || to_char(p_at AT TIME ZONE 'Asia/Kolkata', 'HH24MI') END
+      || '-' || r;
+    EXIT WHEN NOT EXISTS (SELECT 1 FROM piracy_notices WHERE ref = v);
+  END LOOP;
+  RETURN v;
+END $$;
 CREATE OR REPLACE FUNCTION piracy_notices_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.ref IS NULL THEN
-    INSERT INTO piracy_ref_counters (prefix, n) VALUES (upper(NEW.brand) || '-N', 1000) ON CONFLICT (prefix) DO NOTHING;
-    NEW.ref := piracy_next_ref(upper(NEW.brand) || '-N');
+    NEW.ref := piracy_notice_ref(NEW.brand, NEW.sent_on,
+      CASE WHEN NEW.sent_on IS NULL OR NEW.sent_on = (now() AT TIME ZONE 'Asia/Kolkata')::date THEN now() END);
   END IF;
   RETURN NEW;
 END $$;
-DO $$
-DECLARE mx INTEGER;
-BEGIN
-  SELECT coalesce(max(substring(ref from '-N-(\d+)$')::int), 0) INTO mx FROM piracy_notices;
-  IF mx < 1000 THEN
-    UPDATE piracy_notices
-       SET ref = regexp_replace(ref, '-N-\d+$', '-N-' || lpad((substring(ref from '-N-(\d+)$')::int + 1000)::text, 5, '0'))
-     WHERE ref ~ '-N-\d+$';
-    UPDATE piracy_ref_counters SET n = n + 1000 WHERE prefix LIKE '%-N' AND n < 1000;
-  END IF;
-END $$;
+UPDATE piracy_notices
+   SET ref = piracy_notice_ref(brand, sent_on,
+     CASE WHEN source <> 'backfill' AND sent_on = (created_at AT TIME ZONE 'Asia/Kolkata')::date THEN created_at END)
+ WHERE ref ~ '-N-\d+$';

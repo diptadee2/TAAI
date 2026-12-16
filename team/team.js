@@ -7843,7 +7843,7 @@
         '</ol>' +
         '<div class="pir-howto-words"><b>Words used here</b><ul>' +
           '<li><b>Find</b>: a channel the scanner thinks may be pirating. Not confirmed until you say yes.</li>' +
-          '<li><b>Notice</b>: the takedown email we send. Each gets an ID like TAAI-N-01012.</li>' +
+          '<li><b>Notice</b>: the takedown email we send. Each gets an ID with the date and time it was sent and a random part, like TAAI-N-20261216-1432-K7Q2.</li>' +
           '<li><b>Case ID</b>: the ID of one reported link, like TAAI-TG-00042. Use it when talking to a lawyer.</li>' +
           '<li><b>Still up</b>: the link still works. <b>Removed</b>: Telegram took it down. <b>Private</b>: we can\'t see inside, so it can\'t be checked.</li>' +
           '<li><b>Proof (evidence)</b>: screenshots and videos, stored so nobody can change them without it showing.</li>' +
@@ -11150,7 +11150,7 @@
 
   function renderPirSent() {
     var p = state.piracy;
-    if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-01001') + ' and every link a case ID.</div>';
+    if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-20261216-1432-K7Q2') + ' (sent date and time, then a random part) and every link a case ID.</div>';
     var list = p.notices || [];
     if (!list.length) return '<div class="field-hint">No notices recorded yet. A notice is recorded when its links are added to the log.</div>';
     var byId = {}; p.rows.forEach(function (r) { byId[r.id] = r; });
