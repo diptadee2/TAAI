@@ -1810,6 +1810,27 @@
   @media (max-width: 900px) { .net-wrap:not(.net-full) { grid-template-columns: minmax(0, 1fr) !important; } }
   .pricing-card-actions { flex-wrap: wrap; }
 </style>
+<style>
+  /* Piracy tabs = the routine (2026-12-16) */
+  .pir-topnav { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 4px 0 0; }
+  .pir-topnav .pir-steps { margin: 0; }
+  .pir-side-links { display: flex; gap: 14px; }
+  .pir-side-links .linklike { font-size: 13px; color: var(--ink-soft, #a1a1a1); }
+  .pir-side-links .linklike.on { color: var(--ink); text-decoration: underline; }
+  .pir-subrow { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin: 12px 0 14px; }
+  .pir-subrow .pir-subswitch { margin: 0; }
+  .pir-subrow + .pg-what { margin-top: 0; margin-bottom: 16px; }
+  .pir-scan-top { margin: 0 0 16px; }
+  @media (max-width: 760px) {
+    .pir-topnav { display: block; }
+    .pir-topnav .pir-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    .pir-topnav .pir-step { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 2px; border-radius: 12px; font-size: 12px; text-align: center; min-height: 64px; }
+    .pir-topnav .pir-step-arrow { display: none; }
+    .pir-topnav .pir-step-c { font-size: 10px; padding: 0 5px; white-space: nowrap; }
+    .pir-side-links { margin-left: auto; }
+  }
+  @media (max-width: 360px) { .pir-topnav .pir-step { font-size: 11px; } .pir-topnav .pir-step-c { font-size: 9.5px; padding: 0 3px; } }
+</style>
 </head>
 <body>
   <div id="root"></div>

@@ -7597,10 +7597,16 @@
   // after a scan (Review, Report, Follow up) plus an Overview that says what
   // to do next; Records = what clients and lawyers get; Investigate = the
   // deeper tools. Parked finds and saved notices hang off their step.
+  // Tabs ARE the routine (2026-12-16, "restructure the piracy page tabs based
+  // on workflow" / "it still doesn't make sense"): Overview, then the four
+  // steps in order, each page living under exactly one step. History and
+  // Settings sit apart on the right.
   var PIR_GROUPS = [
-    { key: 'workflow', label: 'Takedowns', subs: [['home', 'Overview'], ['found', 'Review'], ['notice', 'Report'], ['stillup', 'Follow up']], hidden: ['pool', 'drafts'] },
-    { key: 'records', label: 'Records', subs: [['log', 'All links'], ['sent', 'Notices sent'], ['evidence', 'Proof (evidence)'], ['results', 'Results']] },
-    { key: 'investigate', label: 'Investigate', subs: [['cases', 'Pirate groups'], ['network', 'Connections'], ['radar', 'This week']] },
+    { key: 'home', label: 'Overview', subs: [['home', 'Overview']] },
+    { key: 'find', n: 1, label: 'Find', subs: [['radar', 'Scan and this week'], ['network', 'Connections'], ['cases', 'Pirate groups']] },
+    { key: 'review', n: 2, label: 'Review', subs: [['found', 'New finds'], ['pool', 'Parked']] },
+    { key: 'report', n: 3, label: 'Report', subs: [['notice', 'Write the notice'], ['drafts', 'Saved notices'], ['evidence', 'Proof']] },
+    { key: 'follow', n: 4, label: 'Follow up', subs: [['stillup', 'Replies and still up'], ['sent', 'Notices sent'], ['log', 'All links'], ['results', 'Results']] },
   ];
   function pirGroupOf(sub) {
     for (var i = 0; i < PIR_GROUPS.length; i++) {
@@ -7645,42 +7651,32 @@
     results: 'How well takedowns are working: how many were removed and how fast.',
     cases: 'Channels run by the same people, grouped so we can act on all of them at once.',
     network: 'A picture of which pirate channels and people are linked to each other.',
-    radar: 'What changed in the last 7 days: new finds, channels that came back, new payment details.',
+    radar: 'Run a scan to look for new pirate channels, and see what changed in the last 7 days.',
     activity: 'A record of everything anyone did here, with who and when. It cannot be edited.',
     settings: 'Who we protect, where notices go, and what words the scanner searches for. Rarely needs changing.',
   };
   function renderPiracyTabs() {
     var p = state.piracy;
     if (p.sub === 'records') p.sub = 'cases';
-    var f = pirFlow(), todo = f.fresh + f.ready + (f.up ? 1 : 0);
-    var counts = { workflow: f.fresh ? f.fresh + ' new' : f.ready ? f.ready + ' ready' : 0 };
-    var g = pirGroupOf(p.sub);
-    var top = '<div class="tabs subtabs pir-tabs">' + PIR_GROUPS.map(function (x) {
-      return '<button class="tab-btn' + (g === x ? ' active' : '') + '" data-pirtab="' + x.subs[0][0] + '" data-pirgroup="' + x.key + '">' + x.label + (counts[x.key] ? ' <span class="tab-count">' + counts[x.key] + '</span>' : '') + '</button>';
-    }).join('') +
-      '<span class="pir-tabs-more"><button class="tab-btn' + (p.sub === 'activity' ? ' active' : '') + '" data-pirtab="activity">History</button><button class="tab-btn' + (p.sub === 'settings' ? ' active' : '') + '" data-pirtab="settings">Settings</button></span></div>';
-    var what = PIR_WHAT[p.sub] ? '<div class="pg-what"><span aria-hidden="true">ⓘ</span> ' + escapeHtml(PIR_WHAT[p.sub]) + '</div>' : '';
-    if (g && g.key === 'workflow') return top + renderPirSteps(f) + what;
-    var second = g && g.subs.length > 1 ? '<div class="pir-subswitch">' + g.subs.map(function (s) {
-      return '<button type="button" class="' + (p.sub === s[0] ? 'active' : '') + '" data-pirtab="' + s[0] + '">' + s[1] + '</button>';
+    var f = pirFlow(), g = pirGroupOf(p.sub);
+    var badge = {
+      find: f.scanDays === null || f.scanDays >= 3 ? 'scan due' : '',
+      review: f.fresh ? f.fresh + ' new' : f.parked ? f.parked + ' parked' : '',
+      report: f.ready ? f.ready + ' ready' : f.drafts ? f.drafts + ' saved' : '',
+      follow: f.late ? f.late + ' late' : f.up ? f.up + ' still up' : f.waiting ? f.waiting + ' waiting' : '',
+    };
+    var steps = '<nav class="pir-steps pir-steps-top" aria-label="Takedown steps">' + PIR_GROUPS.map(function (x, i) {
+      var on = g === x, c = badge[x.key], done = x.n && !c;
+      if (!x.n) return '<button type="button" class="pir-step pir-step-home' + (on ? ' on' : '') + '" data-pirtab="home"' + (on ? ' aria-current="page"' : '') + '>Overview</button>';
+      return '<span class="pir-step-arrow" aria-hidden="true">›</span><button type="button" class="pir-step' + (on ? ' on' : '') + (done ? ' done' : '') + '" data-pirtab="' + x.subs[0][0] + '" data-pirgroup="' + x.key + '"' + (on ? ' aria-current="page"' : '') + '>' +
+        '<span class="pir-step-n">' + (done ? '✓' : x.n) + '</span>' + x.label + (c ? ' <span class="pir-step-c">' + escapeHtml(c) + '</span>' : '') + '</button>';
+    }).join('') + '</nav>';
+    var side = '<div class="pir-side-links"><button type="button" class="linklike' + (p.sub === 'activity' ? ' on' : '') + '" data-pirtab="activity">History</button><button type="button" class="linklike' + (p.sub === 'settings' ? ' on' : '') + '" data-pirtab="settings">Settings</button></div>';
+    var second = g && g.subs.length > 1 ? '<div class="pir-subswitch">' + g.subs.map(function (x) {
+      return '<button type="button" class="' + (p.sub === x[0] ? 'active' : '') + '" data-pirtab="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div>' : '';
-    return top + second + what;
-  }
-  // The step bar on every Workflow screen: where you are and what's next.
-  function renderPirSteps(f) {
-    var p = state.piracy, cur = p.sub === 'pool' ? 'found' : p.sub === 'drafts' ? 'notice' : p.sub;
-    var steps = [
-      ['found', 'Review', f.fresh ? f.fresh + ' new' : 'done'],
-      ['notice', 'Report', f.ready ? f.ready + ' ready' : f.drafts ? f.drafts + ' saved' : 'done'],
-      ['stillup', 'Follow up', f.late ? f.late + ' late' : f.up ? f.up + ' still up' : f.waiting ? f.waiting + ' waiting' : 'done'],
-    ];
-    return '<nav class="pir-steps" aria-label="Takedown steps">' +
-      '<button type="button" class="pir-step pir-step-home' + (cur === 'home' ? ' on' : '') + '" data-pirtab="home">Overview</button>' +
-      steps.map(function (st, i) {
-        var done = st[2] === 'done';
-        return '<span class="pir-step-arrow" aria-hidden="true">›</span><button type="button" class="pir-step' + (cur === st[0] ? ' on' : '') + (done ? ' done' : '') + '" data-pirtab="' + st[0] + '"' + (cur === st[0] ? ' aria-current="step"' : '') + '>' +
-          '<span class="pir-step-n">' + (done ? '✓' : i + 1) + '</span>' + st[1] + (done ? '' : ' <span class="pir-step-c">' + escapeHtml(st[2]) + '</span>') + '</button>';
-      }).join('') + '</nav>';
+    var what = PIR_WHAT[p.sub] ? '<div class="pg-what"><span aria-hidden="true">ⓘ</span> ' + escapeHtml(PIR_WHAT[p.sub]) + '</div>' : '';
+    return '<div class="pir-topnav">' + steps + '</div><div class="pir-subrow">' + (second || '<span></span>') + side + '</div>' + what;
   }
   // Overview: the routine as a checklist, the next step highlighted.
   function renderPirHome() {
@@ -10485,6 +10481,7 @@
     var stat = function (n, label, tone) { return '<div class="radar-stat' + (n && tone ? ' radar-' + tone : '') + '"><b>' + Number(n || 0).toLocaleString('en-IN') + '</b><span>' + escapeHtml(label) + '</span></div>'; };
     var bits = [[w.new_finds, 'new find', 'new finds'], [w.reuploads, 'upload again after a notice', 'uploads again after a notice'], [w.still_up, 'reported link still up', 'reported links still up'], [w.new_payments, 'new payment detail', 'new payment details'], [w.changes, 'change in pirate channels', 'changes in pirate channels'], [w.overdue, 'watched channel overdue', 'watched channels overdue']]
       .filter(function (x) { return x[0]; }).map(function (x) { return '<b>' + Number(x[0]).toLocaleString('en-IN') + '</b> ' + (x[0] === 1 ? x[1] : x[2]); });
+    html += (renderPirScanCtl() ? '<div class="pir-scan-top">' + renderPirScanCtl() + '</div>' : '');
     html += pirHead('This week', 'Last 7 days: ' + Number(w.scans || 0) + ' scan' + (w.scans === 1 ? '' : 's') + (bits.length ? ', ' + bits.join(', ') : ', nothing new') + '.' + (((w.set_aside || 0) + (w.held || 0)) ? ' <span class="field-hint">' + ((w.set_aside || 0) + (w.held || 0)) + ' set aside or held by the scanner.</span>' : ''));
     if (w.top_finds && w.top_finds.length) html += '<div class="field-hint" style="margin:-4px 0 14px;">New finds: ' + w.top_finds.map(function (c) { return '<a href="' + escapeHtml(c.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(c.title || c.link) + '</a> (' + c.score + (c.status !== 'new' ? ', ' + escapeHtml(c.status === 'dismissed' ? 'not piracy' : c.status === 'aside' ? 'set aside' : c.status) : '') + ')'; }).join(' · ') + '</div>';
 
@@ -10493,7 +10490,7 @@
     html += '<h3 class="cmp-h">Uploaded again after our notice <span class="field-hint">' + ru.length + '</span></h3>';
     html += ru.length ? '<div class="students-table-wrap"><table class="students-table sitedata-table pir-table"><thead><tr><th>Channel</th><th>Reported</th><th>Brand posts after it, by date</th></tr></thead><tbody>' + ru.map(function (x) {
       return '<tr><td>' + radarLink(x.link, x.title) + '</td><td>' + escapeHtml(pirFmtDate(x.reported_on)) + '<div class="field-hint">' + escapeHtml((PIR_STATUS[x.status] || [x.status])[0]) + '</div></td><td>' + escapeHtml(radarDays(x.dates)) + '<div class="field-hint">' + x.posts + ' post' + (x.posts === 1 ? '' : 's') + (x.recent ? ', ' + x.recent + ' this week' : '') + ' · saved as evidence</div></td></tr>';
-    }).join('') + '</tbody></table></div><div class="field-hint" style="margin:6px 0 0;">Every brand post the scanner sees in a known pirate channel is saved with its date (Records > Proof), so this is a dated record for a follow-up notice or a complaint.</div>'
+    }).join('') + '</tbody></table></div><div class="field-hint" style="margin:6px 0 0;">Every brand post the scanner sees in a known pirate channel is saved with its date (Report > Proof), so this is a dated record for a follow-up notice or a complaint.</div>'
       : '<div class="field-hint">None seen. The scanner records it when a reported channel posts brand files again.</div>';
 
     // Last scan report.
@@ -10651,7 +10648,7 @@
       '<li>No answer from the Grievance Officer: escalate the notice to the Grievance Appellate Committee (gac.gov.in) within 30 days. The notice\'s row under Follow up has the button.</li>' +
       '<li>Copy dmca@telegram.org and abuse@telegram.org on the next notice, with the same screenshots and proof of ownership.</li>' +
       '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
-      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Takedowns > Review).</li>' +
+      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Review > New finds).</li>' +
       '<li>A pirate that keeps coming back: put it in a network under Investigate and build a case pack for a legal notice.</li></ul></details>';
     return html;
   }
