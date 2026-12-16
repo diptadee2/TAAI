@@ -20,6 +20,24 @@
 // Each public post or channel page that is still up is screenshotted under
 // "Requested captures/" with a banner (link, time, and for a still-up link how
 // many days after the notice), filed under its report.
+//
+// Telegram Web (2026-12-16): private posts (t.me/c/...) and posts in channels
+// that switched off saving can still be seen in a logged-in browser, and the
+// browser can always draw them. Log the scanner's Telegram account in once:
+//
+//   node --env-file=.env scripts/capture-piracy-evidence.mjs --tg-login
+//
+// (a Brave or Chrome window opens on web.telegram.org: on the scanner phone,
+// Settings > Devices > Link Desktop Device, scan the QR, close the window when
+// the chats show). The login lives in ~/.taai-tgweb-profile (TGWEB_PROFILE),
+// outside the repo. After that each run screenshots private posts through
+// Telegram Web, clipped to the chat column so the account's other chats never
+// show. Public posts that Telegram's public page refuses (channels that
+// restrict their content) are tried in Telegram Web too. --redo-private also
+// goes back over posts that only got their JSON record before (private or
+// refused). --dry writes the PNGs to a local folder instead.
+import os from 'node:os';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
@@ -32,8 +50,22 @@ const BUCKET = 'piracy-evidence';
 const FOLDER = 'Auto captures';
 const DRY = process.argv.includes('--dry');
 const LIMIT = Number((process.argv.find(a => a.startsWith('--limit=')) || '').split('=')[1]) || 60;
+const TG_LOGIN = process.argv.includes('--tg-login');
+const REDO_PRIVATE = process.argv.includes('--redo-private');
+const TGWEB_PROFILE = process.env.TGWEB_PROFILE || path.join(os.homedir(), '.taai-tgweb-profile');
+const BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+const DRY_DIR = path.join(os.tmpdir(), 'taai-capture-preview');
 const CHROME = process.env.CHROMIUM_PATH || '/Users/diptadee/Library/Caches/ms-playwright/chromium-1234/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
 
+if (TG_LOGIN) {
+  const ctx = await chromium.launchPersistentContext(TGWEB_PROFILE, { headless: false, executablePath: fs.existsSync(BRAVE) ? BRAVE : undefined, viewport: null });
+  const pg = ctx.pages()[0] || await ctx.newPage();
+  await pg.goto('https://web.telegram.org/k/');
+  console.log('Log in with the scanner\'s Telegram account: follow the steps on the page (on its phone: Settings > Devices, then scan the QR code).');
+  console.log('Close the browser window once the chat list shows. The login is kept in ' + TGWEB_PROFILE);
+  await new Promise(r => ctx.on('close', r));
+  process.exit(0);
+}
 if (!DRY && !driveConfigured()) {
   console.error('Google Drive is not set up (GDRIVE_* in .env); nothing captured. See scripts/gdrive-login.mjs.');
   process.exit(1);
@@ -45,6 +77,10 @@ let todo = [], queue = [];
     .order('captured_at', { ascending: true }).limit(LIMIT);
   if (error) console.warn('piracy_captures:', error.message, '(run its SQL in supabase/schema.sql)');
   else todo = data;
+  if (REDO_PRIVATE && fs.existsSync(TGWEB_PROFILE)) {
+    const { data: pv } = await s.from('piracy_captures').select('*').in('screenshot_path', ['private', 'gone']).order('captured_at', { ascending: true }).limit(LIMIT);
+    todo = todo.concat((pv || []).map(c => Object.assign(c, { _redo: true })));
+  }
   const q = await s.from('piracy_capture_queue').select('*').is('done_at', null).order('requested_at', { ascending: true }).limit(LIMIT);
   if (q.error) console.warn('piracy_capture_queue:', q.error.message, '(run its SQL in supabase/schema.sql)');
   else queue = q.data;
@@ -86,7 +122,11 @@ async function store(path, buf, type, c, what, extra) {
     captured_on: day, network: FOLDER, target: c.channel_title || c.channel_link, links: [c.post_link, c.channel_link].join(' '),
     what, uploaded_at: new Date().toISOString(),
   }, extra || {});
-  if (DRY) { console.log('would store', path, entry.sha256.slice(0, 12)); return true; }
+  if (DRY) {
+    if (type === 'image/png') { fs.mkdirSync(DRY_DIR, { recursive: true }); const f = `${DRY_DIR}/${path.replace(/[\/]/g, '_')}`; fs.writeFileSync(f, buf); console.log('would store', path, entry.sha256.slice(0, 12), '(preview: ' + f + ')'); }
+    else console.log('would store', path, entry.sha256.slice(0, 12));
+    return true;
+  }
   if (await putEvidenceInDrive(entry, buf) === 'conflict') return false;
   manifest.files.push(entry); have.add(path);
   await saveManifest();
@@ -96,6 +136,63 @@ async function store(path, buf, type, c, what, extra) {
 const browser = fs.existsSync(CHROME) ? await chromium.launch({ executablePath: CHROME }) : await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 560, height: 900 }, deviceScaleFactor: 2 })).newPage();
 let shots = 0, records = 0;
+
+// ── Telegram Web, logged in as the scanner account (opened on first need).
+let tgw = null; // { ctx, page } | false when unavailable
+async function tgWeb() {
+  if (tgw !== null) return tgw;
+  tgw = false;
+  if (!fs.existsSync(TGWEB_PROFILE)) return tgw;
+  try {
+    const ctx = await chromium.launchPersistentContext(TGWEB_PROFILE, { headless: true, executablePath: fs.existsSync(BRAVE) ? BRAVE : (fs.existsSync(CHROME) ? CHROME : undefined), viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 2 });
+    const pg = ctx.pages()[0] || await ctx.newPage();
+    await pg.goto('https://web.telegram.org/k/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    // Logged in = a visible chat list; logged out = the QR login page.
+    const state = await pg.waitForFunction(() => {
+      const vis = e => e && e.offsetParent !== null;
+      if ([...document.querySelectorAll('.chatlist, .chatlist-container, #column-left .chatlist-chat')].some(vis)) return 'in';
+      if (document.querySelector('canvas[class*="qrCanvas"], canvas.qr-canvas') || /Log in by QR Code|Log in to Telegram/i.test(document.body.innerText || '')) return 'out';
+      return false;
+    }, null, { timeout: 30000, polling: 500 }).then(h => h.jsonValue()).catch(() => 'unknown');
+    if (state !== 'in') {
+      console.warn('Telegram Web is not logged in: private posts keep their record only. Run with --tg-login once.');
+      await ctx.close(); return tgw;
+    }
+    tgw = { ctx, page: pg };
+  } catch (e) { console.warn('Telegram Web did not open:', e.message.split('\n')[0]); }
+  return tgw;
+}
+// Opens a post (public or private) in Telegram Web and screenshots the chat
+// column with a banner. null when the account can't see it.
+async function tgWebShot(link, lines) {
+  const w = await tgWeb(); if (!w) return null;
+  const m = link.match(/^https:\/\/t\.me\/(?:c\/(\d+)|([A-Za-z0-9_]{4,32}))\/(\d+)/);
+  if (!m) return null;
+  const addr = m[1] ? `tg://privatepost?channel=${m[1]}&post=${m[3]}` : `tg://resolve?domain=${m[2]}&post=${m[3]}`;
+  const pg = w.page;
+  await pg.goto('https://web.telegram.org/k/#?tgaddr=' + encodeURIComponent(addr), { waitUntil: 'domcontentloaded', timeout: 30000 });
+  const ok = await pg.waitForSelector('.bubbles .bubble, [class*="message-list"] [data-message-id], #column-center', { timeout: 20000 }).then(() => true).catch(() => false);
+  if (!ok) return null;
+  // Not a member of that private channel, or no such post: nothing to show.
+  if (await pg.evaluate(() => /channel is private|you are not a member|not available|join channel/i.test((document.querySelector('#column-center, main') || document.body).innerText || '') && !document.querySelector('.bubbles .bubble'))) return null;
+  await pg.waitForTimeout(3500); // media and the jump to the post
+  const seen = await pg.evaluate(({ post, lines }) => {
+    const col = document.querySelector('#column-center') || document.querySelector('main') || document.body;
+    const target = [...col.querySelectorAll('.bubble[data-mid], [data-message-id]')].find(b => { const v = String(b.dataset.mid || b.dataset.messageId || ''); return v === post || v.endsWith(post); });
+    if (target) target.scrollIntoView({ block: 'center' });
+    const b = document.createElement('div');
+    b.style.cssText = 'position:absolute;left:8px;right:8px;top:64px;z-index:99999;font:12px/1.4 -apple-system,Segoe UI,Arial,sans-serif;background:#111;color:#fff;padding:8px 10px;border-radius:6px;white-space:pre-wrap;word-break:break-all;opacity:.92';
+    b.textContent = lines.join('\n');
+    col.style.position = 'relative'; col.appendChild(b);
+    return !!target;
+  }, { post: m[3], lines });
+  await pg.waitForTimeout(600);
+  // Only the chat: everything to the right of the account's chat list.
+  const vp = pg.viewportSize();
+  const left = await pg.evaluate(() => { const l = document.querySelector('#column-left'); const r = l && l.getBoundingClientRect(); return r && r.width && l.offsetParent !== null ? Math.round(r.right) : 0; });
+  const buf = await pg.screenshot({ clip: { x: left, y: 0, width: vp.width - left, height: vp.height } });
+  return { buf, exact: seen };
+}
 try {
   for (const c of todo) {
     const m = c.post_link.match(/^https:\/\/t\.me\/(c\/\d+|[A-Za-z0-9_]{5,32})\/(\d+)$/);
@@ -104,7 +201,13 @@ try {
     const recText = JSON.stringify({ note: 'Saved by the TAAI piracy scanner when the post was first seen. record_sha256 is the SHA-256 of this record without that field (keys sorted).', ...c }, null, 2);
     const desc = 'Telegram post ' + (c.file_name ? 'with ' + c.file_name + ' (' + mb(c.file_size) + ')' : '') + (c.posted_at ? ', posted ' + ist(new Date(c.posted_at)) : '');
     let status = 'private';
-    if (!m[1].startsWith('c/')) {
+    if (m[1].startsWith('c/')) {
+      try {
+        const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the TAAI piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]);
+        if (shot && await store(base + '.png', shot.buf, 'image/png', c, 'Auto capture (Telegram Web' + (shot.exact ? '' : ', chat view around the post') + '): ' + desc)) shots++;
+        if (shot) status = base + '.png';
+      } catch (e) { console.warn('Telegram Web capture failed', c.post_link, e.message.split('\n')[0]); }
+    } else {
       status = 'gone';
       try {
         await gotoRetry(page, `https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`);
@@ -132,10 +235,19 @@ try {
           const buf = await page.locator('body').screenshot();
           if (await store(base + '.png', buf, 'image/png', c, 'Auto capture: ' + desc)) shots++;
           status = base + '.png';
+        } else {
+          // Telegram's public page refuses posts of channels that restrict
+          // their content; a logged-in Telegram Web still shows them.
+          const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the TAAI piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]).catch(() => null);
+          if (shot) {
+            if (await store(base + '.png', shot.buf, 'image/png', c, 'Auto capture (Telegram Web' + (shot.exact ? '' : ', chat view around the post') + '): ' + desc)) shots++;
+            status = base + '.png';
+          }
         }
       } catch (e) { console.warn('screenshot failed', c.post_link, e.message.split('\n')[0]); status = null; }
     }
     if (status === null) continue; // try again next time
+    if (c._redo && !/\.png$/.test(status)) continue;
     if (await store(base + '.json', Buffer.from(recText), 'application/json', c, 'Saved record: ' + desc + '. Record SHA-256 ' + c.record_sha256)) records++;
     if (!DRY) await s.from('piracy_captures').update({ screenshot_path: status }).eq('post_link', c.post_link);
   }
@@ -143,8 +255,20 @@ try {
   for (const q of queue) {
     const type = tgLinkType(q.link);
     let result = 'failed', path = null;
-    if (type === 'private') result = 'private';
-    else {
+    if (type === 'private') {
+      result = 'private';
+      try {
+        const shot = await tgWebShot(q.link, ['Captured ' + ist(new Date()) + ' by TAAI in Telegram Web from ' + q.link].concat(q.reason === 'still_up' ? ['Still up after the takedown notice' + (q.report_date ? ' of ' + q.report_date : '') + '.'] : []));
+        if (shot) {
+          const slug = q.link.replace(/^https:\/\/t\.me\//, '').replace(/[^\w+-]+/g, '-').slice(0, 80);
+          path = `Requested captures/${day}_${slug}${q.reason === 'still_up' ? '_still-up' : ''}.png`;
+          const stored = await store(path, shot.buf, 'image/png', { channel_title: '', channel_link: q.link, post_link: q.link }, (q.reason === 'still_up' ? 'Still up: ' : 'Capture: ') + 'private Telegram post (Telegram Web' + (shot.exact ? '' : ', chat view around the post') + ')', {
+            network: 'Requested captures', links: q.link, target: q.link.replace(/^https:\/\/t\.me\//, ''), report: q.report_n ? { n: q.report_n, iso: q.report_date || null } : undefined,
+          });
+          if (stored || have.has(path)) { result = 'captured'; shots++; }
+        }
+      } catch (e) { console.warn('Telegram Web capture failed', q.link, e.message.split('\n')[0]); }
+    } else {
       const chk = await checkTgLink(q.link, null, 15000);
       if (chk.status === 'removed') result = 'gone';
       else if (chk.status === 'up' || chk.status === 'moved') {
@@ -180,6 +304,7 @@ try {
   }
 } finally {
   await browser.close();
+  if (tgw) await tgw.ctx.close();
 }
 if (!DRY && (shots || records)) await saveFingerprintsToDrive(manifest.files);
 console.log(`done: ${shots} screenshots, ${records} records stored (${todo.length} saved posts, ${queue.length} requested links)`);

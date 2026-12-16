@@ -158,8 +158,11 @@ async function checkLinks(s, who, body) {
 async function queueLinks(s, who, body) {
   const links = cleanLinks(body.links, 40);
   const reason = ['manual', 'missing'].includes(body.reason) ? body.reason : 'manual';
-  const priv = links.filter(l => tgLinkType(l) === 'private');
-  const pub = links.filter(l => tgLinkType(l) !== 'private');
+  // Private posts (t.me/c/<id>/<post>) are taken in Telegram Web by the
+  // capture script (2026-12-16); invite links still can't be captured.
+  const postOk = l => /^https:\/\/t\.me\/c\/\d+\/\d+/.test(l);
+  const priv = links.filter(l => tgLinkType(l) === 'private' && !postOk(l));
+  const pub = links.filter(l => tgLinkType(l) !== 'private' || postOk(l));
   let added = [];
   if (pub.length) {
     const { data: open, error } = await s.from(QUEUE).select('link').in('link', pub).is('done_at', null);

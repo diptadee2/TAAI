@@ -9788,6 +9788,8 @@
   function evOpenQueue() { return state.piracy.ev.queue.filter(function (q) { return !q.done_at; }); }
   function evQueueFor(link) { var k = pirKey(link); return state.piracy.ev.queue.filter(function (q) { return pirKey(q.link) === k; }); }
   function evPublicLinks(r) { return (r.all || []).filter(function (l) { return pirType(l) !== 'private'; }); }
+  // Links the capture script can screenshot: public ones, and private posts through Telegram Web.
+  function evCapLinks(r) { return (r.all || []).filter(function (l) { return pirType(l) !== 'private' || /^https:\/\/t\.me\/c\/\d+\/\d+/.test(l); }); }
   function evHistoryText(st) {
     var h = (st && st.history) || [];
     if (h.length < 2) return '';
@@ -10032,14 +10034,14 @@
               '</li>';
           }).join('') + '</ul>' : '') +
           '<div class="ev-actions ev-rep-actions">' +
-            (pub.length ? '<button type="button" class="btn btn-small js-ev-check" data-n="' + r.n + '"' + (ev.busy || !ev.checksReady ? ' disabled' : '') + '>Still up? Check now</button>' +
-              '<button type="button" class="btn btn-small js-ev-capture" data-n="' + r.n + '"' + (ev.busy || !ev.queueReady ? ' disabled' : '') + '>📸 Capture now</button>' : '') +
+            (pub.length ? '<button type="button" class="btn btn-small js-ev-check" data-n="' + r.n + '"' + (ev.busy || !ev.checksReady ? ' disabled' : '') + '>Still up? Check now</button>' : '') +
+            (evCapLinks(r).length ? '<button type="button" class="btn btn-small js-ev-capture" data-n="' + r.n + '"' + (ev.busy || !ev.queueReady ? ' disabled' : '') + '>📸 Capture now</button>' : '') +
             '<button type="button" class="btn btn-small js-ev-add" data-n="' + r.n + '"' + (ev.busy || !ev.driveReady ? ' disabled' : '') + '>+ Add evidence</button>' +
             '<button type="button" class="btn btn-small js-ev-rep-dl" data-n="' + r.n + '">⬇ Report summary (text)</button>' +
             (r.all && r.all.length ? '<button type="button" class="btn btn-small js-ev-to-log" data-n="' + r.n + '">Open in Log</button>' : '') +
             (r.all && r.all.some(evNetKey) ? '<button type="button" class="btn btn-small js-ev-to-net" data-n="' + r.n + '">Open in Network</button>' : '') +
           '</div>' +
-          (cards ? '<div class="ev-grid ev-grid-flush">' + cards + '</div>' : '<div class="field-hint">No screenshot in storage matches this report.' + (pub.length ? ' "Capture now" queues its public links for the capture script; private ones need a screenshot by hand ("Add evidence").' : '') + '</div>') +
+          (cards ? '<div class="ev-grid ev-grid-flush">' + cards + '</div>' : '<div class="field-hint">No screenshot in storage matches this report.' + (evCapLinks(r).length ? ' "Capture now" queues its links for the capture script (private posts are taken in Telegram Web once it is logged in); invite links need a screenshot by hand ("Add evidence").' : '') + '</div>') +
         '</div>' +
       '</details>';
     }).join('') + '</div>';
@@ -10090,7 +10092,7 @@
     }).catch(function (err) { ev.busy = null; evProgress(''); ev.err = err.message; render(); });
   }
   function evQueueCapture(r) {
-    var ev = state.piracy.ev, links = evPublicLinks(r);
+    var ev = state.piracy.ev, links = evCapLinks(r);
     ev.busy = 'queue'; ev.msg = null; ev.err = null; render();
     return api('/team-piracy-evidence', { method: 'POST', body: JSON.stringify({ action: 'queue', links: links, report_n: r.n, report_date: r.iso, reason: r.files.length ? 'manual' : 'missing' }) }).then(function (res) {
       (res.added || []).forEach(function (q) { ev.queue.unshift(q); });
