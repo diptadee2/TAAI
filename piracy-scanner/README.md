@@ -11,8 +11,9 @@ It runs once a day on GitHub Actions, logged into a spare account.
 
 - **From a computer, by hand (simplest).** Double-click
   `run-scanner.command` on a Mac once or twice a week. Setup below.
-- **Automatically every day on GitHub Actions** (free, no computer needed).
-  Setup further down. Skipped quietly until its secrets are added.
+- **On GitHub Actions, from the "Scan for pirated content" button** in
+  /team > Piracy (or GitHub's "Run workflow"). Runs only when started; no
+  schedule. Setup further down. Skipped until its secrets are added.
 
 ## Run it from a Mac
 
@@ -44,9 +45,11 @@ private: together they are a login to the spare account.
    `supabase/schema.sql`) run once.
 
 No server: it runs on GitHub Actions (free), from
-`.github/workflows/piracy-scanner.yml`, every day at 07:30 IST.
+`.github/workflows/piracy-scanner.yml`, only when started by hand (scans are
+manual since 14 Dec 2026). Each run tells /team how it ended (Overview warns
+about a failed run, e.g. an expired Telegram login).
 
-## Daily on GitHub Actions instead (optional)
+## On GitHub Actions instead (optional)
 
 1. **Log in once on any computer**, with the spare phone nearby:
    ```bash

@@ -62,7 +62,7 @@ export async function loadBrand(supabase) {
 export function evidencePrefixes(b) {
   return [`${b.name} in the channel`, ...b.people.map(p => `${p} in the channel`), `Posts mention ${b.name}`,
     `Sale or price post mentioning ${b.name}`, `${b.name} course or lesson titles`, `Same file as a ${b.name} file`,
-    `${b.lms_name} file names with ${b.name}`];
+    `${b.lms_name} file names with ${b.name}`, `${b.name} name or watermark in a picture`];
 }
 
 export function ownKeys(b) {

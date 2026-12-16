@@ -120,6 +120,14 @@ MAX_ADMIN_GROUPS = 15      # suspect groups whose admin list is read per run
 MAX_PEOPLE_LOOKUPS = 15    # admins / uploaders looked up (bio, personal channel, namesakes)
 MAX_THUMBS = 40            # video thumbnails read for credits per run
 THUMB_MODEL = "claude-haiku-5-5"
+# Pictures (2026-12-17): photos and file thumbnails in suspicious channels whose
+# text never names the brand are shown to Claude Haiku, which says whether the
+# brand's name, people or watermark is visible. Small: at most 4 per channel and
+# MAX_PICS per run (a few cents), on this computer or GitHub, never on Netlify.
+MAX_PICS = 40
+MAX_PICS_PER_CHANNEL = 4
+MAX_PIC_BYTES = 450_000
+PICS = {"checked": 0, "seen": 0, "channels": 0}
 ANTHROPIC_KEY = None       # set after .env is loaded
 
 CREDIT_WORDS = r"(?:credits?|ripped\s+by|rip\s+by|uploaded\s+by|upload\s+by|leaked\s+by|courtesy|shared\s+by|provided\s+by)"
@@ -613,7 +621,7 @@ def evidence_prefixes(b):
     name = b["name"]
     return tuple([f"{name} in the channel"] + [f"{p} in the channel" for p in b["people"]] + [
         f"Posts mention {name}", f"Sale or price post mentioning {name}", f"{name} course or lesson titles",
-        f"Same file as a {name} file", f"{b['lms_name']} file names with {name}"])
+        f"Same file as a {name} file", f"{b['lms_name']} file names with {name}", f"{name} name or watermark in a picture"])
 
 
 def load_official(db):
@@ -993,6 +1001,62 @@ THUMB_PROMPT = (
 )
 
 
+def pic_prompt():
+    names = list(dict.fromkeys([B] + list(BRAND.get("aliases") or []) + [BRAND.get("full_name") or ""] + list(BRAND.get("people") or []) + list(LMS_MARKS)))
+    names = [n for n in names if n]
+    return ("These images come from Telegram channels that may share pirated online courses. For each image, say whether it "
+            "visibly shows any of these names, logos or watermarks: " + ", ".join(names) + ". Copy the exact words you can read that "
+            "contain one of them (a watermark, a slide title, a logo, a name on screen). Do not guess; seen is false when none is clearly visible. "
+            'Answer with JSON only: [{"i": 1, "seen": false, "text": ""}]')
+
+
+async def brand_in_pictures(client, msgs):
+    """[(message, words seen)] for the pictures that show the brand. Claude's
+    answer only counts when the words it read really name the brand."""
+    import anthropic, base64
+    imgs = []
+    for m in msgs:
+        if PICS["checked"] >= MAX_PICS:
+            break
+        try:
+            data = await call(client.download_media, m, file=bytes, thumb=-1)
+        except Stop:
+            raise
+        except Exception:
+            continue
+        if not data or len(data) < 500 or len(data) > MAX_PIC_BYTES:
+            continue
+        mt = "image/png" if data[:4] == b"\x89PNG" else "image/webp" if data[8:12] == b"WEBP" else "image/jpeg"
+        imgs.append((m, data, mt))
+        PICS["checked"] += 1
+    if not imgs:
+        return []
+    content = []
+    for j, (_, data, mt) in enumerate(imgs, 1):
+        content.append({"type": "text", "text": f"Image {j}:"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": base64.b64encode(data).decode()}})
+    content.append({"type": "text", "text": pic_prompt()})
+    try:
+        ai = anthropic.AsyncAnthropic(api_key=ANTHROPIC_KEY)
+        r = await ai.messages.create(model=THUMB_MODEL, max_tokens=800, messages=[{"role": "user", "content": content}])
+        text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+        items = json.loads(text[text.find("["): text.rfind("]") + 1])
+    except Exception as e:
+        print("picture reading failed:", type(e).__name__)
+        return []
+    out = []
+    for it in items if isinstance(items, list) else []:
+        try:
+            m = imgs[int(it.get("i")) - 1][0]
+        except Exception:
+            continue
+        words = str(it.get("text") or "")[:200]
+        if it.get("seen") and (mentions_taai(words) or mentions_manoj(words) or has_lms_mark(words)):
+            out.append((m, words))
+    PICS["seen"] += len(out)
+    return out
+
+
 async def read_thumbnails(client, thumbs, note_node, note_edge):
     """Small video thumbnails, 8 per Claude request (Haiku, cheap)."""
     import anthropic, base64
@@ -1198,7 +1262,7 @@ async def scan():
     own_domains = tuple({re.sub(r"^www\.", "", re.sub(r"^https?://", "", str(v or "")).split("/")[0].split("@")[-1]).lower()
                          for v in (BRAND.get("website"), BRAND.get("platform_url"), BRAND.get("email")) if v} - {""})
     watch_due_total = watch_done = 0
-    STRONG = (f"Same file as a {B} file", f"{LMS} file names", "Sale or price post", "Private invite link whose name mentions")
+    STRONG = (f"Same file as a {B} file", f"{LMS} file names", "Sale or price post", "Private invite link whose name mentions", f"{B} name or watermark in a picture")
 
     def save_radar():
         """Watch list, changes, payments, network additions and triage, after a run."""
@@ -1801,6 +1865,24 @@ async def scan():
                 if taai:
                     reasons.append(f"Posts mention {B}")
 
+            # Pictures: a suspicious channel whose text never names the brand may
+            # still show it on screen (watermark, slide, thumbnail).
+            text_evidence = any(r.startswith((f"Posts mention {B}", f"{LMS} file names", f"Same file as a {B} file")) for r in reasons)
+            if ANTHROPIC_KEY and not text_evidence and me not in cleared and PICS["checked"] < MAX_PICS and \
+                    (score > 0 or me in pirates or hub or hit_courses):
+                pics = [m for m in uniq.values() if getattr(m, "photo", None) or (m.file and getattr(getattr(m, "document", None), "thumbs", None))]
+                pics = sorted(pics, key=lambda m: (not m.file, -(m.id or 0)))[:MAX_PICS_PER_CHANNEL]
+                if pics:
+                    PICS["channels"] += 1
+                    for m, words in await brand_in_pictures(client, pics):
+                        reasons.append(f"{B} name or watermark in a picture: \"{words[:60]}\"")
+                        if len(samples) < 6:
+                            samples.append(f"{link}/{m.id}")
+                            sample_msgs.append(m)
+                        if len(evidence_msgs) < MAX_EVIDENCE_POSTS:
+                            evidence_msgs.append(m)
+            if any(r.startswith(f"{B} name or watermark in a picture") for r in reasons):
+                score += 4
             if n_requests:
                 reasons.append(f"Students ask for {B} courses here ({n_requests} request{'s' if n_requests != 1 else ''})")  # context, no score
             if any(f"Posts mention {B}" == r for r in reasons):
@@ -2153,7 +2235,7 @@ async def scan():
             "post_searches": post_searches, "term_stats": term_stats,
             "report": {"v": 1, "brand": B, "channels": rows[:400], "unread": unread, "unread_count": len(queue), "stop": stop_reason,
                        "calls": CALLS["n"], "preview": dict(PREVIEW), "deep_reads": deep_reads,
-                       "captures": len(captures), "clouds": len(clouds), "network": {"nodes": len(nodes), "edges": len(edges)},
+                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "network": {"nodes": len(nodes), "edges": len(edges)},
                        **radar},
         })
         await client.disconnect()

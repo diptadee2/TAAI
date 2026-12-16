@@ -10890,6 +10890,7 @@
           '</details>';
         var extra = [];
         if (rep.payments && !rep.payments.qr_on) extra.push('payment QR codes not read (opencv not installed for the scanner)');
+        if (rep.pictures && rep.pictures.checked) extra.push(rep.pictures.checked + ' picture' + (rep.pictures.checked === 1 ? '' : 's') + ' read in ' + rep.pictures.channels + ' channel' + (rep.pictures.channels === 1 ? '' : 's') + ' without ' + pirB().name + ' in their text, ' + rep.pictures.seen + ' showed ' + pirB().name);
         if (rep.set_aside && rep.set_aside.length) extra.push(rep.set_aside.length + ' weak finds set aside');
         if (rep.held && rep.held.length) extra.push(rep.held.length + ' new finds put on hold (tied to an investigation)');
         if (rep.network_adds && rep.network_adds.length) extra.push(rep.network_adds.length + ' payment details added to networks: ' + rep.network_adds.map(function (a) { return a.value + ' to ' + a.network; }).join(', '));
@@ -11603,7 +11604,7 @@
 
   // Strong = the brand's own files or a sale post (shared by Found and the Today strip).
   function pirIsStrong(c) {
-    var STRONG = [pirB().name ? 'Same file as a ' + pirB().name + ' file' : null, (pirB().lms_name || 'Learnyst') + ' file names', 'Sale or price post', 'Private invite link whose name mentions'].filter(Boolean);
+    var STRONG = [pirB().name ? 'Same file as a ' + pirB().name + ' file' : null, (pirB().lms_name || 'Learnyst') + ' file names', 'Sale or price post', 'Private invite link whose name mentions', pirB().name + ' name or watermark in a picture'].filter(Boolean);
     return (Array.isArray(c.reasons) ? c.reasons : []).some(function (r) { return STRONG.some(function (t) { return String(r).indexOf(t) === 0; }); });
   }
   // Scanner reasons name private invites and people by raw ids (invite:AbC.., user:123..):
