@@ -4636,6 +4636,25 @@ html body .nav-logo::after { background: #F3EFFF !important; -webkit-backdrop-fi
 html body main .courses-chat-footer a { display: inline-flex !important; align-items: center; gap: 5px; border-bottom: 0 !important; text-decoration: none !important; }
 html body main .courses-chat-footer a .mail-us-t { border-bottom: 2px solid var(--nb-ink); line-height: 1.25; }
 </style>
+<style>
+  /* Project map (2026-12-16, "a mix of round corner cards"): subject,
+     stage and detail cards rounded; labels, "builds on" tags, project
+     counts, icon boxes and the subject chips in the panel stay square.
+     Rounded cards here don't animate transform or box-shadow (Chromium
+     leak), so stages fade colour only and the panel fades in. */
+  html body main .pmap .pmap-subject:not(#_) { border-radius: 14px !important; }
+  html body main .pmap .pmap-stage:not(#_) { border-radius: 16px !important; transition: background-color .2s !important; }
+  html body main .pmap .pmap-detail:not(#_) { border-radius: 22px !important; }
+  html body main .pmap .pmap-detail.is-sel:not(#_) { animation: pmap-fade .3s ease; }
+  html body main .pmap .pmap-detail-link:not(#_) { border-radius: 12px !important; }
+  @keyframes pmap-fade { from { opacity: 0; } to { opacity: 1; } }
+  @media (max-width: 600px) {
+    html body main .pmap:not(#_) { border-radius: 20px !important; overflow: hidden; }
+    html body main .pmap .pmap-stage:not(#_) { border-radius: 0 !important; }
+    html body main .pmap .pmap-detail:not(#_) { border-radius: 0 !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { html body main .pmap .pmap-detail.is-sel:not(#_) { animation: none; } }
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
