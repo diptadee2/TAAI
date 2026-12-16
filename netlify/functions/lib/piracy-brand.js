@@ -9,7 +9,7 @@
 import DEFAULT_BRAND from './piracy-brand-default.json' with { type: 'json' };
 
 export const BRAND_TEXT_FIELDS = ['name', 'full_name', 'owner_name', 'owner_title', 'email', 'notice_to', 'website', 'platform_url', 'content', 'works', 'about', 'address', 'lms_name', 'legal_dept', 'legal_tagline', 'logo', 'legal_course', 'legal_course_desc', 'legal_fee'];
-export const BRAND_LIST_FIELDS = ['aliases', 'people', 'context_words', 'course_titles', 'file_words', 'lms_marks', 'price_hints', 'own_channels', 'search_terms', 'other_brands'];
+export const BRAND_LIST_FIELDS = ['aliases', 'people', 'context_words', 'course_titles', 'file_words', 'lms_marks', 'price_hints', 'own_channels', 'search_terms', 'other_brands', 'own_youtube'];
 
 export function brandDefaults() {
   const out = {};

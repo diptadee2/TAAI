@@ -1638,6 +1638,17 @@
   .pir-health-row:not(.bad) { color: var(--muted, #9aa3b2); }
   .pir-auto { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; line-height: 1.45; }
   .pir-auto input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  /* Files and videos elsewhere (2026-12-17) */
+  .fx-groups { display: grid; gap: 12px; }
+  .fx-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .fx-h { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 15px; }
+  .fx-list { list-style: none; margin: 10px 0; padding: 0; }
+  .fx-list li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+  .fx-main { display: grid; min-width: 0; gap: 2px; }
+  .fx-main a { overflow-wrap: anywhere; }
+  .fx-x { display: flex; gap: 12px; flex: none; }
+  .fx-btns { flex-wrap: wrap; }
+  @media (max-width: 600px) { .fx-list li { flex-direction: column; gap: 4px; } }
   /* Money trail table stacks as cards on phones (2026-12-17) */
   @media (max-width: 640px) {
     .pir-money-table thead { display: none; }

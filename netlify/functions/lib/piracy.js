@@ -109,7 +109,9 @@ function kindOfOther(link, platform) {
   return 'file';
 }
 // Default recipient per platform, for the notice record.
-export const PLATFORM_SENT_TO = { telegram: 'grievance-in@telegram.org', gdrive: 'Google copyright form', youtube: 'YouTube copyright form', mega: 'copyright@mega.nz', terabox: 'TeraBox copyright contact', mediafire: 'MediaFire DMCA form', dropbox: 'Dropbox copyright form', pixeldrain: 'Pixeldrain abuse contact', web: 'Site host' };
+// Where a notice for each platform goes (2026-12-17: checked on the hosts' own
+// pages where they could be read; MEGA and TeraBox could not be read).
+export const PLATFORM_SENT_TO = { telegram: 'grievance-in@telegram.org', gdrive: 'Google copyright form', youtube: 'YouTube copyright form', mega: 'MEGA copyright page', terabox: 'TeraBox copyright report', mediafire: 'MediaFire copyright email', dropbox: 'Dropbox copyright form', pixeldrain: 'abuse@pixeldrain.com', web: 'Site host' };
 
 // Non-Telegram register rows: cloud hosts through piracy-cloud.js, YouTube
 // through its public oEmbed lookup (404 / 401 / 403 = removed or private).

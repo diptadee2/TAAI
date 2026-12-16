@@ -303,6 +303,43 @@ export async function handler(event, context) {
     } catch (e) { return json(500, { error: e.message }); }
   }
 
+  // Search YouTube (2026-12-17, register phase 2): videos that may be the
+  // brand's course uploaded by someone else. Manual button only: 3 searches,
+  // about 300 of the 10,000 daily YouTube API units. Nothing is stored; the
+  // team reports from the list and "I sent it" logs them in the register.
+  if (event.httpMethod === 'POST' && body.action === 'yt_search') {
+    const key = process.env.YOUTUBE_API_KEY;
+    if (!key) return json(400, { error: 'YOUTUBE_API_KEY is not set in Netlify' });
+    const { brand } = await loadBrand(supabase);
+    const name = (brand.aliases && brand.aliases[0]) || brand.name;
+    const ctx = (brand.context_words || []).join(' ').toUpperCase() || 'course';
+    const queries = [name + ' ' + ctx, name + ' course', name + ' lecture'];
+    const own = new Set((brand.own_youtube || []).map(x => String(x).trim()));
+    const names = [...new Set([...(brand.aliases || []), brand.name, ...(brand.people || [])].filter(Boolean).map(x => String(x).toLowerCase()))];
+    const found = new Map(); const errors = [];
+    await Promise.all(queries.map(async q => {
+      try {
+        const u = 'https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', q, maxResults: '50', regionCode: 'IN', key });
+        const r = await fetch(u); const d = await r.json();
+        if (!r.ok) throw new Error((d.error && d.error.message) || 'HTTP ' + r.status);
+        for (const it of d.items || []) {
+          const id = it.id && it.id.videoId, sn = it.snippet || {};
+          if (!id || own.has(sn.channelId)) continue;
+          const text = ((sn.title || '') + ' ' + (sn.description || '')).toLowerCase();
+          const hits = names.filter(n => new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(text));
+          if (!hits.length) continue;
+          const x = found.get(id) || { id, url: 'https://www.youtube.com/watch?v=' + id, title: sn.title, channel: sn.channelTitle, channelId: sn.channelId, published: sn.publishedAt, about: (sn.description || '').slice(0, 200), hits, queries: [] };
+          x.queries.push(q); found.set(id, x);
+        }
+      } catch (e) { errors.push(q + ': ' + e.message); }
+    }));
+    const { data: logged } = await supabase.from(PIRACY_TABLE).select('link, status');
+    const inLog = new Map((logged || []).map(r => [r.link, r.status]));
+    const videos = [...found.values()].map(v => Object.assign(v, { logged: inLog.get(v.url) || null })).sort((a, b) => String(b.published).localeCompare(String(a.published)));
+    await piracyAudit(supabase, actorOf(auth), 'youtube_searched', queries.join(' | '), { videos: videos.length, errors: errors.length });
+    return json(200, { videos, queries, errors });
+  }
+
   if (event.httpMethod === 'POST' && body.action === 'check_clouds') {
     try {
       const urls = Array.isArray(body.urls) ? body.urls.filter(u => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, 40) : null;
