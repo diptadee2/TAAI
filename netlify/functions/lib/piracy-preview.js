@@ -170,21 +170,32 @@ export async function tgPost(link) {
 // Same rules as the scanner's message_kind() (piracy-scanner/scanner.py; keep
 // in step): supply (a course file, cloud or bot link, or an offer to sell),
 // promo (only the brand's own links and prices), request (asking for it) or chat.
-const PRICE_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)|\bfee\b|\bprice\b/i;
-const PAY_RE = /\b(dm\s?(me\s)?(for|to\s(buy|get|purchase))|contact\s?(me|for|on|@)|upi|paytm|g\s?pay|phone\s?pe|whatsapp\s?(me|no|number|on)|payment|pay\s?(now|here|via|on))\b/i;
-const OFFER_RE = /\b(for\s?sale|selling|sell\s?(kr|kar|kro|karo|ho)|available\s?(here|now|at|in|with)|buy\s?(now|from|here|it)|lowest\s?price|cheapest|all\s?(courses|batches)\s?(available|at|for)|premium\s?(course|batch)es)\b/i;
+// Hindi / Hinglish (2026-12-16): same lists as scanner.py (OFFER_HI etc.).
+const HI = {
+  OFFER: [String.raw`bech(na|ne|ni|ta|te|ti|unga|enge|o|rahe|raha|rha|rhe|denge|dunga)|bik\s?(raha|rha|rahe|rhe|rahi|rhi)|sast[aei]\s?(me|mein|mai|price|daam|dam|rate)|kam\s?(price|daam|dam|rate|keemat|kimat)\s?(me|mein|mai|pe|par)|aadh[ae]\s?(price|daam|dam|keemat)|half\s?price|(jis(ko|e|ne)|jin(ko|he))\s?(bhi\s)?[^.\n?]{0,40}?\b(chahiye|chaiye|chahie|lena)|lena\s?(ho|hai|h|he)\s?(to|toh|tho)`, "बेच|बिक रह|सस्त|आधे दाम|(जिसको|जिसे|जिनको)[^.\n?]{0,40}चाहिए|लेना हो तो"],
+  PAY: [String.raw`paise\s?(bhej|de|do|daal|dal)\w*|paisa\s?(bhej|de|do)\w*|payment\s?(kar|kr|bhej)\w*|pay\s?(kar|kr)\w*|qr\s?(code\s?)?(scan|bhej)\w*|(lene|kharidne|purchase)\s?(ke\s?liye|keliye|ko|ka)\s?(dm|msg|message|contact|inbox|whatsapp|call)|(dm|msg|message|contact|inbox|whatsapp)\s?(kar|kr)\w*\s?(lene|kharidne)`, "पैसे भेज|पेमेंट|भुगतान|यूपीआई|पेटीएम|फोनपे|गूगल पे|क्यूआर"],
+  CONTACT: [String.raw`(dm|msg|message|inbox|contact|whatsapp|call|ping)\s?(kar|kr|kijiye|karein|karen)\w*|personal\s?(me|mein|mai|pe|par)|baat\s?(kar|kr)\w*|number\s?(do|de|par|pe|bhej)\w*|sampark`, "मैसेज|संपर्क|डीएम|इनबॉक्स|व्हाट्सएप|कॉल कर|बात कर"],
+  MONEY: [String.raw`paise|paisa|rupaye|rupay|rupiye|rupees?|kharid\w*|bech\w*|payment\s?(kar|kr)\w*`, "पैसे|रुपये|रुपए|खरीद|बेच|पेमेंट|यूपीआई"],
+  PRICE: [String.raw`rupaye|rupay|rupiye|rupees?|daam|keemat|kimat`, "रुपये|रुपए|कीमत|दाम|फीस"],
+  TESTI: [String.raw`shukriya|dhanyavaa?d|dhanyawaa?d|(select|clear|qualify)\s?ho\s?(gaya|gayi|gya|gyi)|rank\s?(aayi|ayi|aai|aaya|aya)`, "धन्यवाद|शुक्रिया|सिलेक्ट हो|क्लियर हो|रैंक आ"],
+};
+const SELL_RE = new RegExp('\\b(?:' + HI.OFFER[0] + ')\\b|' + HI.OFFER[1], 'i'); // see SELL_RE in scanner.py
+const withHi = (rx, [hi, deva]) => new RegExp(rx.source + '|\\b(?:' + hi + ')\\b|' + deva, rx.flags);
+const PRICE_RE = withHi(/(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)|\bfee\b|\bprice\b/i, HI.PRICE);
+const PAY_RE = withHi(/\b(dm\s?(me\s)?(for|to\s(buy|get|purchase))|contact\s?(me|for|on|@)|upi|paytm|g\s?pay|phone\s?pe|whatsapp\s?(me|no|number|on)|payment|pay\s?(now|here|via|on))\b/i, HI.PAY);
+const OFFER_RE = withHi(/\b(for\s?sale|selling|sell\s?(kr|kar|kro|karo|ho)|available\s?(here|now|at|in|with)|buy\s?(now|from|here|it)|lowest\s?price|cheapest|all\s?(courses|batches)\s?(available|at|for)|premium\s?(course|batch)es)\b/i, [HI.OFFER[0] + String.raw`|available\s?(hai|h|he)`, HI.OFFER[1] + '|उपलब्ध है']);
 const REQUEST_RE = new RegExp('\\b(any\\s?one|anybody|someone|somebody|koi|kisi|kis\\s?ke)\\b[^.\\n]{0,60}\\b(have|has|got|share|send|paas|pass|hai|he|h|dedo|de\\s?do|bhej)\\b'
   + '|\\b(need|needed|i\\s?want|chahiye|chaiye|chahie|chaahiye|milega|milegi|mil\\s?jayega|mil\\s?sakta|bhej\\s?do|bhejo|bhej\\s?dena|send\\s?(me|pls|plz|please)'
   + '|share\\s?(pls|plz|please|kr|kar|karo|krdo|kardo|kro)|(pls|plz|please)\\s?(share|send|dm|provide|help)|dm\\s?(me\\s)?(pls|plz|please)|link\\s?(do|dedo|de\\s?do|pls|plz|chahiye|send)'
   + '|is\\s?there\\s?any|does\\s?any|do\\s?you\\s?have|kya\\s?(kisi|koi)|where\\s?(can|to)\\s?(i\\s)?(get|find|buy))\\b', 'i');
-const AMOUNT_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)/i;
+const AMOUNT_RE = new RegExp(/(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)/i.source + '|\\d\\s?(rupaye|rupay|rupiye|rupees?|रुपये|रुपए|रु)|रु\\.?\\s?\\d', 'i');
 const ASK_PRICE_RE = /\b(what'?s|what\s?is|how\s?much|kitne\s?(ka|ki|ke|me|mein)|kitna|price\s?(kya|kitna|\?)|fees?\s?(kya|kitni|\?))/i;
 const CLOUD_RE = /https?:\/\/(?:www\.)?((?:drive|docs)\.google\.com|mega\.nz|mega\.co\.nz|(?:[\w-]+\.)?\w*terabox\w*\.com|terasharelink\.com|1024tera\.com|(?:[\w-]+\.)?mediafire\.com|(?:www\.)?dropbox\.com|onedrive\.live\.com|1drv\.ms|gofile\.io|pixeldrain\.com|(?:[\w-]+\.)?diskwala\.com|(?:[\w-]+\.)?streamtape\.com|(?:[\w-]+\.)?doodstream\.com)\//i;
 // Official links (2026-12-16): same rule as official_promo() in scanner.py.
 // brand.official = { domains, amounts } (officialOf). Pirates take payment in
 // private chat, so a "message me" cue or a price that isn't the brand's next to
 // the official link still counts as a sale.
-const CONTACT_RE = /\b(dm|d\.m|pm|inbox|ib|msg|ping|text\s?me|message\s?me|contact|whatsapp|wa\.me|call\s?me|reach\s?me|interested)\b/i;
+const CONTACT_RE = withHi(/\b(dm|d\.m|pm|inbox|ib|msg|ping|text\s?me|message\s?me|contact|whatsapp|wa\.me|call\s?me|reach\s?me|interested)\b/i, HI.CONTACT);
 const PHONE_RE = /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
 const AT_RE = /(?<![\w@])@([A-Za-z0-9_]{5,32})/g;
 const TME_NAME_RE = /(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z0-9_]{5,32})/gi;
@@ -193,6 +204,9 @@ const AMOUNT_RES = [
   /(\d[\d,]*(?:\.\d+)?)\s?(k)\b/gi,
   /(\d[\d,]*(?:\.\d+)?)()\s?(?:₹|\/-|\brs\b|\binr\b|\bonly\b)/gi,
   /(?:\b(?:just|only|at|for|price|fees?)|@)\s?(\d[\d,]{2,}(?:\.\d+)?)\s?(k)?/gi,
+  /(\d[\d,]*(?:\.\d+)?)()\s?(?:rupaye|rupay|rupiye|rupees?|रुपये|रुपए|रु)/gi,
+  /(?:\b(?:sirf|bas|matra|keval|kewal)|सिर्फ|मात्र|केवल)\s?(\d[\d,]{2,}(?:\.\d+)?)\s?(k)?/gi,
+  /(\d[\d,]{2,}(?:\.\d+)?)()\s?(?:(?:me|mein|mai|m)\b|में)/gi,
 ];
 export function amountsIn(text) {
   const out = new Map();
@@ -222,15 +236,15 @@ function officialPromo(text, brand) {
   const names = [...text.matchAll(TME_NAME_RE)].map(m => m[1].toLowerCase());
   const ats = [...text.matchAll(AT_RE)].map(m => m[1].toLowerCase());
   if (!o.domains.some(d => low.includes(d)) && ![...names, ...ats].some(n => o.own.includes(n))) return null;
-  if (CONTACT_RE.test(text) || PHONE_RE.test(text)) return null;
-  if (ats.some(n => !o.own.includes(n) && !n.endsWith('bot'))) return null;
+  if (CONTACT_RE.test(text) || PHONE_RE.test(text)) return 'sale'; // outside the own channels a "message me" cue is a reseller
+  if (ats.some(n => !o.own.includes(n) && !n.endsWith('bot'))) return 'sale';
   const ok = v => o.amounts.some(a => Math.abs(v - a) <= Math.max(50, a * 0.03));
   return amountsIn(text).every(ok) ? 'promo' : 'sale';
 }
 // Students (2026-12-16): same as TESTI_RE in scanner.py. Outside the brand's own
 // channels the official link is mostly students sharing results or testimonials.
-const MONEY_RE = /\b(upi|paytm|g\s?pay|phone\s?pe|payment|pay\s?(now|here|via|on)|buy|purchase)\b/i;
-const TESTI_RE = /\b(air\s?\d|all\s?india\s?rank|rank(ed)?\s?\d|\d+\s?marks|scored|cleared|qualified|selected|got\s+(into|admission|a\s?call)|thank(s|\s?you|ful)|grateful|testimonial|my\s+(result|journey|experience)|mentors?|helped\s+me)\b/i;
+const MONEY_RE = withHi(/\b(upi|paytm|g\s?pay|phone\s?pe|payment|pay\s?(now|here|via|on)|buy|purchase)\b/i, HI.MONEY);
+const TESTI_RE = withHi(/\b(air\s?\d|all\s?india\s?rank|rank(ed)?\s?\d|\d+\s?marks|scored|cleared|qualified|selected|got\s+(into|admission|a\s?call)|thank(s|\s?you|ful)|grateful|testimonial|my\s+(result|journey|experience)|mentors?|helped\s+me)\b/i, HI.TESTI);
 const officialAmountsOnly = (text, brand) => { const o = brand.official; if (!o) return !amountsIn(text).length; return amountsIn(text).every(v => o.amounts.some(a => Math.abs(v - a) <= Math.max(50, a * 0.03))); };
 const COURSE_EXT = /\.(mp4|mkv|mov|avi|webm|pdf|zip|rar|7z|pptx?)\b/i;
 export function postKind(post, brand) {
@@ -242,7 +256,7 @@ export function postKind(post, brand) {
   const official = officialPromo(text, brand);
   if (official) return official === 'promo' ? 'promo' : 'supply';
   const words = text.replace(/https?:\/\/\S+/g, ' ');
-  if (!AMOUNT_RE.test(text) && (REQUEST_RE.test(words) || ASK_PRICE_RE.test(words) || words.includes('?'))) return 'request';
+  if (!AMOUNT_RE.test(text) && !SELL_RE.test(words) && (REQUEST_RE.test(words) || ASK_PRICE_RE.test(words) || words.includes('?'))) return 'request';
   const hints = (brand.price_hints || []).filter(Boolean);
   if (OFFER_RE.test(text) || PRICE_RE.test(text) || hints.some(h => text.toLowerCase().includes(String(h).toLowerCase())) || (MONEY_RE.test(text) && /\b[1-9]\d{2,5}\b|\d\s?k\b/i.test(text))) return 'supply';
   if (/(?:t\.me\/|@)[A-Za-z0-9_]{2,}bot\b/i.test(text)) return 'supply';

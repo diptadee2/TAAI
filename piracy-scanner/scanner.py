@@ -268,6 +268,46 @@ def amounts_in(text):
 MONEY_RE = re.compile(r"\b(upi|paytm|g\s?pay|phone\s?pe|payment|pay\s?(now|here|via|on)|buy|purchase)\b", re.I)
 TESTI_RE = re.compile(r"\b(air\s?\d|all\s?india\s?rank|rank(ed)?\s?\d|\d+\s?marks|scored|cleared|qualified|selected|got\s+(into|admission|a\s?call)|thank(s|\s?you|ful)|grateful|testimonial|my\s+(result|journey|experience)|mentors?|helped\s+me)\b", re.I)
 
+# Hindi / Hinglish (2026-12-16, "sale can also be in hindi or hinglish"): the same
+# sale, payment, contact, price and thanks checks also match Hinglish ("bech rahe",
+# "sasta milega", "jisko chahiye dm karo", "paise bhejo", "499 rupaye") and
+# Devanagari ("बेच", "पैसे भेजो", "मैसेज करो"). Same lists in lib/piracy-preview.js.
+OFFER_HI = r"bech(na|ne|ni|ta|te|ti|unga|enge|o|rahe|raha|rha|rhe|denge|dunga)|bik\s?(raha|rha|rahe|rhe|rahi|rhi)|sast[aei]\s?(me|mein|mai|price|daam|dam|rate)|kam\s?(price|daam|dam|rate|keemat|kimat)\s?(me|mein|mai|pe|par)|aadh[ae]\s?(price|daam|dam|keemat)|half\s?price|(jis(ko|e|ne)|jin(ko|he))\s?(bhi\s)?[^.\n?]{0,40}?\b(chahiye|chaiye|chahie|lena)|lena\s?(ho|hai|h|he)\s?(to|toh|tho)"
+OFFER_DEVA = "बेच|बिक रह|सस्त|आधे दाम|(जिसको|जिसे|जिनको)[^.\n?]{0,40}चाहिए|लेना हो तो"
+PAY_HI = r"paise\s?(bhej|de|do|daal|dal)\w*|paisa\s?(bhej|de|do)\w*|payment\s?(kar|kr|bhej)\w*|pay\s?(kar|kr)\w*|qr\s?(code\s?)?(scan|bhej)\w*|(lene|kharidne|purchase)\s?(ke\s?liye|keliye|ko|ka)\s?(dm|msg|message|contact|inbox|whatsapp|call)|(dm|msg|message|contact|inbox|whatsapp)\s?(kar|kr)\w*\s?(lene|kharidne)"
+PAY_DEVA = "पैसे भेज|पेमेंट|भुगतान|यूपीआई|पेटीएम|फोनपे|गूगल पे|क्यूआर"
+CONTACT_HI = r"(dm|msg|message|inbox|contact|whatsapp|call|ping)\s?(kar|kr|kijiye|karein|karen)\w*|personal\s?(me|mein|mai|pe|par)|baat\s?(kar|kr)\w*|number\s?(do|de|par|pe|bhej)\w*|sampark"
+CONTACT_DEVA = "मैसेज|संपर्क|डीएम|इनबॉक्स|व्हाट्सएप|कॉल कर|बात कर"
+MONEY_HI = r"paise|paisa|rupaye|rupay|rupiye|rupees?|kharid\w*|bech\w*|payment\s?(kar|kr)\w*"
+MONEY_DEVA = "पैसे|रुपये|रुपए|खरीद|बेच|पेमेंट|यूपीआई"
+PRICE_HI = r"rupaye|rupay|rupiye|rupees?|daam|keemat|kimat"
+PRICE_DEVA = "रुपये|रुपए|कीमत|दाम|फीस"
+TESTI_HI = r"shukriya|dhanyavaa?d|dhanyawaa?d|(select|clear|qualify)\s?ho\s?(gaya|gayi|gya|gyi)|rank\s?(aayi|ayi|aai|aaya|aya)"
+TESTI_DEVA = "धन्यवाद|शुक्रिया|सिलेक्ट हो|क्लियर हो|रैंक आ"
+PAYW_HI = r"paise|paisa|bhejo|bhej\s?do|kharid\w*"
+PAYW_DEVA = "पैसे|भेजो|पेमेंट|खरीद"
+
+
+def _with_hi(rx, hi, deva):
+    return re.compile(rx.pattern + r"|\b(?:" + hi + r")\b|" + deva, re.I)
+
+
+# SELL_RE: Hinglish offers that outrank request words ("jisko chahiye dm karo" is a seller,
+# though "chahiye" alone is someone asking). "available hai" stays out: "available hai?" asks.
+SELL_RE = re.compile(r"\b(?:" + OFFER_HI + r")\b|" + OFFER_DEVA, re.I)
+OFFER_RE = _with_hi(OFFER_RE, OFFER_HI + r"|available\s?(hai|h|he)", OFFER_DEVA + "|उपलब्ध है")
+PAY_RE = _with_hi(PAY_RE, PAY_HI, PAY_DEVA)
+CONTACT_RE = _with_hi(CONTACT_RE, CONTACT_HI, CONTACT_DEVA)
+MONEY_RE = _with_hi(MONEY_RE, MONEY_HI, MONEY_DEVA)
+PRICE_RE = _with_hi(PRICE_RE, PRICE_HI, PRICE_DEVA)
+TESTI_RE = _with_hi(TESTI_RE, TESTI_HI, TESTI_DEVA)
+AMOUNT_RE = re.compile(AMOUNT_RE.pattern + r"|\d\s?(rupaye|rupay|rupiye|rupees?|रुपये|रुपए|रु)|रु\.?\s?\d", re.I)
+AMOUNT_RES = AMOUNT_RES + (
+    re.compile(r"(\d[\d,]*(?:\.\d+)?)()\s?(?:rupaye|rupay|rupiye|rupees?|रुपये|रुपए|रु)", re.I),
+    re.compile(r"(?:\b(?:sirf|bas|matra|keval|kewal)|सिर्फ|मात्र|केवल)\s?(\d[\d,]{2,}(?:\.\d+)?)\s?(k)?", re.I),
+    re.compile(r"(\d[\d,]{2,}(?:\.\d+)?)()\s?(?:(?:me|mein|mai|m)\b|में)", re.I),
+)
+
 
 def official_amount(v):
     return any(abs(v - o) <= max(50, o * 0.03) for o in OFFICIAL_AMOUNTS)
@@ -282,10 +322,13 @@ def official_promo(text, links):
     own += [n for n in links if n.lower() in OWN_USERNAMES]
     if not own:
         return None
+    # Promotion only happens in the brand's own channels (2026-12-16): elsewhere the
+    # official link with a "message me" cue is a reseller (students were let through
+    # earlier by TESTI_RE).
     if CONTACT_RE.search(text) or PHONE_RE.search(text):
-        return None
+        return "sale"
     if any(n.lower() not in OWN_USERNAMES and not n.lower().endswith("bot") for n in AT_RE.findall(text)):
-        return None
+        return "sale"
     return "promo" if all(official_amount(v) for v in amounts_in(text)) else "sale"
 
 
@@ -306,7 +349,7 @@ def message_kind(m):
     if official:
         return "promo" if official == "promo" else "supply"
     words = re.sub(r"https?://\S+", " ", text)   # a "?" inside a link isn't a question (2026-12-16)
-    if not AMOUNT_RE.search(text) and (REQUEST_RE.search(words) or ASK_PRICE_RE.search(words) or "?" in words):
+    if not AMOUNT_RE.search(text) and not SELL_RE.search(words) and (REQUEST_RE.search(words) or ASK_PRICE_RE.search(words) or "?" in words):
         return "request"
     if OFFER_RE.search(text) or PRICE_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text)) \
             or (MONEY_RE.search(text) and re.search(r"\b[1-9]\d{2,5}\b|\d\s?k\b", text)):
@@ -402,6 +445,7 @@ PAYLINK_RE = re.compile(r"(?:https?://)?(?:www\.)?((?:rzp\.io/(?:l|i|rzp)/[\w-]+
                         r"exlyapp\.com/[\w/-]+|tagmango\.com/[\w/-]+|buymeacoffee\.com/[\w-]+|stripe\.com/[\w/-]+|buy\.stripe\.com/[\w-]+))", re.I)
 PAY_WORDS_RE = re.compile(r"\b(pay|payment|paid|upi|gpay|g-pay|google\s?pay|phonepe|phone\s?pe|paytm|qr|scan|whats\s?app|wa|call|contact|"
                           r"dm|inbox|buy|purchase|price|fee|fees|rs\.?|inr|order|admin|msg|message)\b|₹", re.I)
+PAY_WORDS_RE = _with_hi(PAY_WORDS_RE, PAYW_HI, PAYW_DEVA)
 EMAIL_SKIP = ("example.com", "telegram.org", "t.me")
 
 
