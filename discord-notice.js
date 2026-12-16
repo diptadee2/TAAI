@@ -188,6 +188,38 @@
     requestAnimationFrame(function () { a.classList.add('dn-fab-in'); m.classList.add('dn-fab-in'); });
     footerInView();
   }
+  // Swipe rows (2026-12-16): once someone swipes a sideways row of cards (any
+  // page), the floating Email / Discord / back-to-top buttons hide on phones and
+  // iPads (<=1300px) so they don't sit on the cards; they come back once that row
+  // has scrolled off screen. Only swipes the person makes count (a touch, wheel
+  // or drag on the row in the last 1.5s), not rows the page moves by itself.
+  function swipeRows() {
+    var st = document.createElement('style');
+    st.textContent = '@media (max-width:1300px){' +
+      'html body.row-swiping .back-to-top:not(#_),html body.row-swiping .mobile-contact-bar:not(#_),html body.row-swiping .contact-float:not(#_),html body.row-swiping .dn-fab:not(#_){opacity:0!important;pointer-events:none!important;transition:opacity .2s ease!important}' +
+      'html body.row-swiping .mobile-contact-bar:not(#_) *,html body.row-swiping .contact-float:not(#_) *{pointer-events:none!important}}';
+    document.head.appendChild(st);
+    var lastTouch = null, lastAt = 0, row = null, last = new WeakMap();
+    function mark(e) { lastTouch = e.target; lastAt = Date.now(); }
+    ['touchstart', 'pointerdown', 'wheel'].forEach(function (t) { document.addEventListener(t, mark, { passive: true, capture: true }); });
+    document.addEventListener('scroll', function (e) {
+      var el = e.target;
+      if (!el || el === document || el === document.documentElement || el === document.body || !el.getBoundingClientRect) return;
+      var prev = last.has(el) ? last.get(el) : 0;
+      last.set(el, el.scrollLeft);
+      if (el.scrollLeft === prev || el.scrollWidth <= el.clientWidth + 1) return;
+      if (!lastTouch || Date.now() - lastAt > 1500 || !el.contains(lastTouch)) return;
+      row = el;
+      document.body.classList.add('row-swiping');
+      var a = document.activeElement;
+      if (a && a.closest && a.closest('.dn-fab, .mobile-contact-bar, .contact-float, .back-to-top')) a.blur();
+    }, { passive: true, capture: true });
+    window.addEventListener('scroll', function () {
+      if (!row) return;
+      var r = row.getBoundingClientRect();
+      if (!row.isConnected || r.bottom < 0 || r.top > innerHeight) { row = null; document.body.classList.remove('row-swiping'); }
+    }, { passive: true });
+  }
   function start() {
     addFab();
     var ticking = false;
@@ -198,6 +230,7 @@
     }
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    swipeRows();
     footerInView();
     // React pages render their footer after this runs.
     setTimeout(footerInView, 1500);
