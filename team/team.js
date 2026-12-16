@@ -7618,7 +7618,7 @@
     { key: 'home', label: 'Overview', subs: [['home', 'Overview']] },
     { key: 'find', n: 1, label: 'Find', subs: [['radar', 'Scan and this week'], ['network', 'Connections'], ['cases', 'Pirate groups']] },
     { key: 'review', n: 2, label: 'Review', subs: [['found', 'New finds'], ['pool', 'Parked']] },
-    { key: 'report', n: 3, label: 'Report', subs: [['notice', 'Write the notice'], ['drafts', 'Saved notices'], ['evidence', 'Proof']] },
+    { key: 'report', n: 3, label: 'Report', subs: [['notice', 'Takedown to Telegram'], ['legal', 'Legal notice to pirates'], ['drafts', 'Saved notices'], ['evidence', 'Proof']] },
     { key: 'follow', n: 4, label: 'Follow up', subs: [['stillup', 'Replies and still up'], ['sent', 'Notices sent'], ['log', 'All links'], ['results', 'Results']] },
   ];
   function pirGroupOf(sub) {
@@ -7655,7 +7655,8 @@
     home: 'Start here. It tells you the one thing to do next.',
     found: 'The scanner found channels that might be sharing our courses. Look at each one and answer yes or no.',
     pool: 'Finds you put aside: to report later, or kept quiet while someone investigates.',
-    notice: 'Write the takedown email to Telegram, send it from the support mailbox, then mark it sent here.',
+    notice: 'Ask Telegram to remove the channels: write the takedown email, send it from the support mailbox, then mark it sent here.',
+    legal: 'A formal notice to the pirates themselves: stop, delete everything and confirm, or face legal action. Separate from the takedown to Telegram; send either or both.',
     drafts: 'Takedown emails and legal notices you started and saved.',
     stillup: 'After sending: note Telegram\'s replies, and report again anything that is still up.',
     log: 'Every link we have ever reported, and whether it is still up. Tap a row for details.',
@@ -7686,9 +7687,11 @@
     }).join('') + '</nav>';
     var side = '<div class="pir-side-links"><button type="button" class="linklike' + (p.sub === 'activity' ? ' on' : '') + '" data-pirtab="activity">History</button><button type="button" class="linklike' + (p.sub === 'settings' ? ' on' : '') + '" data-pirtab="settings">Settings</button></div>';
     var second = g && g.subs.length > 1 ? '<div class="pir-subswitch">' + g.subs.map(function (x) {
-      return '<button type="button" class="' + (p.sub === x[0] ? 'active' : '') + '" data-pirtab="' + x[0] + '">' + x[1] + '</button>';
+      var on = x[0] === 'legal' ? p.sub === 'notice' && p.noticeMode === 'legal' : x[0] === 'notice' ? p.sub === 'notice' && p.noticeMode !== 'legal' : p.sub === x[0];
+      return '<button type="button" class="' + (on ? 'active' : '') + '" data-pirtab="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div>' : '';
-    var what = PIR_WHAT[p.sub] ? '<div class="pg-what"><span aria-hidden="true">ⓘ</span> ' + escapeHtml(PIR_WHAT[p.sub]) + '</div>' : '';
+    var wk = p.sub === 'notice' && p.noticeMode === 'legal' ? 'legal' : p.sub;
+    var what = PIR_WHAT[wk] ? '<div class="pg-what"><span aria-hidden="true">ⓘ</span> ' + escapeHtml(PIR_WHAT[wk]) + '</div>' : '';
     return '<div class="pir-topnav">' + steps + '</div><div class="pir-subrow">' + (second || '<span></span>') + side + '</div>' + what;
   }
   // Overview: the routine as a checklist, the next step highlighted.
@@ -7940,7 +7943,7 @@
   function pirOpenDraft(d) {
     var p = state.piracy;
     if (d.kind === 'legal') {
-      p.legal = Object.assign(pirNewLegal(), d.body || {}); p.legalId = d.id; p.legalNet = d.network_id; p.noticeMode = 'legal';
+      p.legal = pirLegalUpgrade(d.body); p.legalId = d.id; p.legalNet = d.network_id; p.noticeMode = 'legal';
       try { localStorage.setItem('taai_pir_legal', JSON.stringify({ id: p.legalId, net: p.legalNet, body: p.legal })); } catch (e) {}
       p.sub = 'notice'; p.msg = null; render(); window.scrollTo(0, 0); return;
     }
@@ -7953,66 +7956,140 @@
 
   // ── Legal notice (cease and desist to the person). A plain draft for a
   // lawyer to check: blanks in [brackets] where we don't know something.
+  // Legal notice to the pirates (2026-12-16): the format of TAAI's own
+  // "Formal Copyright Enforcement Notice" (Drushta network, 6 Dec 2026):
+  // letterhead, six numbered sections, then Schedule A (people, channels,
+  // dated posts, the Neetu Singh precedent). Separate from the takedown
+  // notice to Telegram; either can be sent without the other. Everything
+  // case-specific lives in the draft (piracy_drafts), never in code.
   function pirNewLegal() {
-    return { title: 'Legal notice ' + pirFmtDate(pirToday()), to: '', accounts: '', payments: '', emails: '', works: pirB().works,
-      facts: '', evidence: 'Screenshots and records of the channels, posts, files and sale messages, each with a SHA-256 fingerprint recorded when it was captured, kept unchanged in ' + pirB().name + '\'s private evidence storage.',
-      demands: { stop: true, remove: true, noRepost: true, account: true, preserve: true }, days: '7', replyTo: pirB().email || '', address: pirB().address || '' };
+    var b = pirB();
+    return { v: 2, title: 'Legal notice ' + pirFmtDate(pirToday()), date: pirToday(), targets: '', course: b.legal_course || '', courseDesc: b.legal_course_desc || '', fee: b.legal_fee || '',
+      through: '', extent: '', repeat: false, hours: '24', takedown: '', takedownOn: pirToday(), disclose: '',
+      people: [], channels: [], events: [], precedent: true, replyTo: b.email || '' };
+  }
+  // Drafts saved before 2026-12-16 had free-text lists; keep what they said.
+  function pirLegalUpgrade(body) {
+    var l = Object.assign(pirNewLegal(), body || {});
+    if (body && !body.v) {
+      var lines = function (t) { return String(t || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+      l.people = lines(body.to).map(function (x) { return { role: x, detail: '' }; });
+      l.channels = lines(body.accounts).map(function (x) { return { name: x.replace(/^https?:\/\//, ''), meta: '', detail: '', links: x }; });
+      l.events = lines(body.facts).map(function (x) { var m = x.match(/^([^:]{4,30}):\s*(.*)$/); return { when: m ? m[1] : '', where: '', summary: m ? m[2] : x, links: '' }; });
+      if (lines(body.payments).length) l.people.push({ role: 'Payment IDs used', detail: lines(body.payments).join(', ') });
+      l.v = 2;
+    }
+    ['people', 'channels', 'events'].forEach(function (k) { if (!Array.isArray(l[k])) l[k] = []; });
+    return l;
   }
   function pirLegalFromNetwork(n) {
     var p = state.piracy, l = pirNewLegal(), byLog = {};
     p.rows.forEach(function (r) { byLog[pirKey(r.link)] = r; });
     var byCand = pirCandByKey();
-    var people = n.members.filter(function (m) { return m.kind === 'person'; });
     l.title = 'Legal notice: ' + n.name;
-    l.to = people.map(function (m) { return m.label + (m.role ? ' (' + m.role + ')' : ''); }).join('\n');
-    l.accounts = n.members.filter(function (m) { return m.link && /t\.me\//.test(m.link); }).map(function (m) { return m.link + (m.kind === 'person' ? '' : ' (' + (MEMBER_KINDS[m.kind] || m.kind).toLowerCase() + (m.role ? ', ' + m.role : '') + ')'); }).join('\n');
-    l.payments = n.members.filter(function (m) { return m.kind === 'payment'; }).map(function (m) { return m.label; }).join('\n');
-    l.emails = n.members.filter(function (m) { return m.key.indexOf('mail:') === 0; }).map(function (m) { return m.label; }).join('\n');
-    var facts = [];
-    n.members.forEach(function (m) {
-      if (!m.link) return;
-      var c = byCand[pirKey(m.link)], r = byLog[pirKey(m.link)];
-      if (c) facts.push(pirFmtDate(String(c.first_seen_at).slice(0, 10)) + ': ' + (c.title || m.label) + ' (' + m.link + ') was found sharing ' + pirB().name + ' content' + (c.subscribers ? ', with ' + Number(c.subscribers).toLocaleString('en-IN') + ' members' : '') + '.');
-      if (r) facts.push(pirFmtDate(r.first_reported_on || r.last_reported_on) + ': ' + pirB().name + ' reported ' + m.link + ' to Telegram' + (r.status === 'removed' ? '; Telegram removed it' + (r.removed_on ? ' by ' + pirFmtDate(r.removed_on) : '') : r.status === 'up' ? '; it was still up when last checked' : '') + '.');
+    var chans = n.members.filter(function (m) { return ['channel', 'group', 'invite'].indexOf(m.kind) !== -1; });
+    l.people = n.members.filter(function (m) { return ['person', 'bot', 'payment'].indexOf(m.kind) !== -1 || m.key.indexOf('mail:') === 0; }).map(function (m) {
+      return { role: (m.role ? m.role.charAt(0).toUpperCase() + m.role.slice(1) + ' ' : '') + (m.kind === 'payment' ? 'payment ID' : m.kind === 'bot' ? 'bot' : '') + (m.label ? ' "' + m.label + '"' : ''), detail: (m.link || m.label || '') + (m.note ? '. ' + m.note : '') };
     });
-    var clouds = n.members.filter(function (m) { return m.kind === 'cloud'; });
-    if (clouds.length) facts.push(pirB().name + ' course files were also shared through these cloud links: ' + clouds.map(function (m) { return m.link || m.label; }).join(', ') + '.');
-    l.facts = facts.sort().join('\n');
+    l.channels = chans.map(function (m) {
+      var c = m.link && byCand[pirKey(m.link)], r = m.link && byLog[pirKey(m.link)];
+      return { name: (c && c.title) || m.label || '', meta: (MEMBER_KINDS[m.kind] || m.kind) + (c && c.subscribers ? ' | ' + Number(c.subscribers).toLocaleString('en-IN') + ' members (' + pirFmtDate(String(c.first_seen_at).slice(0, 10)) + ')' : ''),
+        detail: (c ? 'Found sharing ' + pirB().name + ' content.' : '') + (r ? ' Reported to Telegram ' + pirFmtDate(r.first_reported_on || r.last_reported_on) + (r.status === 'removed' ? '; removed.' : r.status === 'up' ? '; still up when last checked.' : '.') : ''),
+        links: [m.link].concat(c && Array.isArray(c.sample_links) ? c.sample_links.slice(0, 4) : []).filter(Boolean).join('\n') };
+    });
+    l.targets = chans.slice(0, 3).map(function (m) { return m.label || m.link; }).join(' / ');
+    l.through = chans.length ? 'the Telegram channel' + (chans.length > 1 ? 's' : '') + ' ' + chans.slice(0, 3).map(function (m) { return '"' + (m.label || m.link) + '"' + (m.link ? ' (' + m.link + ')' : ''); }).join(', ') : '';
+    l.takedown = chans.map(function (m) { return m.link; }).filter(Boolean).join('\n');
+    var gone = chans.some(function (m) { var r = m.link && byLog[pirKey(m.link)]; return r && r.status === 'removed'; });
+    l.repeat = gone;
     return l;
   }
+  // One model, two renderings (plain text and the printable letter).
+  function pirLegalDoc(l) {
+    var b = pirB(), name = b.name, lines = function (t) { return String(t || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
+    var longDate = function (iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? (+m[3]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + m[1] : pirFmtDate(iso); };
+    var date = longDate(l.date || pirToday()), hours = String(l.hours || '24').trim() || '24';
+    var course = l.course || '[course]', fee = l.fee || '[official fee]';
+    var td = lines(l.takedown), tdList = td.length ? td.join(', ').replace(/, ([^,]*)$/, (td.length > 2 ? ',' : '') + ' and $1') : '';
+    var people = (l.people || []).filter(function (x) { return x.role || x.detail; });
+    var chans = (l.channels || []).filter(function (x) { return x.name || x.detail || x.links; });
+    var evs = (l.events || []).filter(function (x) { return x.when || x.summary || x.links; });
+    var subject = 'Unauthorized extraction, reproduction, and continued distribution of ' + name + ' copyrighted material' + (l.targets ? ' (' + l.targets.trim() + ')' : '') + ' and notice of intended legal action';
+    var where = (b.lms_name ? b.lms_name + ' at ' : '') + (b.platform_url || b.website || '[course platform]');
+    var intro = 'This communication concerns the unauthorized extraction, reproduction, and continued public distribution of ' + name + '\'s copyrighted paid "' + course + '"' + (l.courseDesc ? ' (' + l.courseDesc + ', hosted exclusively on ' + where + ')' : ' (hosted exclusively on ' + where + ')') +
+      ' through ' + (String(l.through || '').trim() || '[the channels and groups named in Schedule A]') + '. Relevant digital evidence, including channel IDs, invite links, pinned message links, message post references, and unedited screenshots, has been compiled and preserved. A preliminary inventory is attached as Schedule A.';
+    var sec = [];
+    sec.push({ h: 'Demand for Compensation and Recovery of Damages', p: [name + '\'s ' + course + ' carries an official fee of ' + fee + ', and ' + (String(l.extent || '').trim().replace(/\.$/, '') || 'the course has been pirated and distributed without authorization through the channels and groups listed in Schedule A') + (l.repeat ? ', continuing a documented pattern of distributing replacement pirated channels after prior copyright removals by Telegram' : '') + '. ' +
+      name + ' intends to seek full recovery of commercial damages calculated against the full course value and subscriber reach, accounts of profits or benefits derived from unauthorized distribution, applicable legal costs, injunctive relief, and other remedies available under law through appropriate civil proceedings.'] });
+    sec.push({ h: 'Criminal Provisions', p: ['Section 63 of the Copyright Act, 1957 makes knowing infringement of copyright a cognizable and non-bailable criminal offence punishable with imprisonment for a term of **not less than six months, extending up to three years**, and a fine of **not less than INR 50,000, extending up to INR 2,00,000**. Section 63A provides for enhanced penalties for second or subsequent convictions, carrying imprisonment for a term of **not less than one year, extending up to three years**, and a fine of **not less than INR 1,00,000, extending up to INR 2,00,000**. ' +
+      (l.repeat ? 'Creating and promoting replacement distribution channels for paid educational courses following prior copyright takedowns establishes knowing and repeated infringement and will be placed before the investigating authorities.' : 'Knowing infringement of paid educational courses will be placed before the investigating authorities.')] });
+    sec.push({ h: 'Civil Remedies', p: ['Section 55 of the Copyright Act, 1957 allows a copyright owner to seek civil remedies including injunctions, damages, delivery up of infringing copies, and accounts of profits, subject to applicable legal requirements. ' + name + ' intends to pursue all available remedies through the competent court against the account holders, channel creators, and group administrators responsible.'] });
+    sec.push({ h: 'Takedown and Further Escalation', p: [(tdList ? tdList + (td.length > 1 ? ' are' : ' is') + ' scheduled for takedown reporting to Telegram\'s Grievance Officer on ' + (l.takedownOn ? longDate(l.takedownOn) : date) + '. ' : '') +
+      'If full compliance is not confirmed within **' + hours + ' hours of receipt of this notice**, or if any further mirror, backup, or replacement channels are created, ' + name + ' intends to initiate civil and criminal proceedings and submit a formal cybercrime complaint and FIR request before the competent authorities, seeking mandatory disclosure from Telegram of the subscriber registration records, linked mobile numbers, IP logs, and device identifiers for ' +
+      (String(l.disclose || '').trim() || 'the accounts, channel owners, and group administrators named in Schedule A') + ', without further notice.'] });
+    sec.push({ h: 'Immediate Cessation and Compliance Confirmation', p: ['Within **' + hours + ' hours of receipt of this notice**, you are required to:'], list: [
+      'Permanently cease all unauthorized extraction, reproduction, circulation, and public promotion of ' + name + ' copyrighted course material and unauthorized use of the ' + name + ' name, logo, and promotional banners.',
+      'Delete all infringing videos, PDFs, posts, pinned messages, and invite links across ' + (tdList || 'the channels and groups named in Schedule A') + ', and any other private, mirror, backup, or replacement channels or groups.',
+      'Refrain from establishing, administering, pinning, or promoting any replacement channels or groups for ' + name + ' material.'],
+      box: '**Compliance Confirmation:** To confirm compliance and avoid immediate escalation, send written confirmation to ' + name + '\'s ' + (b.legal_dept || 'Legal & Compliance Department') + ' at **' + (l.replyTo || b.email || '[email]') + '** with the subject line "Compliance Confirmation: Copyright Enforcement Notice (' + date + ')". Any further activity identified after the ' + hours + '-hour window will be documented and incorporated into legal proceedings.' });
+    sec.push({ h: 'Evidence Inventory', p: ['Schedule A catalogues preliminary digital references compiled from documented channel and group records. Account attribution and assessment of involvement are subject to verification; the inventory and underlying preserved screenshots and server logs may be relied upon in takedown requests, police complaints, or legal proceedings as appropriate.'] });
+    var sched = [], letter = 0, L = function () { return String.fromCharCode(65 + letter++); };
+    if (people.length) sched.push({ h: L() + '. Group Administrators & Channel Operators Identified', cols: ['Identified Role / Handle', 'Telegram Account / Group Reference'], rows: people.map(function (x) { return [x.role || '', x.detail || '']; }) });
+    if (chans.length) sched.push({ h: L() + '. ' + (chans.length > 1 ? 'Distribution Channels' : 'Distribution Channel'), cols: ['Channel / Identifier', 'Documented References & Activity'], rows: chans.map(function (x) { return [(x.name || '') + (x.meta ? '\n' + x.meta : ''), (x.detail || ''), lines(x.links)]; }) });
+    if (evs.length) sched.push({ h: L() + '. Public Promotion & Repeat Infringement History', cols: ['Date & Place', 'Preserved Record Summary'], rows: evs.map(function (x) { return [(x.when || '') + (x.where ? '\n' + x.where : ''), x.summary || '', lines(x.links)]; }) });
+    if (l.precedent) sched.push({ h: L() + '. Legal Precedent Referenced', prec: { t: 'Neetu Singh & Anr. v. Telegram FZ LLC & Ors.', p: 'Delhi High Court, CS (COMM) 282/2020, judgment dated 30 August 2022. The Court directed disclosure of identifying details of specified infringing channels/operators in the context of the proceedings. This reference does not imply that ' + name + ' has obtained a comparable court order.', link: 'https://indiankanoon.org/doc/37566066/' } });
+    return { b: b, date: date, subject: subject, intro: intro, sec: sec, sched: sched,
+      foot: name + ' | Copyright Enforcement Notice (' + date + ')',
+      sign: [(b.full_name || name) + ' | ' + (b.legal_dept || 'Legal & Compliance Department'), 'Email: ' + (l.replyTo || b.email || '')],
+      issued: 'Issued by ' + name + '\'s ' + (b.legal_dept || 'Legal & Compliance Department') + '. This communication is a formal pre-litigation notice and is not a court order.',
+      close: 'This inventory records digital references identified and compiled in connection with suspected unauthorized extraction, reproduction, and distribution of ' + name + '\'s copyrighted materials. These records, together with original unedited screenshots and server logs, are being preserved for evidentiary documentation and may be relied upon in support of takedown requests and appropriate civil or criminal proceedings.' };
+  }
   function pirBuildLegal(l) {
-    var lines = function (t) { return String(t || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
-    var to = lines(l.to), accts = lines(l.accounts), pays = lines(l.payments), mails = lines(l.emails), facts = lines(l.facts);
-    var d = l.demands || {}, days = parseInt(l.days, 10) || 7, n = 0;
-    var dem = [];
-    if (d.stop) dem.push('immediately stop copying, uploading, sharing, selling or offering for sale any ' + pirB().name + ' course content, and stop using the ' + pirB().name + ' name and logo;');
-    if (d.remove) dem.push('remove every copy of ' + pirB().name + ' course content from all Telegram channels, groups and accounts listed above, and from every other platform, drive, website and device under your control;');
-    if (d.noRepost) dem.push('not upload, share or sell ' + pirB().name + ' course content again through any new channel, group or account;');
-    if (d.account) dem.push('disclose every sale of ' + pirB().name + ' course content made by you or on your behalf and the money received, and pay compensation for the loss caused to ' + pirB().name + ', in an amount to be determined;');
-    if (d.preserve) dem.push('preserve, and not delete, all records of these activities (channels, messages, files, payment records), as they will be relevant to legal proceedings;');
-    dem.push('confirm in writing to ' + (l.replyTo || '[email address for replies]') + ' that you have complied.');
-    var text = [
-      'LEGAL NOTICE',
-      'DRAFT FOR REVIEW BY A LAWYER BEFORE SENDING. Not legal advice. Fill in or remove every [bracketed] part.',
-      'Date: ' + pirFmtDate(pirToday()),
-      'To:\n' + (to.length ? to.join('\n') : '[Name of the person, if known]') +
-        (accts.length ? '\nTelegram: ' + accts.join('\n          ') : '') +
-        (pays.length ? '\nPayment IDs used: ' + pays.join(', ') : '') +
-        (mails.length ? '\nEmail: ' + mails.join(', ') : ''),
-      'From:\n' + pirB().owner_name + ', ' + pirB().owner_title + ', ' + pirB().full_name + '\n' + (l.address ? l.address.trim() : '[Address]'),
-      'Subject: Notice to cease and desist from infringing the copyright and trademark of ' + pirB().name,
-      'Sir/Madam,',
-      (++n) + '. I, ' + pirB().owner_name + ', am the ' + pirB().owner_title + ' of ' + pirB().full_name + ' and the owner of the copyright in ' + (l.works || '[the works]') + ', made available to paying students only through ' + ((pirB().platform_url || '').replace(/^(https?:\/\/[^\/]+).*$/, '$1') || pirB().website || '[website]') + ', and of the ' + pirB().name + ' name and logo.',
-      (++n) + '. It has come to my notice that you have, without my permission, copied, uploaded and distributed' + (pays.length ? ', and sold,' : ' and/or sold') + ' my paid course content through the Telegram channels, groups and accounts named above' + (pays.length ? ', and collected money for it through the payment IDs named above' : '') + '.',
-      facts.length ? (++n) + '. In particular:\n' + facts.map(function (f) { return '   - ' + f; }).join('\n') : (++n) + '. [Describe what was done, with dates.]',
-      (++n) + '. ' + (l.evidence || '[Evidence kept.]') + ' These records will be produced before the appropriate court and authorities if needed.',
-      (++n) + '. Your acts infringe my copyright under Sections 14 and 51 of the Copyright Act, 1957, for which civil remedies are available under Section 55 and which is an offence under Section 63 of that Act. Your use of the ' + pirB().name + ' name and logo amounts to infringement of my trademark [counsel to confirm the registration details and the Trade Marks Act, 1999 provisions] and passing off.',
-      (++n) + '. I therefore call upon you, within ' + days + ' days of receiving this notice, to:\n' + dem.map(function (x, i) { return '   (' + String.fromCharCode(97 + i) + ') ' + x; }).join('\n'),
-      (++n) + '. If you fail to do so, I shall be constrained to take civil and criminal action against you, including a complaint to the police and the cyber crime authorities, entirely at your risk as to costs and consequences, without further notice.',
-      (++n) + '. This notice is issued without prejudice to all my other rights and remedies.',
-      pirB().owner_name + '\n' + pirB().owner_title + ', ' + pirB().full_name,
-    ];
-    return text.join('\n\n');
+    var d = pirLegalDoc(l), plain = function (t) { return String(t).replace(/\*\*/g, ''); }, out = [];
+    out.push(d.b.name + ' | ' + (d.b.legal_dept || 'Legal & Compliance Department').toUpperCase(), 'FORMAL COPYRIGHT ENFORCEMENT NOTICE', 'Date: ' + d.date, 'Subject: ' + d.subject, d.intro);
+    d.sec.forEach(function (s, i) {
+      out.push((i + 1) + '. ' + s.h + '\n' + s.p.map(plain).join('\n') + (s.list ? '\n' + s.list.map(function (x) { return '- ' + plain(x); }).join('\n') : '') + (s.box ? '\n\n' + plain(s.box) : ''));
+    });
+    out.push(d.sign.join('\n') + '\n' + d.issued);
+    if (d.sched.length) {
+      out.push('SCHEDULE A • ' + d.date.toUpperCase() + '\nPRELIMINARY DIGITAL EVIDENCE INVENTORY\nEvidence compiled from identified Telegram channel and public group records. Account attribution and assessment of involvement are subject to further verification.');
+      d.sched.forEach(function (s) {
+        if (s.prec) { out.push(s.h + '\n' + s.prec.t + '\n' + s.prec.p + '\n' + s.prec.link); return; }
+        out.push(s.h + '\n' + s.rows.map(function (r) { return '* ' + r[0].replace(/\n/g, ' | ') + '\n  ' + r[1] + (r[2] && r[2].length ? '\n  ' + r[2].join('\n  ') : ''); }).join('\n\n'));
+      });
+      out.push(d.close);
+    }
+    return out.join('\n\n');
+  }
+  function pirLegalHtml(l) {
+    var d = pirLegalDoc(l), e = escapeHtml, md = function (t) { return e(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https?:\/\/[^\s<,)]+)/g, '$1'); };
+    var nl = function (t) { return e(t).replace(/\n/g, '<br>'); };
+    var css = '@page{size:A4;margin:18mm 16mm 20mm}*{box-sizing:border-box}body{font:11pt/1.55 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1f2937;margin:0;padding:24px;max-width:820px;margin:0 auto}' +
+      '.lh{display:flex;align-items:center;gap:14px;border-bottom:3px solid #1e293b;padding-bottom:10px;margin-bottom:22px}.lh img{height:44px;width:auto}.lh .t{font:700 15pt/1.2 Georgia,serif;letter-spacing:.06em;color:#1e293b}.lh .s{color:#475569;font-size:10pt}' +
+      '.ti{border-left:5px solid #9f1239;padding:2px 0 2px 16px;margin-bottom:20px}.ti h1{font:700 21pt/1.2 Georgia,serif;color:#1e293b;margin:0 0 12px}.ti table td{vertical-align:top;padding:2px 14px 2px 0;font-size:10.5pt}.ti table td:first-child{font-weight:700;white-space:nowrap}' +
+      'h2{font:700 13.5pt/1.3 Georgia,serif;color:#1e293b;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin:20px 0 8px;page-break-after:avoid}p{margin:0 0 8px}ul{margin:6px 0 10px;padding-left:22px}li{margin-bottom:5px}' +
+      '.box{border-left:4px solid #1e293b;background:#f8fafc;padding:10px 14px;margin:12px 0;font-size:10.5pt}.sign{border-top:1px solid #cbd5e1;margin-top:22px;padding-top:12px}.sign b{font:700 11.5pt Georgia,serif;color:#1e293b}.sign i{color:#475569;font-size:10pt}' +
+      '.sch{border-top:3px solid #1e293b;margin-top:26px;padding-top:14px;page-break-before:always}.sch .k{color:#9f1239;font-weight:700;letter-spacing:.08em;font-size:10pt}.sch h1{font:700 18pt/1.2 Georgia,serif;color:#1e293b;margin:4px 0 6px}.sch .n{color:#475569;font-size:10pt;border-bottom:1px solid #cbd5e1;padding-bottom:10px}' +
+      'h3{font:700 12.5pt Georgia,serif;color:#1e293b;margin:18px 0 8px}table.g{width:100%;border-collapse:collapse;font-size:10pt;page-break-inside:auto}table.g th{background:#1e293b;color:#fff;text-align:left;padding:8px 10px}table.g td{border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top}table.g td:first-child{width:34%;font-weight:700;color:#334155}table.g tr{page-break-inside:avoid}.mono{font-family:ui-monospace,Menlo,monospace;font-size:9.5pt;display:block;margin-top:4px;word-break:break-all}' +
+      '.prec{background:#f8fafc;border:1px solid #cbd5e1;padding:12px 14px}.prec b{font:700 11pt Georgia,serif}.close{color:#475569;font-size:10pt;border-top:1px solid #cbd5e1;margin-top:18px;padding-top:10px}.ft{color:#64748b;font-size:9pt;border-top:1px solid #cbd5e1;margin-top:26px;padding-top:6px}' +
+      '.bar{position:sticky;top:0;background:#fffbeb;border:1px solid #fcd34d;padding:8px 12px;margin:-8px 0 18px;font-size:10pt;display:flex;gap:10px;align-items:center;justify-content:space-between}.bar button{font:inherit;padding:6px 12px;cursor:pointer}@media print{.bar{display:none}body{padding:0}}';
+    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + e(d.foot) + '</title><style>' + css + '</style></head><body>' +
+      '<div class="bar"><span>Check every line, then print and choose "Save as PDF".</span><button onclick="window.print()">Print / Save as PDF</button></div>' +
+      '<div class="lh">' + (d.b.logo ? '<img src="' + e(d.b.logo) + '" alt="">' : '') + '<div><div class="t">' + e(d.b.name) + ' | ' + e((d.b.legal_dept || 'Legal & Compliance Department').toUpperCase()) + '</div><div class="s">' + e(d.b.legal_tagline || '') + '</div></div></div>' +
+      '<div class="ti"><h1>FORMAL COPYRIGHT ENFORCEMENT NOTICE</h1><table><tr><td>Date:</td><td>' + e(d.date) + '</td></tr><tr><td>Subject:</td><td>' + e(d.subject) + '</td></tr></table></div>' +
+      '<p>' + md(d.intro) + '</p>' +
+      d.sec.map(function (s, i) { return '<h2>' + (i + 1) + '. ' + e(s.h) + '</h2>' + s.p.map(function (x) { return '<p>' + md(x) + '</p>'; }).join('') + (s.list ? '<ul>' + s.list.map(function (x) { return '<li>' + md(x) + '</li>'; }).join('') + '</ul>' : '') + (s.box ? '<div class="box">' + md(s.box) + '</div>' : ''); }).join('') +
+      '<div class="sign"><b>' + e(d.sign[0]) + '</b><br>' + e(d.sign[1]) + '<br><i>' + e(d.issued) + '</i></div>';
+    if (d.sched.length) {
+      h += '<div class="sch"><div class="k">SCHEDULE A • ' + e(d.date.toUpperCase()) + '</div><h1>PRELIMINARY DIGITAL EVIDENCE INVENTORY</h1><div class="n">Evidence compiled from identified Telegram channel and public group records. Account attribution and assessment of involvement are subject to further verification.</div>' +
+        d.sched.map(function (s) {
+          if (s.prec) return '<h3>' + e(s.h) + '</h3><div class="prec"><b>' + e(s.prec.t) + '</b><p>' + e(s.prec.p) + '</p><span class="mono">' + e(s.prec.link) + '</span></div>';
+          return '<h3>' + e(s.h) + '</h3><table class="g"><tr><th>' + e(s.cols[0]) + '</th><th>' + e(s.cols[1]) + '</th></tr>' + s.rows.map(function (r) {
+            return '<tr><td>' + nl(r[0]) + '</td><td>' + nl(r[1]) + (r[2] && r[2].length ? r[2].map(function (x) { return '<span class="mono">' + e(x) + '</span>'; }).join('') : '') + '</td></tr>';
+          }).join('') + '</table>';
+        }).join('') + '<div class="close">' + e(d.close) + '</div></div>';
+    }
+    return h + '<div class="ft">' + e(d.foot) + '</div></body></html>';
   }
 
   // Similar pirates: graph neighbours (same pirate, uploaders, admins,
@@ -8360,9 +8437,7 @@
     var saved = legal
       ? (p.legalId ? '<span id="pir-legal-saved" class="field-hint">Saved, saves as you type</span>' : '<span class="field-hint">Not saved yet</span><button type="button" class="btn btn-small" id="pir-legal-save">Save for later</button>')
       : (p.draftId ? '<span id="pir-draft-saved" class="field-hint">Saved' + (p.draftSavedAt ? ' ' + escapeHtml(fmtIstDateTime(p.draftSavedAt)) : '') + ', saves as you type</span>' : '<span class="field-hint">Only in this browser</span><button type="button" class="btn btn-small" id="pir-draft-save">Save for later</button>');
-    return '<div class="rp-head"><div><h3 class="cmp-h" style="margin:0;">' + (legal ? 'Legal notice to the pirate' : 'Takedown notice to Telegram') + '</h3><div class="rp-saved">' + saved + '</div></div>' +
-      '<div class="rp-side">' +
-      (legal ? '<button type="button" class="linklike" data-noticemode="takedown">‹ Back to the takedown notice</button>' : '<button type="button" class="linklike" data-noticemode="legal">Legal notice instead</button>') + '</div></div>';
+    return '<div class="rp-head"><div><h3 class="cmp-h" style="margin:0;">' + (legal ? 'Legal notice to the pirates' : 'Takedown notice to Telegram') + '</h3><div class="rp-saved">' + saved + '</div></div></div>';
   }
   // One channel's line when its section is folded.
   function pirSecSummary(sec) {
@@ -8375,32 +8450,59 @@
   function renderPiracyLegal() {
     var p = state.piracy;
     if (!p.legal) p.legal = pirNewLegal();
+    if (!p.legal.v) p.legal = pirLegalUpgrade(p.legal);
     var l = p.legal, net = p.pool.networks.filter(function (n) { return n.id === p.legalNet; })[0];
     var held = net && net.state === 'investigating';
-    var f = function (key, label, rows, ph, hint) {
-      return '<label class="pir-field pir-wide"><span>' + label + '</span>' + (rows ? '<textarea rows="' + rows + '" data-legal="' + key + '" placeholder="' + escapeHtml(ph || '') + '">' + escapeHtml(l[key] || '') + '</textarea>' : '<input type="text" data-legal="' + key + '" value="' + escapeHtml(l[key] || '') + '" placeholder="' + escapeHtml(ph || '') + '">') + (hint ? '<span class="field-hint">' + hint + '</span>' : '') + '</label>';
+    var fld = function (key, label, rows, ph, hint, wide) {
+      return '<label class="pir-field' + (wide === false ? '' : ' pir-wide') + '"><span>' + label + '</span>' + (rows ? '<textarea rows="' + rows + '" data-legal="' + key + '" placeholder="' + escapeHtml(ph || '') + '">' + escapeHtml(l[key] || '') + '</textarea>' : '<input type="' + (key === 'date' || key === 'takedownOn' ? 'date' : 'text') + '" data-legal="' + key + '" value="' + escapeHtml(l[key] || '') + '" placeholder="' + escapeHtml(ph || '') + '">') + (hint ? '<span class="field-hint">' + hint + '</span>' : '') + '</label>';
     };
-    var dm = [['stop', 'Stop at once'], ['remove', 'Remove every copy'], ['noRepost', 'Never upload again'], ['account', 'Disclose sales and pay compensation'], ['preserve', 'Keep all records (don\'t delete)']];
-    return '<div class="pir-notice-layout"><div class="pir-form"><div class="pir-grid">' +
-      f('title', 'Draft name', 0, '') +
-      '<label class="pir-field pir-wide"><span>Network</span><select id="legal-net"><option value="">None</option>' + p.pool.networks.map(function (n) { return '<option value="' + n.id + '"' + (n.id === p.legalNet ? ' selected' : '') + '>' + escapeHtml(n.name) + '</option>'; }).join('') + '</select>' +
-        (net ? '<button type="button" class="btn btn-small" id="legal-fill" style="margin-top:6px;align-self:flex-start;">Fill in from "' + escapeHtml(net.name) + '"</button>' : '') + '</label>' +
-      f('to', 'To (names, if known)', 2, 'One per line') +
-      f('accounts', 'Their Telegram accounts, channels and groups', 3, 'One per line') +
-      f('payments', 'Payment IDs they used (UPI, bank)', 2, 'One per line') +
-      f('emails', 'Their email addresses', 1, '') +
-      f('works', 'What of ours they copied', 2, '') +
-      f('facts', 'What happened, with dates', 5, 'One per line, e.g. 24 Oct 2026: sold the GATE DA 2027 course for ₹1,000 in t.me/...', 'Filled in from the network\'s finds and the takedown log. Check every line.') +
-      f('evidence', 'Evidence we keep', 2, '') +
-      '<div class="pir-field pir-wide"><span>Demands</span>' + dm.map(function (d) { return '<label class="pir-check"><input type="checkbox" data-legal-demand="' + d[0] + '"' + (l.demands && l.demands[d[0]] ? ' checked' : '') + '> ' + d[1] + '</label>'; }).join('') + '</div>' +
-      f('days', 'Days to comply', 0, '7') + f('replyTo', 'Email for replies', 0, '') + f('address', pirB().name + '\'s address (for the "From" block)', 2, '') +
-      '</div></div>' +
-      '<div class="pir-out">' + (held ? '<div class="pool-hold">The network "' + escapeHtml(net.name) + '" is on hold for an investigation. Release the hold before using this notice.</div>' : '') +
-        '<div class="pir-out-row"><b>Legal notice</b>' + (held ? '' : '<button type="button" class="btn btn-small" id="legal-copy">Copy</button><button type="button" class="btn btn-small" id="legal-dl">Download (.txt)</button>') + '</div>' +
-        '<textarea readonly class="pir-out-body" id="legal-body">' + escapeHtml(held ? '' : pirBuildLegal(l)) + '</textarea>' +
-        '<div class="field-hint">A starting draft for your lawyer, not legal advice. They should check the facts, the sections quoted and the demands, and send it on letterhead (by email, registered post, or to the Telegram account).</div>' +
-        (p.legalId && !held ? '<div class="pir-out-row" style="margin-top:10px;"><button type="button" class="btn btn-primary" id="legal-sent">Sent it: mark as sent</button></div>' : '') +
-      '</div></div>';
+    var chk = function (key, label) { return '<label class="pir-check pir-wide"><input type="checkbox" data-legal-chk="' + key + '"' + (l[key] ? ' checked' : '') + '> ' + label + '</label>'; };
+    var ROWS = {
+      people: { t: 'People and accounts', add: '+ Add a person or account', f: [['role', 'Role and name', 0, 'e.g. Group admin "PirateName"'], ['detail', 'Account, group and what they did', 2, 'e.g. Admin of https://t.me/SomeGroup; posted and pinned the invite link to the pirate channel on 6 December 2026 at 5:10 PM.']] },
+      channels: { t: 'Pirate channels', add: '+ Add a channel', f: [['name', 'Channel name', 0, 'e.g. TAAI'], ['meta', 'Type, ID and size', 0, 'e.g. Private Channel | ID 1234567890 | 64 subscribers (6 December 2026)'], ['detail', 'What it shares', 2, 'e.g. Distributes our paid lectures in full, with our logo and course banner.'], ['links', 'Invite and message links (one per line)', 3, 'https://t.me/+invite\nhttps://t.me/c/1234567890/719']] },
+      events: { t: 'Dated posts (pinned promotion, earlier leaks)', add: '+ Add a dated post', f: [['when', 'Date and time', 0, 'e.g. 6 December 2026 (5:10 PM)'], ['where', 'Where', 0, 'e.g. Public group name (3,702 members)'], ['summary', 'What was posted', 2, 'e.g. The admin posted and pinned "For TAAI Join <invite link>".'], ['links', 'Post links (one per line)', 2, 'https://t.me/SomeGroup/78286']] },
+    };
+    var rowsHtml = function (k) {
+      var R = ROWS[k], list = l[k] || [];
+      return '<div class="lg-list"><div class="lg-list-h">' + R.t + ' <span class="field-hint">' + (list.length || 'none yet') + '</span></div>' +
+        list.map(function (x, i) {
+          return '<div class="lg-row"><div class="pir-grid">' + R.f.map(function (f) {
+            var v = escapeHtml(x[f[0]] || ''), a = ' data-lrow="' + k + '" data-li="' + i + '" data-lk="' + f[0] + '" placeholder="' + escapeHtml(f[3]) + '"';
+            return '<label class="pir-field' + (f[2] ? ' pir-wide' : '') + '"><span>' + f[1] + '</span>' + (f[2] ? '<textarea rows="' + f[2] + '"' + a + '>' + v + '</textarea>' : '<input type="text"' + a + ' value="' + v + '">') + '</label>';
+          }).join('') + '</div><button type="button" class="linklike lg-del" data-ldel="' + k + '" data-li="' + i + '">Remove</button></div>';
+        }).join('') +
+        '<button type="button" class="btn btn-small" data-ladd="' + k + '">' + R.add + '</button></div>';
+    };
+    var nets = p.pool.networks || [];
+    var one = pirPart(1, 'Who it is against', 'Start from a pirate group to fill in everything below, or write it yourself.',
+      (nets.length ? '<div class="lg-net"><select id="legal-net" aria-label="Pirate group"><option value="">Pick a pirate group…</option>' + nets.map(function (n) { return '<option value="' + n.id + '"' + (n.id === p.legalNet ? ' selected' : '') + '>' + escapeHtml(n.name) + '</option>'; }).join('') + '</select>' +
+        (net ? '<button type="button" class="btn" id="legal-fill">Fill in from "' + escapeHtml(net.name) + '"</button>' : '') + '</div>' : '') +
+      (held ? '<div class="pool-hold">"' + escapeHtml(net.name) + '" is on hold for an investigation. Release the hold before sending this notice.</div>' : '') +
+      '<div class="pir-grid">' +
+        fld('targets', 'Who, in a few words (goes in the subject)', 0, 'e.g. Group Admin "PirateName" / Private Channel "TAAI" ID 1234567890 / Group https://t.me/SomeGroup') +
+        fld('through', 'How they share it (finishes the sentence "…through")', 2, 'e.g. the private Telegram channel "TAAI" (ID 1234567890) and pinned public promotion by group administrator "PirateName" inside the 3,702-member group …') +
+        fld('extent', 'How much was pirated and how widely (finishes "…carries an official fee of ' + escapeHtml(l.fee || '…') + ', and")', 2, 'e.g. the entire course (numbered up to lesson [700]) has been pirated and distributed through private channel ID 1234567890 and promoted via pinned posts to over 3,700 group members') +
+        chk('repeat', 'They came back after an earlier takedown (adds the repeat-infringement lines)') +
+      '</div>');
+    var two = pirPart(2, 'The evidence (Schedule A)', 'Each part becomes a table at the end of the notice. Leave a part empty to leave it out.',
+      rowsHtml('people') + rowsHtml('channels') + rowsHtml('events') +
+      chk('precedent', 'Cite Neetu Singh v. Telegram (Delhi High Court, 2022): Telegram was ordered to disclose who ran infringing channels'));
+    var three = pirPart(3, 'Deadline and takedown', '',
+      '<div class="pir-grid">' +
+        fld('hours', 'Hours they get to comply', 0, '24', '', false) + fld('date', 'Date on the notice', 0, '', '', false) +
+        fld('takedown', 'Links we are also reporting to Telegram (one per line, optional)', 3, 'https://t.me/SomeGroup\nhttps://t.me/SomeGroup/78286', 'The notice says these are being reported to Telegram\'s Grievance Officer. Leave empty if you are only sending this legal notice.') +
+        fld('takedownOn', 'Reported to Telegram on', 0, '', '', false) + fld('replyTo', 'Email for their compliance reply', 0, '', '', false) +
+        fld('disclose', 'Whose details we will ask Telegram to disclose (optional)', 2, 'Leave empty for "the accounts, channel owners, and group administrators named in Schedule A"') +
+      '</div>' +
+      '<details class="rp-more"><summary>Course and fee <span class="field-hint">' + escapeHtml([l.course, l.fee].filter(Boolean).join(', ')) + '</span></summary><div class="pir-grid">' +
+        fld('course', 'Course pirated', 0, '', '', false) + fld('fee', 'Official fee', 0, '', '', false) + fld('courseDesc', 'What it contains', 0, '') + fld('title', 'Name of this draft (for Saved notices)', 0, '') +
+      '</div><div class="field-hint">Letterhead, logo and the department name are in Settings.</div></details>');
+    var four = pirPart(4, 'Send it', 'Make the PDF, then send it to them on Telegram and by email if you have one.',
+      (held ? '' : '<div class="rp-row"><button type="button" class="btn btn-primary" id="legal-print">Open the notice (print or save as PDF)</button><button type="button" class="btn" id="legal-copy">Copy as text</button><button type="button" class="btn" id="legal-dl">Download (.txt)</button></div>' +
+        '<details class="rp-more"><summary>Read it as text</summary><textarea readonly class="pir-out-body" id="legal-body">' + escapeHtml(pirBuildLegal(l)) + '</textarea></details>' +
+        '<div class="field-hint">This is TAAI\'s own notice format. Get a lawyer to read it before sending one against a new kind of case.</div>' +
+        (p.legalId ? '<div class="rp-row" style="margin-top:10px;"><button type="button" class="btn" id="legal-sent">I sent it: mark as sent</button></div>' : '<div class="field-hint">Press "Save for later" at the top to keep it and to mark it sent later.</div>')));
+    return '<div class="rp lg">' + one + two + three + four + '</div>';
   }
   function bindPiracyNoticeHead() {
     var p = state.piracy;
@@ -8421,21 +8523,32 @@
       }).catch(function (err) { p.error = err.message; render(); });
     });
     if (p.noticeMode !== 'legal') return;
-    var refresh = function () { var t = document.getElementById('legal-body'); if (t && document.getElementById('legal-copy')) t.value = pirBuildLegal(p.legal); pirLegalAutosave(); };
+    var refresh = function () { var t = document.getElementById('legal-body'); if (t) t.value = pirBuildLegal(p.legal); pirLegalAutosave(); };
     document.querySelectorAll('[data-legal]').forEach(function (el) { el.addEventListener('input', function () { p.legal[el.getAttribute('data-legal')] = el.value; refresh(); }); });
-    document.querySelectorAll('[data-legal-demand]').forEach(function (el) { el.addEventListener('change', function () { p.legal.demands = p.legal.demands || {}; p.legal.demands[el.getAttribute('data-legal-demand')] = el.checked; refresh(); }); });
+    document.querySelectorAll('[data-legal-chk]').forEach(function (el) { el.addEventListener('change', function () { p.legal[el.getAttribute('data-legal-chk')] = el.checked; refresh(); }); });
+    document.querySelectorAll('[data-lrow]').forEach(function (el) { el.addEventListener('input', function () { var row = (p.legal[el.getAttribute('data-lrow')] || [])[+el.getAttribute('data-li')]; if (row) { row[el.getAttribute('data-lk')] = el.value; refresh(); } }); });
+    document.querySelectorAll('[data-ladd]').forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-ladd'); (p.legal[k] = p.legal[k] || []).push({}); pirLegalAutosave(); render(); }); });
+    document.querySelectorAll('[data-ldel]').forEach(function (b) { b.addEventListener('click', function () { var list = p.legal[b.getAttribute('data-ldel')] || [], i = +b.getAttribute('data-li'), x = list[i]; if (x && Object.keys(x).some(function (k) { return String(x[k] || '').trim(); }) && !window.confirm('Remove this row?')) return; list.splice(i, 1); pirLegalAutosave(); render(); }); });
     var ln = document.getElementById('legal-net');
     if (ln) ln.addEventListener('change', function () { p.legalNet = Number(ln.value) || null; pirLegalAutosave(); render(); });
     var lf = document.getElementById('legal-fill');
     if (lf) lf.addEventListener('click', function () {
       var n = p.pool.networks.filter(function (x) { return x.id === p.legalNet; })[0]; if (!n) return;
-      if (!window.confirm('Replace the names, accounts, payment IDs and facts with what the network "' + n.name + '" has?')) return;
+      var has = (p.legal.people || []).length || (p.legal.channels || []).length || (p.legal.events || []).length || p.legal.targets;
+      if (has && !window.confirm('Replace who it is against and the evidence tables with what "' + n.name + '" has?')) return;
       var fresh = pirLegalFromNetwork(n);
-      ['to', 'accounts', 'payments', 'emails', 'facts'].forEach(function (k) { p.legal[k] = fresh[k]; });
+      ['targets', 'through', 'people', 'channels', 'takedown', 'repeat'].forEach(function (k) { p.legal[k] = fresh[k]; });
+      if (!(p.legal.events || []).length) p.legal.events = fresh.events;
       pirLegalAutosave(); render();
     });
+    var lpr = document.getElementById('legal-print');
+    if (lpr) lpr.addEventListener('click', function () {
+      var w = window.open('', '_blank');
+      if (!w) { p.error = 'The browser blocked the new tab. Allow pop-ups for this page and press again.'; render(); return; }
+      w.document.open(); w.document.write(pirLegalHtml(p.legal)); w.document.close();
+    });
     var lc = document.getElementById('legal-copy');
-    if (lc) lc.addEventListener('click', function () { pirCopy('legal-body', lc); });
+    if (lc) lc.addEventListener('click', function () { var t = document.getElementById('legal-body'); if (t) { t.value = pirBuildLegal(p.legal); pirCopy('legal-body', lc); } });
     var ld = document.getElementById('legal-dl');
     if (ld) ld.addEventListener('click', function () {
       var a = document.createElement('a');
@@ -10178,7 +10291,11 @@
       btn.addEventListener('click', function () { p.showWeak = true; render(); });
     });
     document.querySelectorAll('[data-pirtab]').forEach(function (btn) {
-      btn.addEventListener('click', function () { p.sub = btn.getAttribute('data-pirtab'); p.msg = null; render(); window.scrollTo(0, 0); });
+      btn.addEventListener('click', function () {
+        var t = btn.getAttribute('data-pirtab');
+        if (t === 'legal') { t = 'notice'; p.noticeMode = 'legal'; } else if (t === 'notice') p.noticeMode = 'takedown';
+        p.sub = t; p.msg = null; render(); window.scrollTo(0, 0);
+      });
     });
     var draftReady = document.getElementById('pir-draft-ready');
     if (draftReady) draftReady.addEventListener('click', pirDraftReady);
@@ -10355,6 +10472,12 @@
       ['works', 'What you own (for the legal notice)', 'area', ''],
       ['about', 'One line about the business (for case packs)', 'text', ''],
       ['address', 'Address (for the legal notice)', 'area', ''],
+      ['legal_dept', 'Legal notice: issued by (department)', 'text', 'Legal & Compliance Department'],
+      ['legal_tagline', 'Legal notice: line under the letterhead', 'text', 'Copyright Enforcement & Intellectual Property Protection'],
+      ['logo', 'Legal notice: logo image link', 'text', 'https://taai.live/logo.webp'],
+      ['legal_course', 'Legal notice: course usually pirated', 'text', 'Full Course 2027'],
+      ['legal_course_desc', 'Legal notice: what that course contains', 'text', '700+ full-length lecture videos, PDFs, and study material'],
+      ['legal_fee', 'Legal notice: its official fee', 'text', 'INR 25,000 + GST'],
       ['courses', 'Courses to pick from in a notice (one per line: Name | link)', 'courses', ''],
     ]],
     ['How the scanner recognises your content', [
