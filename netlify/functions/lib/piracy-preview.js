@@ -169,7 +169,7 @@ export async function tgPost(link) {
 
 // Same rules as the scanner's message_kind() (piracy-scanner/scanner.py; keep
 // in step): supply (a course file, cloud or bot link, or an offer to sell),
-// request (asking for it) or chat.
+// promo (only the brand's own links and prices), request (asking for it) or chat.
 const PRICE_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)|\bfee\b|\bprice\b/i;
 const PAY_RE = /\b(dm\s?(me\s)?(for|to\s(buy|get|purchase))|contact\s?(me|for|on|@)|upi|paytm|g\s?pay|phone\s?pe|whatsapp\s?(me|no|number|on)|payment|pay\s?(now|here|via|on))\b/i;
 const OFFER_RE = /\b(for\s?sale|selling|sell\s?(kr|kar|kro|karo|ho)|available\s?(here|now|at|in|with)|buy\s?(now|from|here|it)|lowest\s?price|cheapest|all\s?(courses|batches)\s?(available|at|for)|premium\s?(course|batch)es)\b/i;
@@ -180,12 +180,61 @@ const REQUEST_RE = new RegExp('\\b(any\\s?one|anybody|someone|somebody|koi|kisi|
 const AMOUNT_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)/i;
 const ASK_PRICE_RE = /\b(what'?s|what\s?is|how\s?much|kitne\s?(ka|ki|ke|me|mein)|kitna|price\s?(kya|kitna|\?)|fees?\s?(kya|kitni|\?))/i;
 const CLOUD_RE = /https?:\/\/(?:www\.)?((?:drive|docs)\.google\.com|mega\.nz|mega\.co\.nz|(?:[\w-]+\.)?\w*terabox\w*\.com|terasharelink\.com|1024tera\.com|(?:[\w-]+\.)?mediafire\.com|(?:www\.)?dropbox\.com|onedrive\.live\.com|1drv\.ms|gofile\.io|pixeldrain\.com|(?:[\w-]+\.)?diskwala\.com|(?:[\w-]+\.)?streamtape\.com|(?:[\w-]+\.)?doodstream\.com)\//i;
+// Official links (2026-12-16): same rule as official_promo() in scanner.py.
+// brand.official = { domains, amounts } (officialOf). Pirates take payment in
+// private chat, so a "message me" cue or a price that isn't the brand's next to
+// the official link still counts as a sale.
+const CONTACT_RE = /\b(dm|d\.m|pm|inbox|ib|msg|ping|text\s?me|message\s?me|contact|whatsapp|wa\.me|call\s?me|reach\s?me|interested)\b/i;
+const PHONE_RE = /(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/;
+const AT_RE = /(?<![\w@])@([A-Za-z0-9_]{5,32})/g;
+const TME_NAME_RE = /(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z0-9_]{5,32})/gi;
+const AMOUNT_RES = [
+  /(?:₹|\brs\.?|\binr)\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?/gi,
+  /(\d[\d,]*(?:\.\d+)?)\s?(k)\b/gi,
+  /(\d[\d,]*(?:\.\d+)?)()\s?(?:₹|\/-|\brs\b|\binr\b|\bonly\b)/gi,
+  /(?:\b(?:just|only|at|for|price|fees?)|@)\s?(\d[\d,]{2,}(?:\.\d+)?)\s?(k)?/gi,
+];
+export function amountsIn(text) {
+  const out = new Map();
+  for (const rx of AMOUNT_RES) {
+    for (const m of String(text || '').matchAll(rx)) {
+      const v = parseFloat(m[1].replace(/,/g, ''));
+      if (!isFinite(v)) continue;
+      const k = !!m[2];
+      if (!k && v >= 2020 && v <= 2035 && !/₹|rs|inr/i.test(m[0])) continue;
+      out.set(m.index + m[0].indexOf(m[1]), k ? v * 1000 : v);
+    }
+  }
+  return [...out.values()];
+}
+export function officialOf(brand, pricingRows = []) {
+  const host = v => String(v || '').replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '').toLowerCase();
+  const domains = [...new Set([host(brand.website), host(brand.platform_url)].filter(Boolean))];
+  const amounts = new Set();
+  pricingRows.forEach(r => ['price', 'price_old'].forEach(k => { if (typeof r[k] === 'number' && r[k] > 0) amounts.add(r[k]); }));
+  (brand.price_hints || []).forEach(h => amountsIn(String(h)).forEach(v => amounts.add(v)));
+  return { domains, amounts: [...amounts], own: (brand.own_channels || []).map(x => String(x).toLowerCase().replace(/^@/, '')) };
+}
+function officialPromo(text, brand) {
+  const o = brand.official;
+  if (!o) return null;
+  const low = text.toLowerCase();
+  const names = [...text.matchAll(TME_NAME_RE)].map(m => m[1].toLowerCase());
+  const ats = [...text.matchAll(AT_RE)].map(m => m[1].toLowerCase());
+  if (!o.domains.some(d => low.includes(d)) && ![...names, ...ats].some(n => o.own.includes(n))) return null;
+  if (CONTACT_RE.test(text) || PHONE_RE.test(text)) return null;
+  if (ats.some(n => !o.own.includes(n) && !n.endsWith('bot'))) return null;
+  const ok = v => o.amounts.some(a => Math.abs(v - a) <= Math.max(50, a * 0.03));
+  return amountsIn(text).every(ok) ? 'promo' : 'sale';
+}
 const COURSE_EXT = /\.(mp4|mkv|mov|avi|webm|pdf|zip|rar|7z|pptx?)\b/i;
 export function postKind(post, brand) {
   const text = post.text || '';
   const file = (post.files || []).some(f => COURSE_EXT.test(f)) || post.video;
   if (file || CLOUD_RE.test(text)) return 'supply';
   if (PAY_RE.test(text)) return 'supply';
+  const official = officialPromo(text, brand);
+  if (official) return official === 'promo' ? 'promo' : 'supply';
   const words = text.replace(/https?:\/\/\S+/g, ' ');
   if (!AMOUNT_RE.test(text) && (REQUEST_RE.test(words) || ASK_PRICE_RE.test(words) || words.includes('?'))) return 'request';
   const hints = (brand.price_hints || []).filter(Boolean);
@@ -204,7 +253,7 @@ export function guessVerdict(post, brand, matcher = brandMatcher(brand)) {
   const hits = matcher.hit(post);
   if (kind === 'supply' && hits.length) return { verdict: 'keep', kind, why: 'shares ' + hits.slice(0, 2).join(', ') };
   if (kind === 'supply' && ((post.files || []).length || post.video || CLOUD_RE.test(post.text || ''))) return { verdict: 'unknown', kind, why: 'a file or link with no brand name visible' };
-  return { verdict: 'remove', kind, why: kind === 'request' ? 'someone asking' : kind === 'chat' ? 'chat, nothing shared' : 'nothing of ' + (brand.name || 'the brand') + ' in it' };
+  return { verdict: 'remove', kind, why: kind === 'promo' ? 'only points to the official site' : kind === 'request' ? 'someone asking' : kind === 'chat' ? 'chat, nothing shared' : 'nothing of ' + (brand.name || 'the brand') + ' in it' };
 }
 
 export async function tgGather(link, brand, budgetMs = 8000) {

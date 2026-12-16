@@ -225,14 +225,73 @@ def other_brand_only(blob):
     return any(b in n for b in OTHER_BRANDS) and not (mentions_taai(blob) or mentions_manoj(blob))
 
 
+# Official links (2026-12-16, "anyone taai's site link or course page link can also
+# count as piracy?" / "the pirates generally give payment information like upi in
+# chat"): a post whose links go to the brand's own site, LMS or channels is a
+# promotion, not a sale, but only when it has no "message me" cue and no price
+# other than the brand's real ones (site_pricing price / price_old + price_hints).
+# Pirates take payment in private chat, so a cheap price or a DM cue next to the
+# official link still counts as a sale. Same rule in lib/piracy-preview.js.
+OFFICIAL_DOMAINS = ()
+OFFICIAL_AMOUNTS = set()
+CONTACT_RE = re.compile(r"\b(dm|d\.m|pm|inbox|ib|msg|ping|text\s?me|message\s?me|contact|whatsapp|wa\.me|call\s?me|reach\s?me|interested)\b", re.I)
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
+AMOUNT_RES = (
+    re.compile(r"(?:₹|\brs\.?|\binr)\s?(\d[\d,]*(?:\.\d+)?)\s?(k)?", re.I),
+    re.compile(r"(\d[\d,]*(?:\.\d+)?)\s?(k)\b", re.I),
+    re.compile(r"(\d[\d,]*(?:\.\d+)?)()\s?(?:₹|/-|\brs\b|\binr\b|\bonly\b)", re.I),
+    re.compile(r"(?:\b(?:just|only|at|for|price|fees?)|@)\s?(\d[\d,]{2,}(?:\.\d+)?)\s?(k)?", re.I),
+)
+
+
+def amounts_in(text):
+    """Prices in a post: "₹19,999", "25k", "999/-", "just 499". Years (2020-2035) without ₹ or k are skipped."""
+    out = {}
+    for rx in AMOUNT_RES:
+        for m in rx.finditer(text or ""):
+            try:
+                v = float(m.group(1).replace(",", ""))
+            except ValueError:
+                continue
+            k = bool(m.group(2))
+            if not k and 2020 <= v <= 2035 and not re.search(r"₹|rs|inr", m.group(0), re.I):
+                continue
+            out[m.start(1)] = v * 1000 if k else v
+    return list(out.values())
+
+
+def official_amount(v):
+    return any(abs(v - o) <= max(50, o * 0.03) for o in OFFICIAL_AMOUNTS)
+
+
+def official_promo(text, links):
+    """'promo' when the post only points people to the brand's own site/LMS/channels,
+    'sale' when it does so with a price that isn't one of the brand's (a reseller
+    using the course page), None when there's no official link or a contact cue."""
+    low = (text or "").lower()
+    own = [d for d in OFFICIAL_DOMAINS if d and d in low]
+    own += [n for n in links if n.lower() in OWN_USERNAMES]
+    if not own:
+        return None
+    if CONTACT_RE.search(text) or PHONE_RE.search(text):
+        return None
+    if any(n.lower() not in OWN_USERNAMES and not n.lower().endswith("bot") for n in AT_RE.findall(text)):
+        return None
+    return "promo" if all(official_amount(v) for v in amounts_in(text)) else "sale"
+
+
 def message_kind(m):
     """'supply' (a course file, a cloud or bot link, or an offer to sell),
+    'promo' (only the brand's own links, real prices, no "message me"),
     'request' (asking for it), or 'chat'."""
     text = m.message or ""
     if is_course_file(m) or cloud_links_in(m):
         return "supply"
     if PAY_RE.search(text):
         return "supply"
+    official = official_promo(text, links_in(m))
+    if official:
+        return "promo" if official == "promo" else "supply"
     words = re.sub(r"https?://\S+", " ", text)   # a "?" inside a link isn't a question (2026-12-16)
     if not AMOUNT_RE.search(text) and (REQUEST_RE.search(words) or ASK_PRICE_RE.search(words) or "?" in words):
         return "request"
@@ -497,6 +556,21 @@ def evidence_prefixes(b):
     return tuple([f"{name} in the channel"] + [f"{p} in the channel" for p in b["people"]] + [
         f"Posts mention {name}", f"Sale or price post mentioning {name}", f"{name} course or lesson titles",
         f"Same file as a {name} file", f"{b['lms_name']} file names with {name}"])
+
+
+def load_official(db):
+    """The brand's own domains and real prices, for official_promo()."""
+    global OFFICIAL_DOMAINS, OFFICIAL_AMOUNTS
+    OFFICIAL_DOMAINS = tuple({re.sub(r"^www\.", "", re.sub(r"^https?://", "", str(v or "")).split("/")[0]).lower()
+                              for v in (BRAND.get("website"), BRAND.get("platform_url")) if v} - {""})
+    amounts = set()
+    for r in db.all_rows("site_pricing", "price,price_old"):
+        for k in ("price", "price_old"):
+            if isinstance(r.get(k), (int, float)) and r[k] > 0:
+                amounts.add(float(r[k]))
+    for h in BRAND.get("price_hints") or []:
+        amounts.update(amounts_in(str(h)))
+    OFFICIAL_AMOUNTS = amounts
 
 
 def apply_brand(saved=None):
@@ -915,6 +989,7 @@ async def scan():
         return
     LOCK["db"], LOCK["token"] = db, token
     apply_brand(db.brand())
+    load_official(db)
     terms = db.terms()
     if SESSION:
         client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)

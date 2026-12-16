@@ -22,7 +22,7 @@ import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
 import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
 import { checkCloudLinks } from './lib/piracy-cloud.js';
-import { tgPreview, tgGather, tgPost, guessVerdict, brandMatcher } from './lib/piracy-preview.js';
+import { tgPreview, tgGather, tgPost, guessVerdict, brandMatcher, officialOf } from './lib/piracy-preview.js';
 import { verifyPiracyLinks } from './lib/piracy-verify.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
@@ -235,7 +235,9 @@ export async function handler(event, context) {
     const dry = body.dry === true;
     const deadline = Date.now() + 7000;
     try {
-      const brand = (await loadBrand(supabase)).brand;
+      const brand = { ...(await loadBrand(supabase)).brand };
+      const { data: pricing } = await supabase.from('site_pricing').select('price, price_old');
+      brand.official = officialOf(brand, pricing || []);
       const matcher = brandMatcher(brand);
       const edges = [];
       for (let i = 0; i < people.length; i += 100) {
