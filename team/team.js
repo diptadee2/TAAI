@@ -7687,7 +7687,7 @@
     var steps = [
       { key: 'scan', title: 'Find', todo: f.scanDays === null || f.scanDays >= 3,
         text: 'Last scan ' + ago(f.scanDays) + '.' + (f.scanDays !== null && f.scanDays < 3 ? ' Nothing to do until the next scan.' : ' Run one to look for new pirate channels.'),
-        btn: sc.configured ? null : '', extra: renderPirScanCtl() || '<span class="field-hint">Run the scanner on the Mac: <code>.venv/bin/python scanner.py</code> in piracy-scanner/</span>' },
+        btn: null, extra: renderPirScanCtl() || '<span class="field-hint">Loading the scanner…</span>' },
       { key: 'found', title: 'Review new finds', todo: f.fresh > 0,
         text: f.fresh ? f.fresh + ' find' + (f.fresh === 1 ? '' : 's') + ' to look at, one at a time: is it piracy, yes or no?' : 'Nothing new to review.',
         btn: f.fresh ? ['found', 'Start reviewing'] : null,
@@ -10159,6 +10159,7 @@
     if (!(p.scan && (p.scan.loading || p.scan.loaded))) loadPirScan();
     var runBtn = document.getElementById('pir-scan-run');
     if (runBtn) runBtn.addEventListener('click', function () {
+      if (!(p.scan && p.scan.data && p.scan.data.configured)) { p.scan.help = !p.scan.help; render(); return; }
       if (!window.confirm('Start a Telegram scan on GitHub now? It takes 20 to 45 minutes and uses the scanner\'s Telegram account.')) return;
       var sc = p.scan; sc.starting = true; sc.error = null; render();
       api('/team-piracy-scan', { method: 'POST', body: '{}' }).then(function () {
@@ -11076,12 +11077,22 @@
         : scanned ? 'The last scan on GitHub finished ' + escapeHtml(fmtIstDateTime(run.updated_at)) + ' with ' + d.lastScan.candidates + ' finds.'
         : 'The last GitHub run ended without scanning: its Telegram secrets (TG_SESSION etc.) are not set up on GitHub yet.';
     }
-    var btn = d.configured
-      ? '<button type="button" class="btn btn-small" id="pir-scan-run"' + (active || d.lock || sc.starting ? ' disabled' : '') + '>' + (sc.starting ? 'Starting…' : '▶ Run a scan') + '</button>'
-      : '<span class="field-hint" title="Add GITHUB_SCAN_TOKEN in Netlify and the Telegram secrets on GitHub">Scans from here aren\'t set up yet</span>';
+    // Always visible (2026-12-16, "i don't find any scan for pirated content
+    // manual button"): when the GitHub connection isn't set up, the button
+    // opens the steps instead of hiding.
+    var btn = '<button type="button" class="btn btn-primary" id="pir-scan-run"' + (d.configured && (active || d.lock || sc.starting) ? ' disabled' : '') + ' aria-expanded="' + !!sc.help + '">' +
+      (sc.starting ? 'Starting…' : active ? 'Scan running…' : 'Scan for pirated content') + '</button>';
+    var help = !d.configured && sc.help ? '<div class="pir-scan-help">' +
+      '<b>This button isn\'t connected to the scanner yet.</b> Until it is, run a scan on the Mac:' +
+      '<ol><li>Open the <code>piracy-scanner</code> folder in the TAAI project.</li><li>Double-click <code>run-scanner.command</code>. It takes 20 to 45 minutes.</li><li>When it says "Done", come back here: new finds show under Review.</li></ol>' +
+      '<details class="pir-sig"><summary>Connect this button (one time, for whoever manages GitHub and Netlify)</summary><ol>' +
+        '<li>On GitHub, make a fine-grained token for the taai2025/TAAI repository with "Actions: Read and write".</li>' +
+        '<li>In Netlify > Site configuration > Environment variables, add it as <code>GITHUB_SCAN_TOKEN</code>, then redeploy.</li>' +
+        '<li>In GitHub > the repository > Settings > Secrets and variables > Actions, add the scanner\'s Telegram login: <code>TG_API_ID</code>, <code>TG_API_HASH</code>, <code>TG_SESSION</code>, plus <code>SUPABASE_URL</code>, <code>SUPABASE_SERVICE_KEY</code> and <code>ANTHROPIC_API_KEY</code> (see piracy-scanner/README.md).</li>' +
+        '<li>After that this button starts a scan on GitHub, and the page shows when it is running and when it ends.</li></ol></details></div>' : '';
     return '<div class="pir-scan">' + btn +
       (state_ ? '<span class="field-hint">' + state_ + (run && run.url && (active || run.event === 'workflow_dispatch') ? ' <a href="' + escapeHtml(run.url) + '" target="_blank" rel="noopener noreferrer">GitHub ›</a>' : '') + '</span>' : '') +
-      (sc.error ? '<span class="msg msg-error">' + escapeHtml(sc.error) + '</span>' : '') + (d.ghError ? '<span class="field-hint">' + escapeHtml(d.ghError) + '</span>' : '') + '</div>';
+      (sc.error ? '<span class="msg msg-error">' + escapeHtml(sc.error) + '</span>' : '') + (d.ghError ? '<span class="field-hint">' + escapeHtml(d.ghError) + '</span>' : '') + '</div>' + help;
   }
   function loadPirScan() {
     var p = state.piracy, sc = p.scan || (p.scan = {});
