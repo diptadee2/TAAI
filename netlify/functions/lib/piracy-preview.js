@@ -227,18 +227,24 @@ function officialPromo(text, brand) {
   const ok = v => o.amounts.some(a => Math.abs(v - a) <= Math.max(50, a * 0.03));
   return amountsIn(text).every(ok) ? 'promo' : 'sale';
 }
+// Students (2026-12-16): same as TESTI_RE in scanner.py. Outside the brand's own
+// channels the official link is mostly students sharing results or testimonials.
+const MONEY_RE = /\b(upi|paytm|g\s?pay|phone\s?pe|payment|pay\s?(now|here|via|on)|buy|purchase)\b/i;
+const TESTI_RE = /\b(air\s?\d|all\s?india\s?rank|rank(ed)?\s?\d|\d+\s?marks|scored|cleared|qualified|selected|got\s+(into|admission|a\s?call)|thank(s|\s?you|ful)|grateful|testimonial|my\s+(result|journey|experience)|mentors?|helped\s+me)\b/i;
+const officialAmountsOnly = (text, brand) => { const o = brand.official; if (!o) return !amountsIn(text).length; return amountsIn(text).every(v => o.amounts.some(a => Math.abs(v - a) <= Math.max(50, a * 0.03))); };
 const COURSE_EXT = /\.(mp4|mkv|mov|avi|webm|pdf|zip|rar|7z|pptx?)\b/i;
 export function postKind(post, brand) {
   const text = post.text || '';
   const file = (post.files || []).some(f => COURSE_EXT.test(f)) || post.video;
   if (file || CLOUD_RE.test(text)) return 'supply';
+  if (TESTI_RE.test(text) && !OFFER_RE.test(text) && !MONEY_RE.test(text) && officialAmountsOnly(text, brand)) return 'student'; // "dm me for strategy" from a student isn't a sale
   if (PAY_RE.test(text)) return 'supply';
   const official = officialPromo(text, brand);
   if (official) return official === 'promo' ? 'promo' : 'supply';
   const words = text.replace(/https?:\/\/\S+/g, ' ');
   if (!AMOUNT_RE.test(text) && (REQUEST_RE.test(words) || ASK_PRICE_RE.test(words) || words.includes('?'))) return 'request';
   const hints = (brand.price_hints || []).filter(Boolean);
-  if (OFFER_RE.test(text) || PRICE_RE.test(text) || hints.some(h => text.toLowerCase().includes(String(h).toLowerCase()))) return 'supply';
+  if (OFFER_RE.test(text) || PRICE_RE.test(text) || hints.some(h => text.toLowerCase().includes(String(h).toLowerCase())) || (MONEY_RE.test(text) && /\b[1-9]\d{2,5}\b|\d\s?k\b/i.test(text))) return 'supply';
   if (/(?:t\.me\/|@)[A-Za-z0-9_]{2,}bot\b/i.test(text)) return 'supply';
   return 'chat';
 }
@@ -253,7 +259,7 @@ export function guessVerdict(post, brand, matcher = brandMatcher(brand)) {
   const hits = matcher.hit(post);
   if (kind === 'supply' && hits.length) return { verdict: 'keep', kind, why: 'shares ' + hits.slice(0, 2).join(', ') };
   if (kind === 'supply' && ((post.files || []).length || post.video || CLOUD_RE.test(post.text || ''))) return { verdict: 'unknown', kind, why: 'a file or link with no brand name visible' };
-  return { verdict: 'remove', kind, why: kind === 'promo' ? 'only points to the official site' : kind === 'request' ? 'someone asking' : kind === 'chat' ? 'chat, nothing shared' : 'nothing of ' + (brand.name || 'the brand') + ' in it' };
+  return { verdict: 'remove', kind, why: kind === 'promo' ? 'only shares the official link' : kind === 'student' ? 'a student sharing a result or thanks' : kind === 'request' ? 'someone asking' : kind === 'chat' ? 'chat, nothing shared' : 'nothing of ' + (brand.name || 'the brand') + ' in it' };
 }
 
 export async function tgGather(link, brand, budgetMs = 8000) {

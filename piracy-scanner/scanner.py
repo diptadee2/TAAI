@@ -260,6 +260,15 @@ def amounts_in(text):
     return list(out.values())
 
 
+# Students (2026-12-16, "promotion only happens in the two channels or groups of
+# taai except it's mostly students sharing testimonials"): outside the brand's own
+# channels, a post about a result or thanks (AIR, marks, cleared, thank you...)
+# with no file, cloud link, payment words, sale words or non-brand price is a
+# student, not a pirate, even with "dm me" or someone's @. Same in piracy-preview.js.
+MONEY_RE = re.compile(r"\b(upi|paytm|g\s?pay|phone\s?pe|payment|pay\s?(now|here|via|on)|buy|purchase)\b", re.I)
+TESTI_RE = re.compile(r"\b(air\s?\d|all\s?india\s?rank|rank(ed)?\s?\d|\d+\s?marks|scored|cleared|qualified|selected|got\s+(into|admission|a\s?call)|thank(s|\s?you|ful)|grateful|testimonial|my\s+(result|journey|experience)|mentors?|helped\s+me)\b", re.I)
+
+
 def official_amount(v):
     return any(abs(v - o) <= max(50, o * 0.03) for o in OFFICIAL_AMOUNTS)
 
@@ -283,10 +292,14 @@ def official_promo(text, links):
 def message_kind(m):
     """'supply' (a course file, a cloud or bot link, or an offer to sell),
     'promo' (only the brand's own links, real prices, no "message me"),
+    'student' (a result or thanks, nothing offered),
     'request' (asking for it), or 'chat'."""
     text = m.message or ""
     if is_course_file(m) or cloud_links_in(m):
         return "supply"
+    if TESTI_RE.search(text) and not OFFER_RE.search(text) and not MONEY_RE.search(text) \
+            and all(official_amount(v) for v in amounts_in(text)):
+        return "student"   # "dm me for strategy" from a student isn't a sale
     if PAY_RE.search(text):
         return "supply"
     official = official_promo(text, links_in(m))
@@ -295,7 +308,8 @@ def message_kind(m):
     words = re.sub(r"https?://\S+", " ", text)   # a "?" inside a link isn't a question (2026-12-16)
     if not AMOUNT_RE.search(text) and (REQUEST_RE.search(words) or ASK_PRICE_RE.search(words) or "?" in words):
         return "request"
-    if OFFER_RE.search(text) or PRICE_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text)):
+    if OFFER_RE.search(text) or PRICE_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text)) \
+            or (MONEY_RE.search(text) and re.search(r"\b[1-9]\d{2,5}\b|\d\s?k\b", text)):
         return "supply"
     if any(n.lower().endswith("bot") for n in links_in(m)):
         return "supply"
