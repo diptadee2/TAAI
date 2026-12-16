@@ -60,6 +60,13 @@
 [functions."web-monitor"]
   schedule = "15 3,15 * * *"
 
+# Piracy: re-checks links we already reported (3, 7, 14, 30 days after the
+# notice, then every 14 days while up), once a day at 04:30 UTC = 10:00 IST.
+# Public pages only, no scanning. Off switch in /team > Piracy > Settings.
+# See netlify/functions/piracy-recheck.js.
+[functions."piracy-recheck"]
+  schedule = "30 4 * * *"
+
 # Copies the private 2 AM Club archive into Google Drive once a day
 # (22:30 UTC = 04:00 IST). See netlify/functions/club-archive-drive.js.
 [functions."club-archive-drive"]

@@ -7271,6 +7271,7 @@
       p.candidates = data.candidates || [];
       p.candidatesReady = !!data.candidatesReady;
       p.runs = data.runs || [];
+      p.health = data.health || {};
       p.ingest = data.ingest || null;
       p.families = data.families || [];
       p.captures = data.captures || [];
@@ -7831,7 +7832,7 @@
         (btn ? '<div class="pir-flow-btn">' + btn + '</div>' : '') + '</li>';
     }).join('');
     var pct = f.total ? Math.round(f.removed / f.total * 100) : 0;
-    return '<h3 class="cmp-h" style="margin-top:0;">' + (next ? 'Your takedown routine' : 'All caught up') + '</h3>' +
+    return pirHealthHtml() + '<h3 class="cmp-h" style="margin-top:0;">' + (next ? 'Your takedown routine' : 'All caught up') + '</h3>' +
       '<div class="field-hint" style="margin:-4px 0 14px;">' + (next ? 'Go top to bottom. The highlighted step is the next thing to do.' : 'Nothing needs doing right now. Run a scan when you want fresh finds.') + '</div>' +
       '<ol class="pir-flow">' + rows + '</ol>' +
       '<details class="pir-sig pir-howto"><summary>New here? How this works</summary><div class="pir-howto-body">' +
@@ -7854,6 +7855,32 @@
       '<div class="pir-flow-sum">So far ' + f.total + ' links reported, ' + f.removed + ' removed (' + pct + '%).' +
       (f.lastCheck ? ' Links last checked ' + escapeHtml(pirFmtDate(new Date(f.lastCheck).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) + '.' : '') +
       ' <button type="button" class="linklike" data-pirtab="results">See results ›</button></div>';
+  }
+  // Health of the unattended jobs (2026-12-17): a failed or overdue scan and
+  // the daily re-check of reported links. Problems first, in plain words with
+  // the fix; when all is well, one quiet line.
+  function pirHealthHtml() {
+    var p = state.piracy, h = p.health || {}, f = pirFlow(), warn = [], ok = [];
+    var when = function (t) { return t ? fmtIstDateTime(t) : ''; };
+    var sc = h.scan;
+    if (sc && sc.ok === false && (!f.lastRun || Date.parse(sc.at) > Date.parse(f.lastRun))) {
+      var why = String(sc.why || 'it stopped with an error').trim().replace(/\.+$/, '');
+      var fix = /logged in|session|auth/i.test(why) ? 'The scanner\'s Telegram login has expired. On the Mac, open piracy-scanner and run login.py, then scan again (on GitHub, also update the TG_SESSION secret).'
+        : /github|secret/i.test(why) ? 'The scan button on GitHub isn\'t set up yet. Use the Mac for now, or follow "Connect this button" under Find.'
+        : /flood|wait/i.test(why) ? 'Telegram asked the scanner to slow down. Wait a few hours, then scan again.'
+        : 'Try the scan again. If it fails again, send the message above to whoever looks after the scanner.';
+      var known = !/^Try the scan again/.test(fix);
+      warn.push('<b>The last scan failed</b> (' + escapeHtml(when(sc.at)) + (sc.by ? ', on ' + escapeHtml(sc.by) : '') + '). ' + (known ? escapeHtml(fix) : 'It said: "' + escapeHtml(why) + '". ' + escapeHtml(fix)));
+    }
+    if (f.scanDays !== null && f.scanDays >= 7) warn.push('<b>No scan for ' + f.scanDays + ' days.</b> New pirate channels are only found when a scan runs.');
+    var auto = (pirB().auto || {}).recheck !== false, rc = h.recheck;
+    if (!auto) warn.push('<b>Reported links are not re-checked by themselves.</b> <button type="button" class="linklike" data-pirtab="settings">Turn it on in Settings ›</button>');
+    else if (rc && rc.at && !rc.off && Date.now() - Date.parse(rc.at) > 2.5 * 86400000) warn.push('<b>The daily re-check of reported links last ran ' + escapeHtml(when(rc.at)) + '.</b> It should run every morning; check the site\'s scheduled functions in Netlify.');
+    else if (rc && rc.at && !rc.off) ok.push('Reported links re-checked by themselves every morning: last ' + escapeHtml(when(rc.at)) + ', ' + (rc.checked || 0) + ' checked' + (rc.removed ? ', ' + rc.removed + ' removed' : '') + (rc.up ? ', ' + rc.up + ' still up' : '') + '.');
+    else if (auto) ok.push('Reported links are re-checked by themselves every morning, 3, 7, 14 and 30 days after a notice.' + (h.ready === false ? '' : ' No run yet.'));
+    if (!warn.length && !ok.length) return '';
+    return '<div class="pir-health' + (warn.length ? ' bad' : '') + '">' + warn.map(function (t) { return '<div class="pir-health-row bad">' + t + '</div>'; }).join('') +
+      ok.map(function (t) { return '<div class="pir-health-row">' + t + '</div>'; }).join('') + '</div>';
   }
   // Every confirmed find goes into one notice (Overview's "Write the notice"
   // and the Review step's tray), then they count as reported.
@@ -10676,6 +10703,7 @@
         : '<input type="text" data-brand="' + f[0] + '" data-brand-kind="text" value="' + escapeHtml(v) + '" placeholder="' + escapeHtml(f[3]) + '">') + '</label>';
     };
     return pirHead('Settings', 'Who is protected, where notices go, and what the scanner looks for.') + '<div class="field-hint" style="margin:0 0 12px;">Who is being protected and how their content is recognised. The scanner, notices, legal notices and case packs all read this, so another brand can use the same tools by changing it here.</div>' +
+      '<label class="pir-auto"><input type="checkbox" id="pir-auto-recheck"' + ((b.auto || {}).recheck !== false ? ' checked' : '') + (br.ready === false || p.brandSaving ? ' disabled' : '') + '> <span><b>Check reported links by themselves</b><br><span class="field-hint">Every morning, each link we reported and that isn\'t removed yet is checked 3, 7, 14 and 30 days after its notice, then every 14 days while it stays up. Only public pages are read; no scanning.</span></span></label>' +
       (br.ready === false ? '<div class="msg msg-error">Saving needs one new column: run the piracy_brand line at the end of supabase/schema.sql. Until then the built-in profile below is used.</div>' : '') +
       BRAND_FORM.map(function (sec, i) {
         return '<details class="ev-group pool-sec"' + (i === 0 || p.brandOpen === i ? ' open' : '') + '><summary><span>' + escapeHtml(sec[0]) + '</span></summary><div class="ev-rep-body"><div class="pir-grid">' + sec[1].map(field).join('') + '</div></div></details>';
@@ -10715,6 +10743,13 @@
       if (!b.name) { p.error = 'The short name is needed.'; render(); return; }
       if (!b.aliases || !b.aliases.length) b.aliases = [b.name];
       send(b);
+    });
+    var ar = document.getElementById('pir-auto-recheck');
+    if (ar) ar.addEventListener('change', function () {
+      var saved = Object.assign({}, (p.brand && p.brand.saved) || {});
+      saved.auto = Object.assign({}, saved.auto || {}, { recheck: ar.checked });
+      if (!saved.name) saved.name = pirB().name;
+      send(saved);
     });
     var rs = document.getElementById('brand-reset');
     if (rs) rs.addEventListener('click', function () { if (window.confirm('Go back to the built-in profile? Your saved changes are removed.')) send(null); });

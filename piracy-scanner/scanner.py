@@ -914,6 +914,19 @@ class Supabase:
         except Exception:
             return False
 
+    def health(self, key, value):
+        """site_settings.piracy_health[key] = value (2026-12-17): the scanner's last
+        run for the Overview warnings. Best effort: needs the piracy_health column."""
+        try:
+            r = self.http.get("/site_settings", params={"id": "eq.main", "select": "piracy_health"})
+            if r.status_code != 200:
+                return False
+            cur = ((r.json() or [{}])[0].get("piracy_health")) or {}
+            cur[key] = value
+            return self.patch("site_settings", {"id": "main"}, {"piracy_health": cur})
+        except Exception:
+            return False
+
     def patch(self, table, match, values):
         """Update rows matching {column: value}; False if it failed."""
         try:
@@ -1034,9 +1047,13 @@ LOCK_HOURS = 3
 LOCK = {"db": None, "token": None}
 
 
+RUN_OK = {"done": False, "why": None}   # how the run ended, for scan_health()
+
+
 async def scan():
     if os.environ.get("GITHUB_ACTIONS") and not SESSION:
         print("Scanner not set up on GitHub (no TG_SESSION secret); skipping.")
+        RUN_OK["why"] = "GitHub has no Telegram login for the scanner (TG_SESSION secret missing)"
         return
     if not (API_ID and API_HASH and SUPABASE_URL and SUPABASE_KEY):
         sys.exit("Missing or wrong values in .env: fill in TG_API_ID (numbers only), TG_API_HASH, TG_PHONE, SUPABASE_URL and SUPABASE_SERVICE_KEY.")
@@ -2130,6 +2147,7 @@ async def scan():
             print(f"{len(new_terms)} terms could be learned, but piracy_learned_terms doesn't exist yet (run its SQL)")
         unread = [{"link": chan_link(c)[0], "title": c.title, "via": v} for c, _, v in queue[:100]]
         rows = sorted(report.values(), key=lambda r: ({"find": 0, "gone": 1, "blocked": 2, "private": 3, "error": 4, "invite": 5}.get(r.get("outcome"), 6), -(r.get("score") or 0)))
+        RUN_OK["done"] = True
         db.save_run({
             "duration_s": int(time.time() - started), "candidates": len(found), "lookups": resolves,
             "post_searches": post_searches, "term_stats": term_stats,
@@ -2147,9 +2165,35 @@ async def scan():
           f"{len(captures)} posts saved as evidence, {len(clouds)} cloud links")
 
 
+def scan_health(ok, why=None):
+    """Tell /team how the run went (Overview shows a failed run with its fix)."""
+    if not (SUPABASE_URL and SUPABASE_KEY):
+        return
+    by = "github" if os.environ.get("GITHUB_ACTIONS") else "this computer"
+    why = re.sub(r"\+?\d[\d\s-]{8,}\d", "[number]", str(why or ""))[:300] or None   # never a phone number
+    try:
+        Supabase().health("scan", {"ok": ok, "at": datetime.now(timezone.utc).isoformat(), "by": by, **({"why": why} if why else {})})
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
     try:
         asyncio.run(scan())
+        if RUN_OK["done"]:
+            scan_health(True)
+        elif RUN_OK["why"]:
+            scan_health(False, RUN_OK["why"])
+    except KeyboardInterrupt:
+        scan_health(False, "stopped by hand before it finished")
+        raise
+    except SystemExit as e:
+        if e.code not in (0, None):
+            scan_health(False, e.code)
+        raise
+    except Exception as e:
+        scan_health(False, f"{type(e).__name__}: {e}")
+        raise
     finally:
         if LOCK["db"] and LOCK["token"]:
             LOCK["db"].release_lock(LOCK["token"])

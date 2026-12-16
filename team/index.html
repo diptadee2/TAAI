@@ -1631,6 +1631,13 @@
   .pir-ready-banner, .rv-next { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .pir-ready-banner { justify-content: space-between; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid rgba(251,191,36,.5); background: rgba(251,191,36,.07); }
   .rv-next { margin-top: 14px; justify-content: center; }
+  /* Piracy health line and automatic switch (2026-12-17) */
+  .pir-health { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.03); font-size: 13.5px; line-height: 1.5; }
+  .pir-health.bad { border-color: rgba(248,113,113,.55); background: rgba(248,113,113,.07); }
+  .pir-health-row + .pir-health-row { margin-top: 6px; }
+  .pir-health-row:not(.bad) { color: var(--muted, #9aa3b2); }
+  .pir-auto { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; line-height: 1.45; }
+  .pir-auto input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
   @media (max-width: 600px) {
     .pir-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .pir-step { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 12px; font-size: 12.5px; text-align: center; min-height: 64px; }

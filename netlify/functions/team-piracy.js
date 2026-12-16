@@ -24,6 +24,7 @@ import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-b
 import { checkCloudLinks } from './lib/piracy-cloud.js';
 import { tgPreview, tgGather, tgPost, guessVerdict, brandMatcher, officialOf } from './lib/piracy-preview.js';
 import { verifyPiracyLinks } from './lib/piracy-verify.js';
+import { loadHealth } from './lib/piracy-health.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
 
@@ -134,6 +135,9 @@ export async function handler(event, context) {
     } catch (e) { /* table not added yet */ }
     const bp = await loadBrand(supabase);
     const brand = { profile: bp.brand, saved: bp.saved, ready: bp.ready, defaults: brandDefaults() };
+    // Unattended jobs (2026-12-17): the scanner's last run and the daily re-check.
+    const hl = await loadHealth(supabase);
+    const health = { ready: hl.ready, ...(hl.health || {}) };
     if (error) return json(200, { rows: [], signature, terms, candidates, candidatesReady, runs, ingest, brand, error: error.message });
     // Re-upload families: pure computation on what was just read (about 10 ms
     // for 240 log rows), so it can't break the tab: on any error, none.
@@ -147,7 +151,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
   }
 
   let body;

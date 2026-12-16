@@ -2241,3 +2241,10 @@ UPDATE piracy_notices
    SET ref = piracy_notice_ref(brand, sent_on,
      CASE WHEN source <> 'backfill' AND sent_on = (created_at AT TIME ZONE 'Asia/Kolkata')::date THEN created_at END)
  WHERE ref ~ '-N-\d+$';
+
+-- Piracy health (2026-12-17): what the unattended jobs last did, for the
+-- warnings on /team > Piracy > Overview. scan = the scanner's last run
+-- ({ok, at, by, why}), recheck = the daily re-check of reported links
+-- (netlify/functions/piracy-recheck.js). Safe to run again.
+ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_health JSONB;
+NOTIFY pgrst, 'reload schema';

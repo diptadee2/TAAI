@@ -174,5 +174,8 @@
    "https://learn.taai.live/learn/Test-Series",
    "Test Series"
   ]
- ]
+ ],
+ "auto": {
+  "recheck": true
+ }
 }
