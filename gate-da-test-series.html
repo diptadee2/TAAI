@@ -2404,6 +2404,16 @@ html body #root .feat-bubble:not(#_), html body #root .feat-live:not(#_) { borde
   html body.footer-in-view .mobile-contact-bar:not(#_) *, html body.footer-in-view .contact-float:not(#_) * { pointer-events: none !important; }
 }
 </style>
+<style>
+/* Phone swipe rows stop every card at the same spot (2026-12-16): an empty
+   spacer after the last card lets it scroll to the left edge like the others,
+   instead of stopping further right with the previous card showing. */
+@media (max-width: 768px) {
+  html body #root .breakdown-grid::after, html body #root .ts-plans-grid::after, html body #root .ts-testi-grid::after, html body #root .disc-grid::after, html body #root .features-bento::after { content: ''; align-self: stretch; height: 1px; }
+  html body #root .breakdown-grid::after { flex: 0 0 calc(max(14%, 100% - 340px) - 14px); }
+  html body #root .ts-plans-grid::after, html body #root .ts-testi-grid::after, html body #root .disc-grid::after, html body #root .features-bento::after { flex: 0 0 calc(max(14%, 100% - 360px) - 14px); }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
