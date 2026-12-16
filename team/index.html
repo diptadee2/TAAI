@@ -1638,6 +1638,13 @@
   .pir-health-row:not(.bad) { color: var(--muted, #9aa3b2); }
   .pir-auto { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; line-height: 1.45; }
   .pir-auto input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  /* Money trail table stacks as cards on phones (2026-12-17) */
+  @media (max-width: 640px) {
+    .pir-money-table thead { display: none; }
+    .pir-money-table, .pir-money-table tbody, .pir-money-table tr, .pir-money-table td { display: block; width: 100%; }
+    .pir-money-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .pir-money-table td { padding: 3px 0 !important; border: 0 !important; white-space: normal !important; overflow-wrap: anywhere; }
+  }
   /* Follow up: escalation steps (2026-12-17). Rows have no tick box. */
   .up-steps { display: grid; gap: 10px; }
   .up-step { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }

@@ -10915,18 +10915,26 @@
     }).join('') + '</div>' + (ch.length > (r.changesLimit || 30) ? '<button type="button" class="btn btn-small" id="radar-changes-more">Show more</button>' : '')
       : '<div class="field-hint">None yet. Renames, username changes, big member jumps, new admins and new bots of watched channels show here.</div>';
 
-    // Payment details.
-    var pays = d.payments || [];
+    // Money trail (2026-12-17, "8" from the robustness list): payment details
+    // from pirate posts, a payee used by several channels first (one person
+    // behind them), the app and bank behind each UPI handle, and a CSV + a
+    // ready complaint for cybercrime.gov.in.
+    var pays = pirMoneyRows(d.payments || []);
     var PK = { upi: 'UPI', phone: 'Phone', email: 'Email', paylink: 'Payment page' };
-    html += '<h3 class="cmp-h" style="margin-top:24px;">Payment details seen in pirate posts <span class="field-hint">' + pays.length + '</span></h3>';
-    html += pays.length ? '<div class="students-table-wrap"><table class="students-table sitedata-table pir-table"><thead><tr><th>Detail</th><th>Where</th><th>Seen</th><th></th></tr></thead><tbody>' + pays.slice(0, 100).map(function (x, i) {
-      var chans = Array.isArray(x.channels) ? x.channels : [];
-      return '<tr><td><b class="radar-pay">' + escapeHtml(x.value) + '</b><div class="field-hint">' + escapeHtml(PK[x.kind] || x.kind) + (x.from_qr ? ', from a QR code' : '') + '</div>' + (x.context ? '<div class="field-hint radar-ctx">' + escapeHtml(x.context.slice(0, 160)) + '</div>' : '') + '</td>' +
+    var multi = pays.filter(function (x) { return x.nChan > 1; }).length;
+    html += '<h3 class="cmp-h" style="margin-top:24px;" id="pir-money">Money trail <span class="field-hint">' + pays.length + '</span></h3>';
+    html += pays.length ? '<div class="field-hint" style="margin:-4px 0 10px;">Where pirates ask to be paid. ' + (multi ? '<b>' + multi + ' payee' + (multi === 1 ? ' is' : 's are') + ' used by more than one channel</b>: likely the same person behind them. ' : '') + 'Check each one by hand before using it in a complaint.</div>' +
+      '<div class="rp-row" style="margin-bottom:10px;flex-wrap:wrap;"><button type="button" class="btn btn-small btn-primary" id="pir-money-complaint">Copy a cyber crime complaint</button><button type="button" class="btn btn-small" id="pir-money-csv">Download the list (CSV)</button>' +
+        '<a class="btn btn-small" href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer">cybercrime.gov.in ›</a>' + (r.moneyMsg ? '<span class="field-hint">' + escapeHtml(r.moneyMsg) + '</span>' : '') + '</div>' +
+      '<div class="students-table-wrap"><table class="students-table sitedata-table pir-table pir-money-table"><thead><tr><th>Payee</th><th>Channels</th><th>Seen</th><th></th></tr></thead><tbody>' + pays.slice(0, 100).map(function (x, i) {
+      var chans = x.chans;
+      return '<tr><td><b class="radar-pay">' + escapeHtml(x.value) + '</b>' + (x.nChan > 1 ? ' <span class="nt-chip late">' + x.nChan + ' channels</span>' : '') +
+        '<div class="field-hint">' + escapeHtml(PK[x.kind] || x.kind) + (x.app ? ', ' + escapeHtml(x.app) : '') + (x.from_qr ? ', from a QR code' : '') + '</div>' + (x.context ? '<div class="field-hint radar-ctx">' + escapeHtml(x.context.slice(0, 160)) + '</div>' : '') + '</td>' +
         '<td>' + chans.slice(0, 4).map(function (c2) { return '<a href="' + escapeHtml(c2.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(c2.title || c2.link) + '</a>'; }).join('<br>') + (chans.length > 4 ? '<div class="field-hint">+' + (chans.length - 4) + ' more</div>' : '') + (x.sample_post ? '<div class="field-hint"><a href="' + escapeHtml(x.sample_post) + '" target="_blank" rel="noopener noreferrer">the post</a></div>' : '') + '</td>' +
         '<td>' + x.seen_count + '×<div class="field-hint">first ' + escapeHtml(fmtIstDateTime(x.first_seen_at)) + '</div></td>' +
         '<td><button type="button" class="btn btn-small js-radar-pay" data-i="' + i + '">Add to network…</button></td></tr>';
-    }).join('') + '</tbody></table></div><div class="field-hint" style="margin-top:6px;">Found in posts of channels with ' + escapeHtml(pirB().name) + ' content or known pirates. A detail seen in a channel that is already in a network is added to that network by itself. Useful for a payment-provider complaint or a police case; check each one by hand first.</div>'
-      : '<div class="field-hint">None yet. UPI IDs, phone numbers next to pay/contact words, emails, payment pages and payment QR codes in pirate posts show here.</div>';
+    }).join('') + '</tbody></table></div><div class="field-hint" style="margin-top:6px;">Found in posts of channels with ' + escapeHtml(pirB().name) + ' content or known pirates. A detail seen in a channel that is already in a network is added to that network by itself.</div>'
+      : '<div class="field-hint">None yet. UPI IDs, phone numbers next to pay/contact words, emails, payment pages and payment QR codes in pirate posts show here after a scan.</div>';
 
     var auto = d.auto || [];
     if (auto.length) html += '<h3 class="cmp-h" style="margin-top:24px;">Sorted by the scanner this week <span class="field-hint">' + auto.length + '</span></h3><div class="radar-changes">' + auto.map(function (x) {
@@ -10934,8 +10942,58 @@
     }).join('') + '<div class="field-hint">Change any of these in Review (filter "Set aside" or "On hold").</div></div>';
     return html;
   }
+  // UPI handle -> app and bank. Only handles we are sure of; others show the handle.
+  var UPI_APPS = { ybl: 'PhonePe (Yes Bank)', ibl: 'PhonePe (ICICI Bank)', axl: 'PhonePe (Axis Bank)', okaxis: 'Google Pay (Axis Bank)', oksbi: 'Google Pay (SBI)',
+    okhdfcbank: 'Google Pay (HDFC Bank)', okicici: 'Google Pay (ICICI Bank)', paytm: 'Paytm', ptyes: 'Paytm (Yes Bank)', ptsbi: 'Paytm (SBI)', ptaxis: 'Paytm (Axis Bank)',
+    pthdfc: 'Paytm (HDFC Bank)', upi: 'BHIM', apl: 'Amazon Pay (Axis Bank)', yapl: 'Amazon Pay (Yes Bank)', waaxis: 'WhatsApp Pay (Axis Bank)', wahdfcbank: 'WhatsApp Pay (HDFC Bank)',
+    wasbi: 'WhatsApp Pay (SBI)', waicici: 'WhatsApp Pay (ICICI Bank)', sbi: 'SBI', icici: 'ICICI Bank', hdfcbank: 'HDFC Bank', axisbank: 'Axis Bank', kotak: 'Kotak Mahindra Bank',
+    kkbk: 'Kotak Mahindra Bank', yesbank: 'Yes Bank', idfcfirst: 'IDFC FIRST Bank', idfcbank: 'IDFC FIRST Bank', pnb: 'Punjab National Bank', federal: 'Federal Bank', airtel: 'Airtel Payments Bank', jio: 'Jio Payments Bank' };
+  function pirMoneyRows(list) {
+    return (list || []).map(function (x) {
+      var chans = Array.isArray(x.channels) ? x.channels.filter(function (c) { return c && c.link; }) : [];
+      var h = x.kind === 'upi' ? String(x.value).split('@')[1] : '';
+      return Object.assign({}, x, { chans: chans, nChan: chans.length, app: h ? UPI_APPS[h.toLowerCase()] || '@' + h : '' });
+    }).sort(function (a, b) { return b.nChan - a.nChan || (b.seen_count || 0) - (a.seen_count || 0) || String(b.last_seen_at).localeCompare(String(a.last_seen_at)); });
+  }
+  // A complaint for cybercrime.gov.in ("Report other cyber crime"), from the
+  // brand profile and the payees. Plain text the team checks and edits.
+  function pirMoneyComplaint(rows) {
+    var b = pirB(), PK = { upi: 'UPI ID', phone: 'Phone number', email: 'Email', paylink: 'Payment page' };
+    var first = rows.reduce(function (a, x) { return !a || x.first_seen_at < a ? x.first_seen_at : a; }, null);
+    var sent = (state.piracy.notices || []).length;
+    return 'Subject: Sale of pirated copies of ' + b.name + '\'s paid courses on Telegram, payment taken through the accounts below\n\n' +
+      'We are ' + b.full_name + (b.website ? ', ' + b.website : '') + ', ' + (b.about || 'an education business in India') + '. We own ' + (b.works || b.content) + '.\n\n' +
+      'Since ' + (first ? fmtIstDateTime(first).replace(/ at .*/, '') : 'recently') + ', people have been selling unauthorised copies of these courses in Telegram channels and asking buyers to pay them through the accounts listed below. Selling copies of our work without permission infringes our copyright (Copyright Act, 1957, Sections 51 and 63). We ask that the holders of these accounts be identified and action be taken.\n\n' +
+      'Payment accounts used:\n' + rows.map(function (x, i) {
+        return (i + 1) + '. ' + (PK[x.kind] || x.kind) + ': ' + x.value + (x.app && x.app.charAt(0) !== '@' ? ' (' + x.app.replace(' (', ', ').replace(')', '') + ')' : '') + (x.from_qr ? ', taken from a payment QR code' : '') + '\n' +
+          '   Used in ' + x.nChan + ' Telegram channel' + (x.nChan === 1 ? '' : 's') + ': ' + x.chans.map(function (c) { return c.link; }).join(', ') + '\n' +
+          '   Seen ' + (x.seen_count || 1) + ' time' + ((x.seen_count || 1) === 1 ? '' : 's') + ', first ' + fmtIstDateTime(x.first_seen_at) + ', last ' + fmtIstDateTime(x.last_seen_at) + (x.sample_post ? '\n   Example post: ' + x.sample_post : '');
+      }).join('\n') + '\n\n' +
+      (sent ? 'We have sent ' + sent + ' takedown notice' + (sent === 1 ? '' : 's') + ' to Telegram about these channels; the notice IDs and dates are available on request. ' : '') +
+      'Screenshots of the posts, with SHA-256 fingerprints recorded when they were taken, are attached or available on request.\n\n' +
+      b.owner_name + ', ' + b.owner_title + ', ' + b.full_name + '\n' + b.email + '\n';
+  }
   function bindPiracyRadar() {
     var p = state.piracy, r = p.radar;
+    var mc = document.getElementById('pir-money-complaint');
+    if (mc) mc.addEventListener('click', function () {
+      var t = pirMoneyComplaint(pirMoneyRows(r.data.payments || []));
+      var done = function () { r.moneyMsg = 'Complaint copied. Paste it into cybercrime.gov.in > Report other cyber crime, and attach the screenshots from Proof.'; render(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt('Copy the complaint:', t); });
+      else window.prompt('Copy the complaint:', t);
+    });
+    var mv = document.getElementById('pir-money-csv');
+    if (mv) mv.addEventListener('click', function () {
+      var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      var rows = pirMoneyRows(r.data.payments || []);
+      var csv = [['payee', 'type', 'app or bank', 'from QR code', 'channels', 'channel links', 'times seen', 'first seen (IST)', 'last seen (IST)', 'example post', 'context']].concat(rows.map(function (x) {
+        return [x.value, x.kind, x.app || '', x.from_qr ? 'yes' : '', x.nChan, x.chans.map(function (c) { return c.link; }).join(' '), x.seen_count, fmtIstDateTime(x.first_seen_at), fmtIstDateTime(x.last_seen_at), x.sample_post || '', (x.context || '').slice(0, 300)];
+      })).map(function (row) { return row.map(q).join(','); }).join('\n');
+      var a2 = document.createElement('a');
+      a2.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a2.download = pirB().name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-money-trail-' + pirToday() + '.csv';
+      document.body.appendChild(a2); a2.click(); a2.remove();
+    });
     var rr = document.getElementById('radar-report');
     if (rr) rr.addEventListener('toggle', function () { r.reportOpen = rr.open; });
     var ro = document.getElementById('radar-outcome');
@@ -10946,7 +11004,7 @@
     if (cm) cm.addEventListener('click', function () { r.changesLimit = (r.changesLimit || 30) + 100; render(); });
     document.querySelectorAll('.js-radar-pay').forEach(function (b) {
       b.addEventListener('click', function () {
-        var x = (r.data.payments || [])[Number(b.getAttribute('data-i'))]; if (!x) return;
+        var x = pirMoneyRows(r.data.payments || [])[Number(b.getAttribute('data-i'))]; if (!x) return;
         pirOpenPicker([{ key: 'pay:' + String(x.value).toLowerCase(), kind: 'payment', label: x.value, note: (x.kind === 'upi' ? 'UPI' : x.kind) + ' seen in ' + (x.channels || []).map(function (c) { return c.link; }).slice(0, 3).join(', ') }]);
       });
     });
