@@ -732,3 +732,11 @@ html body .mobile-menu-contact {
   html body .nav-cta .btn-nav-signin.btn-swap.signin-active:not(#_) { width: 116px; margin-left: -20px; }
   html body .btn-nav-contact:not(#_) { padding: 8px 14px !important; font-size: 13.5px !important; }
 }
+
+/* Footer links stay tappable (2026-12-16): while the footer is on screen
+   (discord-notice.js sets footer-in-view), the floating buttons fade out and
+   stop catching taps on phones and iPads. */
+@media (max-width: 1300px) {
+  html body.footer-in-view .back-to-top:not(#_), html body.footer-in-view .mobile-contact-bar:not(#_), html body.footer-in-view .contact-float:not(#_) { opacity: 0 !important; pointer-events: none !important; }
+  html body.footer-in-view .mobile-contact-bar:not(#_) *, html body.footer-in-view .contact-float:not(#_) * { pointer-events: none !important; }
+}

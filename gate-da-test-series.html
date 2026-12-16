@@ -2395,6 +2395,15 @@ html body #root .feat-bubble:not(#_), html body #root .feat-live:not(#_) { borde
   html body .btn-nav-contact:not(#_) { padding: 8px 14px !important; font-size: 13.5px !important; }
 }
 </style>
+<style>
+/* Footer links stay tappable (2026-12-16): while the footer is on screen
+   (discord-notice.js sets footer-in-view), the floating buttons fade out and
+   stop catching taps on phones and iPads. */
+@media (max-width: 1300px) {
+  html body.footer-in-view .back-to-top:not(#_), html body.footer-in-view .mobile-contact-bar:not(#_), html body.footer-in-view .contact-float:not(#_) { opacity: 0 !important; pointer-events: none !important; }
+  html body.footer-in-view .mobile-contact-bar:not(#_) *, html body.footer-in-view .contact-float:not(#_) * { pointer-events: none !important; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
