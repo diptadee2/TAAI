@@ -120,3 +120,38 @@ export async function tgChannelId(username, knownPosts = [], deadline = Date.now
   }
   return { id: null, via: null, tried: tries };
 }
+
+// Evidence for a notice from one link (2026-12-16, "can't we just give a link
+// and it scrapes the channel"): the channel page, then Telegram's public search
+// (t.me/s/<name>?q=) for the brand's names, course titles and LMS watermark,
+// keeping only posts that actually carry them. Public channels with the
+// preview on only; private channels and invites return the join page.
+export async function tgGather(link, brand, budgetMs = 8000) {
+  const deadline = Date.now() + budgetMs;
+  const base = await tgPreview(link);
+  if (!base.previewOn || !base.username) return { ...base, matched: [], searched: [] };
+  const lc = s => String(s || '').toLowerCase();
+  const aliases = (brand.aliases || [brand.name]).filter(Boolean);
+  const marks = (brand.lms_marks || []).filter(Boolean);
+  const titles = (brand.course_titles || []).filter(t => t && t.length >= 8);
+  const people = (brand.people || []).filter(Boolean);
+  const terms = [...new Set([...aliases, ...marks, ...people, ...titles.slice(0, 3)])].slice(0, 6);
+  const hit = p => {
+    const t = lc(p.text + ' ' + (p.files || []).join(' '));
+    const why = [];
+    aliases.forEach(a => { if (new RegExp('(^|[^a-z0-9])' + lc(a).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(t)) why.push(a); });
+    marks.forEach(m => { if (t.includes(lc(m))) why.push(m + ' watermark'); });
+    people.forEach(m => { if (t.includes(lc(m))) why.push(m); });
+    titles.forEach(m => { if (t.includes(lc(m))) why.push('"' + m + '"'); });
+    return [...new Set(why)];
+  };
+  const seen = new Map();
+  const add = posts => posts.forEach(p => { if (seen.has(p.link)) return; const why = hit(p); if (why.length) seen.set(p.link, { ...p, why }); });
+  add(base.posts || []);
+  const ms = Math.max(1500, Math.min(5000, deadline - Date.now() - 500));
+  const found = await Promise.all(terms.map(q => get('https://t.me/s/' + base.username + '?q=' + encodeURIComponent(q), ms)
+    .then(r => parsePosts(r.text)).catch(() => [])));
+  found.forEach(add);
+  const matched = [...seen.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 15);
+  return { ...base, posts: undefined, matched, searched: terms };
+}

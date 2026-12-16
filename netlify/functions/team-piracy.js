@@ -22,7 +22,7 @@ import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
 import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
 import { checkCloudLinks } from './lib/piracy-cloud.js';
-import { tgPreview } from './lib/piracy-preview.js';
+import { tgPreview, tgGather } from './lib/piracy-preview.js';
 import { verifyPiracyLinks } from './lib/piracy-verify.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
@@ -168,6 +168,17 @@ export async function handler(event, context) {
     if (!/^https:\/\/t\.me\//.test(link)) return json(400, { error: 'not a t.me link' });
     try { return json(200, await tgPreview(link)); }
     catch (e) { return json(502, { error: e.name === 'AbortError' ? 'Telegram did not answer in time' : e.message }); }
+  }
+
+  // Evidence for a notice from one link (2026-12-16): channel page + public
+  // search for the brand's material. Read-only; nothing is stored.
+  if (event.httpMethod === 'POST' && body.action === 'gather') {
+    const link = String(body.link || '').trim();
+    if (!/^https:\/\/t\.me\//.test(link)) return json(400, { error: 'Paste a t.me link' });
+    try {
+      const bp = await loadBrand(supabase);
+      return json(200, await tgGather(link, bp.brand));
+    } catch (e) { return json(502, { error: e.name === 'AbortError' ? 'Telegram did not answer in time' : e.message }); }
   }
 
   // Still-up links checked by the channel's permanent Telegram id (2026-12-15).
