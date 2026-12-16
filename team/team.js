@@ -10875,7 +10875,7 @@
 
   function renderPirSent() {
     var p = state.piracy;
-    if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-00001') + ' and every link a case ID.</div>';
+    if (!p.noticesReady) return '<div class="field-hint">The notice register shows after the register SQL (end of supabase/schema.sql) is run. Every notice then gets an ID like ' + escapeHtml(String(pirB().name || 'TAAI').toUpperCase().replace(/[^A-Z0-9]/g, '') + '-N-01001') + ' and every link a case ID.</div>';
     var list = p.notices || [];
     if (!list.length) return '<div class="field-hint">No notices recorded yet. A notice is recorded when its links are added to the log.</div>';
     var byId = {}; p.rows.forEach(function (r) { byId[r.id] = r; });
