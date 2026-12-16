@@ -718,3 +718,17 @@ html body .mobile-menu-contact {
 .back-to-top { background: linear-gradient(135deg, #0d9488, #0891b2); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(17,17,17,.10), 0 0 22px 6px rgba(8,145,178,.40), 0 4px 12px rgba(17,17,17,.26) !important; }
 .dn-fab.dn-mail { box-shadow: 0 0 0 1px rgba(17,17,17,.10), 0 0 22px 6px rgba(107,75,255,.42), 0 4px 12px rgba(17,17,17,.26) !important; }
 @media (max-width: 768px) { .back-to-top { bottom: 32px; right: 16px; width: 48px; height: 48px; } }
+
+/* Slimmer nav on PC (2026-12-16, "a slimmer navigation bar on pc"): full
+   nav only (phones and iPads keep the hamburger bar). 60px with or without
+   the free-test strip; smaller logo and Sign In / Sign Up. */
+@media (min-width:1025px) and (pointer:fine), (min-width:1301px) {
+  html body .nav-inner:not(#_) { height: 60px !important; }
+  html body .nav-spacer:not(#_) { height: 60px !important; }
+  html body .mobile-menu:not(#_) { top: 60px !important; }
+  html body .nav-logo:not(#_) svg, html body .nav-logo:not(#_) img { width: 128px !important; }
+  html body .nav-cta .btn-nav-signin:not(#_), html body .nav-cta .btn-nav-signup:not(#_) { padding: 8px 20px !important; font-size: 13.5px !important; }
+  html body .nav-cta .btn-nav-signin.btn-swap:not(#_) { width: 96px; }
+  html body .nav-cta .btn-nav-signin.btn-swap.signin-active:not(#_) { width: 116px; margin-left: -20px; }
+  html body .btn-nav-contact:not(#_) { padding: 8px 14px !important; font-size: 13.5px !important; }
+}

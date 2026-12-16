@@ -1080,6 +1080,21 @@ html body #root .notes-empty:not(#_), html body #root .subject-group-empty:not(#
   html body #root .note-card:hover:not(#_), html body #root .lecture-card:hover:not(#_) { transform: none !important; box-shadow: var(--nb-shadow-sm) !important; }
 }
 </style>
+<style>
+/* Slimmer nav on PC (2026-12-16, "a slimmer navigation bar on pc"): full
+   nav only (phones and iPads keep the hamburger bar). 60px with or without
+   the free-test strip; smaller logo and Sign In / Sign Up. */
+@media (min-width:1025px) and (pointer:fine), (min-width:1301px) {
+  html body .nav-inner:not(#_) { height: 60px !important; }
+  html body .nav-spacer:not(#_) { height: 60px !important; }
+  html body .mobile-menu:not(#_) { top: 60px !important; }
+  html body .nav-logo:not(#_) svg, html body .nav-logo:not(#_) img { width: 128px !important; }
+  html body .nav-cta .btn-nav-signin:not(#_), html body .nav-cta .btn-nav-signup:not(#_) { padding: 8px 20px !important; font-size: 13.5px !important; }
+  html body .nav-cta .btn-nav-signin.btn-swap:not(#_) { width: 96px; }
+  html body .nav-cta .btn-nav-signin.btn-swap.signin-active:not(#_) { width: 116px; margin-left: -20px; }
+  html body .btn-nav-contact:not(#_) { padding: 8px 14px !important; font-size: 13.5px !important; }
+}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
