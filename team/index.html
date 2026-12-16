@@ -1877,6 +1877,32 @@
   }
   @media (pointer: coarse) { .fr-open { min-height: 40px; } .fr-sel input { width: 22px; height: 22px; } }
 </style>
+<style>
+  /* Report pages (2026-12-16): ready channels inside step 1, saved notices
+     without a fold, Proof quick filters and one joined list. */
+  .rp-ready { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 14px 16px; margin: 4px 0 12px; border: 1px solid rgba(251,191,36,.5); background: rgba(251,191,36,.07); border-radius: 12px; }
+  .rp-ready ul { margin: 6px 0 4px; padding-left: 18px; font-size: 13.5px; color: var(--ink-soft, #bbb); }
+  .rp-ready .btn { flex-shrink: 0; }
+  .pool-empty { padding: 18px; border: 1px dashed var(--line); border-radius: 12px; color: var(--ink-soft, #aaa); font-size: 14px; line-height: 1.6; }
+  .ev-qrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+  .ev-q { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .ev-q b { font-weight: 700; }
+  .ev-q.warn b { color: #fbbf24; }
+  .ev-q.on { background: #f5f5f5; color: #111; border-color: #f5f5f5; }
+  .ev-q.on b { color: inherit; }
+  .ev-qhint { margin: 0 0 10px; }
+  .ev-how { text-decoration: underline dotted; cursor: help; }
+  .ev-replist { border: 1px solid var(--line); border-radius: 12px; }
+  .ev-replist > .ev-group { border: 0; border-top: 1px solid var(--line); border-radius: 0; margin: 0; }
+  .ev-replist > .ev-group:first-child { border-top: 0; }
+  .ev-replist > .ev-group[open] { background: rgba(255,255,255,.025); }
+  .ev-replist > .ev-group > summary { padding: 10px 14px; }
+  @media (max-width: 600px) {
+    .rp-ready { flex-direction: column; }
+    .rp-ready .btn { width: 100%; }
+  }
+  @media (pointer: coarse) { .ev-q { min-height: 40px; } }
+</style>
 </head>
 <body>
   <div id="root"></div>

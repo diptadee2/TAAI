@@ -7520,16 +7520,16 @@
         '<button type="button" class="rp-sec-top js-rp-sec" data-sec="' + i + '" aria-expanded="' + isOpen + '"><span class="rp-sec-n">' + (i + 1) + '</span><span class="rp-sec-sum" id="pir-sec-sum-' + i + '">' + pirSecSummary(sec) + '</span>' +
           '<span class="rp-sec-edit">' + (isOpen ? 'Done' : 'Edit') + '</span></button>' +
         (isOpen ? '<div class="pir-grid rp-sec-body">' +
-          pirFieldHtml(i, 'name', 'Channel name', sec.name, { ph: pirB().name + ' - Latest Course 2027' }) +
-          pirFieldHtml(i, 'link', 'Channel link or private ID', sec.link, { ph: 'https://t.me/PirateChannel or -1002230080912' }) +
-          pirFieldHtml(i, 'subs', 'Subscribers', sec.subs, { ph: '1255' }) +
+          pirFieldHtml(i, 'name', 'Channel name', sec.name, { ph: 'e.g. ' + pirB().name + ' - Latest Course 2027' }) +
+          pirFieldHtml(i, 'link', 'Channel link or private ID', sec.link, { ph: 'e.g. https://t.me/PirateChannel or -1002230080912' }) +
+          pirFieldHtml(i, 'subs', 'Subscribers', sec.subs, { ph: 'e.g. 1255' }) +
           '<label class="pir-field"><span>What to ask for</span><select data-pir-sec="' + i + '" data-pir-key="scope">' +
             [['whole', 'Remove the whole channel'], ['messages', 'Remove just these messages'], ['suspected', 'Suspected: ask Telegram to review']].map(function (o) {
               return '<option value="' + o[0] + '"' + (sec.scope === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             }).join('') + '</select></label>' +
-          pirFieldHtml(i, 'messages', sec.scope === 'whole' ? 'Sample message links' : 'Message links', sec.messages, { textarea: true, wide: true, ph: 'One link per line\nhttps://t.me/c/4492823345/640', hint: 'For a private channel, copy the message link (it looks like https://t.me/c/ID/123).' }) +
-          pirFieldHtml(i, 'nature', 'Why it is piracy (nature of infringement)', sec.nature, { textarea: true, wide: true, ph: 'Distributes ' + pirB().name + '\'s paid lectures and PDFs, uses the ' + pirB().name + ' logo as its profile picture, posts viewed 2,000+ times.', hint: 'The scanner wrote a first draft. Rewrite it in your own words: the ' + escapeHtml(pirB().name) + ' logo or name, file names, prices, views and subscribers.' }) +
-          pirFieldHtml(i, 'accounts', 'Accounts behind it', sec.accounts, { textarea: true, wide: true, rows: 2, ph: 'https://t.me/DincForge – uploader\nhttps://t.me/Piratedman01 – seller' }) +
+          pirFieldHtml(i, 'messages', sec.scope === 'whole' ? 'Sample message links' : 'Message links', sec.messages, { textarea: true, wide: true, ph: 'One link per line, e.g.\nhttps://t.me/c/4492823345/640', hint: 'For a private channel, copy the message link (it looks like https://t.me/c/ID/123).' }) +
+          pirFieldHtml(i, 'nature', 'Why it is piracy (nature of infringement)', sec.nature, { textarea: true, wide: true, ph: 'e.g. Distributes ' + pirB().name + '\'s paid lectures and PDFs, uses the ' + pirB().name + ' logo as its profile picture, posts viewed 2,000+ times.', hint: 'The scanner wrote a first draft. Rewrite it in your own words: the ' + escapeHtml(pirB().name) + ' logo or name, file names, prices, views and subscribers.' }) +
+          pirFieldHtml(i, 'accounts', 'Accounts behind it', sec.accounts, { textarea: true, wide: true, rows: 2, ph: 'e.g. https://t.me/DincForge – uploader\nhttps://t.me/Piratedman01 – seller' }) +
           (sec.scope === 'whole' ? '<label class="pir-check pir-wide"><input type="checkbox" data-pir-sec="' + i + '" data-pir-key="actAccounts"' + (sec.actAccounts ? ' checked' : '') + '> Ask Telegram to act against these accounts too</label>' : '') +
           '<div class="pir-wide rp-sec-actions"><button type="button" class="btn btn-small js-pir-sec-remove" data-i="' + i + '">Remove this channel</button></div>' +
         '</div>' : '') + '</div>';
@@ -7537,9 +7537,21 @@
     var part = function (n, title, hint, body, dim) {
       return '<section class="rp-part' + (dim ? ' dim' : '') + '"><div class="rp-part-h"><span class="rp-part-n">' + n + '</span><div><div class="rp-part-t">' + title + '</div>' + (hint ? '<div class="field-hint">' + hint + '</div>' : '') + '</div></div>' + body + '</section>';
     };
-    var one = part(1, 'Check the channels', filled ? filled + ' channel' + (filled === 1 ? '' : 's') + ' in this notice. Open one to change it.' : 'Add the pirate channels this notice is about.',
-      (d.sections.length ? '<div class="rp-secs">' + secs + '</div>' : '') +
-      '<div class="rp-row"><button type="button" class="btn btn-small" id="pir-add-sec">+ Add a channel</button>' +
+    // 2026-12-16 ("can the ui under the report section be better"): the
+    // channels confirmed in Review are offered here, inside step 1, and an
+    // untouched blank channel is not shown as an open form.
+    var blank = function (x) { return !['name', 'link', 'subs', 'messages', 'nature', 'accounts'].some(function (k) { return String(x[k] || '').trim(); }); };
+    var allBlank = d.sections.every(blank) && !Object.keys(open).some(function (k) { return open[k]; });
+    var inDraft = {}; d.sections.forEach(function (x) { if (x.link) inDraft[pirKey(x.link)] = 1; });
+    var ready = p.candidates.filter(function (x) { return x.status === 'pending' && !inDraft[pirKey(x.link)]; });
+    var readyBox = ready.length ? '<div class="rp-ready"><div><b>' + ready.length + ' channel' + (ready.length === 1 ? '' : 's') + ' you confirmed in Review ' + (ready.length === 1 ? 'is' : 'are') + ' ready</b>' +
+        '<ul>' + ready.slice(0, 6).map(function (x) { return '<li>' + escapeHtml(x.title || x.link.replace('https://', '')) + '</li>'; }).join('') + (ready.length > 6 ? '<li>and ' + (ready.length - 6) + ' more</li>' : '') + '</ul>' +
+        (filled ? '<div class="field-hint">This starts a new notice with ' + (ready.length === 1 ? 'it' : 'them') + '. The one below is kept under Saved notices.</div>' : '') + '</div>' +
+        '<button type="button" class="btn btn-primary" id="pir-draft-ready">' + (filled ? 'Start a notice with ' + (ready.length === 1 ? 'it' : 'them') : 'Add ' + (ready.length === 1 ? 'it' : 'them') + ' to this notice') + '</button></div>' : '';
+    var one = part(1, 'Check the channels', filled ? filled + ' channel' + (filled === 1 ? '' : 's') + ' in this notice. Open one to check why it is piracy.' : ready.length ? 'Start with the channels you confirmed.' : 'Nothing confirmed is waiting. Confirm finds in Review, or add a channel by hand.',
+      (filled ? '' : readyBox) +
+      (d.sections.length && !allBlank ? '<div class="rp-secs">' + secs + '</div>' : '') +
+      '<div class="rp-row"><button type="button" class="btn btn-small" id="pir-add-sec">' + (allBlank ? (ready.length ? 'Or add a channel by hand' : '+ Add a channel by hand') : '+ Add a channel') + '</button>' +
       (filled ? '<button type="button" class="linklike" id="pir-clear">Start over with an empty notice</button>' : '') + '</div>' +
       '<details class="rp-more"><summary>Notice wording <span class="field-hint">name, subject, opening line, course, signature</span></summary>' +
         '<div class="pir-grid">' +
@@ -7553,7 +7565,8 @@
           '</select></label>' +
           '<label class="pir-field pir-wide"><span>Signature (shared by the whole team)</span><textarea id="pir-sig-text" rows="6">' + escapeHtml(p.signature || pirDefaultSignature()) + '</textarea></label>' +
           '<div class="pir-wide"><button type="button" class="btn btn-small" id="pir-sig-save"' + (p.sigSaving ? ' disabled' : '') + '>' + (p.sigSaving ? 'Saving…' : 'Save signature') + '</button></div>' +
-        '</div></details>');
+        '</div></details>' +
+      (filled ? readyBox : ''));
     return '<div class="rp">' + one + '<div id="pir-out">' + renderPiracyPreview() + '</div></div>';
   }
 
@@ -7789,7 +7802,7 @@
     return '<div class="card">' +
       (p.error ? '<div class="msg msg-error">' + escapeHtml(p.error) + '</div>' : '') +
       (p.msg ? '<div class="msg msg-ok">' + escapeHtml(p.msg) + '</div>' : '') +
-      (p.sub === 'notice' ? pirReadyBanner() + renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'home' ? renderPirHome() : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'sent' ? renderPirSent() : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
+      (p.sub === 'notice' ? (p.noticeMode === 'legal' ? pirReadyBanner() : '') + renderNoticeHead() + (p.noticeMode === 'legal' ? renderPiracyLegal() : renderPiracyNotice()) : p.sub === 'home' ? renderPirHome() : p.sub === 'pool' ? renderPiracyPool('finds') : p.sub === 'drafts' ? renderPiracyPool('drafts') : p.sub === 'sent' ? renderPirSent() : p.sub === 'stillup' ? renderPirStillUp() : p.sub === 'results' ? renderPirResults() : p.sub === 'found' ? renderPiracyFound() : p.sub === 'radar' ? renderPiracyRadar() : p.sub === 'evidence' ? renderPiracyEvidence() : p.sub === 'cases' ? renderPiracyCases() : p.sub === 'settings' ? renderPirSettings() : p.sub === 'activity' ? renderPiracyActivity() : p.sub === 'network' ? renderPiracyNetwork() : renderPiracyLog()) +
       renderPirNetPicker() +
     '</div>';
   }
@@ -8045,7 +8058,7 @@
     if (!c.loaded) return '<div class="field-hint">Loading…</div>';
     var parked = p.candidates.filter(function (x) { return x.status === 'pending'; }).concat(p.candidates.filter(function (x) { return x.status === 'hold'; }));
     var nDrafts = c.drafts.filter(function (d) { return d.status === 'draft'; }).length;
-    var html = part === 'drafts' ? pirHead('Saved notices', nDrafts + ' notice' + (nDrafts === 1 ? '' : 's') + ' saved for later. Sent ones are kept below.') : pirHead('Parked', parked.length + ' find' + (parked.length === 1 ? '' : 's') + ' to act on later or held for an investigation.') + '<div class="field-hint" style="margin:0 0 12px;">Piracy to act on later and investigations on hold. Pirate networks are under Investigate. Anything on hold can\'t go into a notice or the takedown log until the hold is released.</div>';
+    var html = part === 'drafts' ? pirHead('Saved notices', !c.drafts.length ? 'Notices you started and saved for later show here.' : nDrafts + ' not sent yet' + (c.drafts.length > nDrafts ? ', ' + (c.drafts.length - nDrafts) + ' sent (kept for the record)' : '') + '.', '<button type="button" class="btn btn-primary" data-pirtab="notice">Write a notice</button>') : pirHead('Parked', parked.length + ' find' + (parked.length === 1 ? '' : 's') + ' to act on later or held for an investigation.') + '<div class="field-hint" style="margin:0 0 12px;">Piracy to act on later and investigations on hold. Pirate networks are under Investigate. Anything on hold can\'t go into a notice or the takedown log until the hold is released.</div>';
     if (!c.ready) html += '<div class="msg msg-error">Networks and saved drafts need three new tables: run the piracy_networks, piracy_network_members and piracy_drafts SQL (and the piracy_candidates columns above it) at the end of supabase/schema.sql.</div>';
     // Parked finds: act later, then on hold
     var findRow = function (x) {
@@ -8063,17 +8076,20 @@
     if (part !== 'drafts') html += '<details class="ev-group pool-sec" data-poolsec="finds"' + (c.open.finds !== false ? ' open' : '') + '><summary><span>Parked finds</span><span class="field-hint">' + parked.length + '</span></summary><div class="ev-rep-body">' +
       (parked.length ? renderPirSelBar() + '<ul class="pool-list">' + parked.map(findRow).join('') + '</ul>' : '<div class="field-hint">Nothing parked. In Found, press "Act later" or "On hold" on a find.</div>') + '</div></details>';
     // Saved notices
-    if (part !== 'finds') html += '<details class="ev-group pool-sec" data-poolsec="drafts" style="margin-top:' + (part === 'drafts' ? 0 : 18) + 'px;"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Saved notices</span><span class="field-hint">' + (nDrafts ? nDrafts + ' draft' + (nDrafts === 1 ? '' : 's') : '') + '</span></summary><div class="ev-rep-body">' +
-      (c.drafts.length ? '<ul class="pool-list">' + c.drafts.map(function (d) {
+    var dList = c.drafts.filter(function (d) { return d.status === 'draft'; }).concat(c.drafts.filter(function (d) { return d.status !== 'draft'; }));
+    if (part === 'drafts') html += '<div class="pool-drafts">';
+    else if (part !== 'finds') html += '<details class="ev-group pool-sec" data-poolsec="drafts" style="margin-top:18px;"' + (c.open.drafts !== false ? ' open' : '') + '><summary><span>Saved notices</span><span class="field-hint">' + (nDrafts ? nDrafts + ' draft' + (nDrafts === 1 ? '' : 's') : '') + '</span></summary><div class="ev-rep-body">';
+    if (part !== 'finds') html +=
+      (dList.length ? '<ul class="pool-list">' + dList.map(function (d) {
         var net = c.networks.filter(function (n) { return n.id === d.network_id; })[0];
         return '<li><div class="pool-li-body"><div class="pool-li-top"><span class="ev-live" style="--c:' + (d.kind === 'legal' ? '#7c3aed' : '#2563eb') + '">' + (d.kind === 'legal' ? 'Legal' : 'Takedown') + '</span> <b>' + escapeHtml(d.title || 'Untitled') + '</b>' +
           (d.status === 'sent' ? ' <span class="ev-live" style="--c:#16a34a">Sent ' + escapeHtml(fmtIstDateTime(d.sent_at)) + '</span>' : '') + '</div>' +
           '<div class="field-hint">' + (net ? escapeHtml(net.name) + ' · ' : '') + 'updated ' + escapeHtml(fmtIstDateTime(d.updated_at)) + (d.updated_by ? ' by ' + escapeHtml(d.updated_by) : '') + '</div></div>' +
-          '<div class="pool-row-acts"><button type="button" class="btn btn-small js-pool-open" data-id="' + d.id + '">Open</button>' +
-          (d.status === 'draft' ? '<button type="button" class="linklike js-pool-sent" data-id="' + d.id + '">mark sent</button>' : '') +
-          '<button type="button" class="linklike js-pool-discard" data-id="' + d.id + '">discard</button></div></li>';
-      }).join('') + '</ul>' : '<div class="field-hint">No saved notices. Draft one from a network or from ticked finds, or use "Write a notice" and press "Save for later".</div>') +
-      '</div></details>';
+          '<div class="pool-row-acts"><button type="button" class="btn btn-small' + (d.status === 'draft' ? ' btn-primary' : '') + ' js-pool-open" data-id="' + d.id + '">' + (d.status === 'draft' ? 'Open and send' : 'Open') + '</button>' +
+          (d.status === 'draft' ? '<button type="button" class="linklike js-pool-sent" data-id="' + d.id + '">I already sent it</button>' : '') +
+          '<button type="button" class="linklike js-pool-discard" data-id="' + d.id + '">' + (d.status === 'draft' ? 'Delete' : 'Remove') + '</button></div></li>';
+      }).join('') + '</ul>' : '<div class="pool-empty">Nothing saved. When you write a notice and press "Save for later", or draft one from a pirate group or from ticked finds, it waits here until you send it.</div>') +
+      (part === 'drafts' ? '</div>' : '</div></details>');
     return html;
   }
   function renderPoolNetwork(n) {
@@ -8345,7 +8361,7 @@
       ? (p.legalId ? '<span id="pir-legal-saved" class="field-hint">Saved, saves as you type</span>' : '<span class="field-hint">Not saved yet</span><button type="button" class="btn btn-small" id="pir-legal-save">Save for later</button>')
       : (p.draftId ? '<span id="pir-draft-saved" class="field-hint">Saved' + (p.draftSavedAt ? ' ' + escapeHtml(fmtIstDateTime(p.draftSavedAt)) : '') + ', saves as you type</span>' : '<span class="field-hint">Only in this browser</span><button type="button" class="btn btn-small" id="pir-draft-save">Save for later</button>');
     return '<div class="rp-head"><div><h3 class="cmp-h" style="margin:0;">' + (legal ? 'Legal notice to the pirate' : 'Takedown notice to Telegram') + '</h3><div class="rp-saved">' + saved + '</div></div>' +
-      '<div class="rp-side"><button type="button" class="linklike" id="pir-to-pool">Saved notices</button>' +
+      '<div class="rp-side">' +
       (legal ? '<button type="button" class="linklike" data-noticemode="takedown">‹ Back to the takedown notice</button>' : '<button type="button" class="linklike" data-noticemode="legal">Legal notice instead</button>') + '</div></div>';
   }
   // One channel's line when its section is folded.
@@ -9567,9 +9583,9 @@
     var busy = !!ev.busy;
     var view = ev.view === 'scanner' && !ev.capturesReady ? 'report' : ev.view;
     var html =
-      pirHead('Proof (evidence)', '<b>' + ev.files.length + '</b> files from <b>' + Object.keys(nets).length + '</b> operator networks' +
+      pirHead('Proof (evidence)', '<b>' + ev.files.length + '</b> screenshots and files from <b>' + Object.keys(nets).length + '</b> pirate groups' +
           (dates.length ? ', captured ' + escapeHtml(pirFmtDate(dates[0])) + ' to ' + escapeHtml(pirFmtDate(dates[dates.length - 1])) : '') + '.' +
-          (ev.reportsReady ? ' ' + stillUp + ' report' + (stillUp === 1 ? ' has' : 's have') + ' a link still up, ' + missing + ' ha' + (missing === 1 ? 's' : 've') + ' no evidence yet.' : '') +
+          (ev.reportsReady && view !== 'report' ? ' ' + stillUp + ' report' + (stillUp === 1 ? ' has' : 's have') + ' a link still up, ' + missing + ' ha' + (missing === 1 ? 's' : 've') + ' no proof yet.' : '') +
           (ev.queueReady && waiting ? ' ' + waiting + ' waiting for a screenshot.' : ''),
         ev.checksReady && ev.queueReady ? '<button type="button" class="btn btn-primary" id="ev-add"' + (busy || !ev.driveReady ? ' disabled' : '') + '>+ Add evidence</button>' : '',
         (ev.checksReady && ev.queueReady ?
@@ -9738,12 +9754,20 @@
     });
     var withFiles = ev.reports.filter(function (r) { return r.files.length; }).length;
     var filtered = list.length !== ev.reports.length;
-    var html = '<div class="field-hint" style="margin:12px 0 0;">' + ev.reports.length + ' reports from the takedown log, ' + withFiles + ' with screenshots' + (filtered ? '; ' + list.length + ' shown' : '') + '. A screenshot is filed under a report when it shows one of the report\'s message links, when it was added or captured for that report here, or (for a channel, invite or account page) when it was captured the same day.</div>';
+    // Newest first, with one-tap filters for what needs doing (2026-12-16).
+    list = list.slice().reverse();
+    var nUp = ev.reports.filter(function (r) { return evReportLive(r).up; }).length;
+    var nNo = ev.reports.length - withFiles;
+    var qf = f.missing ? 'missing' : f.live === 'up' && !f.missing ? 'up' : f.live === 'all' && !f.missing ? 'all' : '';
+    var chip = function (k, label, n, warn) { return '<button type="button" class="ev-q' + (qf === k ? ' on' : '') + (warn && n ? ' warn' : '') + '" data-evq="' + k + '" aria-pressed="' + (qf === k) + '">' + label + ' <b>' + n + '</b></button>'; };
+    var html = '<div class="ev-qrow">' + chip('all', 'All reports', ev.reports.length) + chip('up', 'A link still up', nUp, true) + chip('missing', 'No proof yet', nNo, true) + '</div>' +
+      '<div class="field-hint ev-qhint">Newest first' + (filtered ? ' · ' + list.length + ' shown' : '') + '. Open a report to see its links and screenshots, check if it is still up, or add proof. ' +
+        '<span class="ev-how" title="A screenshot is filed under a report when it shows one of the report\'s message links, when it was added or captured for that report here, or (for a channel, invite or account page) when it was captured the same day.">How screenshots are matched</span></div>';
     if (!list.length) return html + '<div class="field-hint" style="margin-top:12px;">Nothing matches.</div>';
-    var openAll = !!q || filtered;
+    var openAll = !!q;
     var evTotal = list.length, evLimit = ev.repLimit || 25;
-    if (!q && !filtered) list = list.slice(0, evLimit);
-    html += list.map(function (r) {
+    if (!q) list = list.slice(0, evLimit);
+    html += '<div class="ev-replist">' + list.map(function (r) {
       var key = 'r' + r.n;
       var open = openAll || ev.open[key];
       var lv = evReportLive(r);
@@ -9761,7 +9785,7 @@
       return '<details class="ev-group ev-report" data-evgroup="' + key + '"' + (open ? ' open' : '') + '>' +
         '<summary><span><span class="ev-rep-n">#' + r.n + '</span> ' + escapeHtml(r.date || 'Undated') + ' · ' + escapeHtml(r.channel || '(no name)') +
           '<span class="ev-rep-req">' + escapeHtml(r.request || '') + (liveTxt ? ' · <span class="ev-rep-live ev-rep-' + lv.state + '">' + escapeHtml(liveTxt) + '</span>' : '') + '</span></span>' +
-          '<span class="field-hint">' + (r.files.length ? r.files.length + ' screenshot' + (r.files.length === 1 ? '' : 's') : '<span class="ev-none">No evidence</span>') + '</span></summary>' +
+          '<span class="field-hint">' + (r.files.length ? r.files.length + ' screenshot' + (r.files.length === 1 ? '' : 's') : '<span class="ev-none">No proof yet</span>') + '</span></summary>' +
         '<div class="ev-rep-body">' +
           '<dl class="ev-rep-meta">' + meta + '</dl>' +
           (r.all && r.all.length ? '<div class="ev-sub">Links now</div><ul class="ev-livelist">' + r.all.map(function (l) {
@@ -9783,7 +9807,7 @@
           (cards ? '<div class="ev-grid ev-grid-flush">' + cards + '</div>' : '<div class="field-hint">No screenshot in storage matches this report.' + (pub.length ? ' "Capture now" queues its public links for the capture script; private ones need a screenshot by hand ("Add evidence").' : '') + '</div>') +
         '</div>' +
       '</details>';
-    }).join('');
+    }).join('') + '</div>';
     if (list.length < evTotal) html += '<div class="list-more"><button type="button" class="btn" id="ev-rep-more">Show 25 more</button><span class="field-hint">Showing ' + list.length + ' of ' + evTotal + '</span></div>';
     if (ev.unfiled.length && !q && !filtered) {
       html += '<details class="ev-group" data-evgroup="unfiled"' + (ev.open.unfiled ? ' open' : '') + '><summary><span>Not matched to any report</span><span class="field-hint">' + ev.unfiled.length + '</span></summary>' +
@@ -9970,6 +9994,10 @@
       b.addEventListener('click', function () { ev.view = b.getAttribute('data-evview'); render(); });
     });
     var bindVal = function (id, prop, ev2) { var el = document.getElementById(id); if (el) el.addEventListener(ev2 || 'change', function () { ev.f[prop] = el.type === 'checkbox' ? el.checked : el.value; render(); }); };
+    document.querySelectorAll('[data-evq]').forEach(function (b) { b.addEventListener('click', function () {
+      var k = b.getAttribute('data-evq'), ff = state.piracy.ev.f;
+      ff.missing = k === 'missing'; ff.live = k === 'up' ? 'up' : 'all'; state.piracy.ev.repLimit = 25; render();
+    }); });
     bindVal('ev-from', 'from'); bindVal('ev-to', 'to'); bindVal('ev-live', 'live'); bindVal('ev-kind', 'kind'); bindVal('ev-missing', 'missing');
     var fc = document.getElementById('ev-f-clear');
     if (fc) fc.addEventListener('click', function () { ev.f = { from: '', to: '', live: 'all', kind: 'all', missing: false }; render(); });
@@ -10285,7 +10313,7 @@
       btn.addEventListener('click', function () { p.draft.sections.splice(+btn.getAttribute('data-i'), 1); p.secOpen = {}; pirSaveDraft(); render(); });
     });
     var addSec = document.getElementById('pir-add-sec');
-    if (addSec) addSec.addEventListener('click', function () { p.draft.sections.push(pirNewSection()); (p.secOpen = p.secOpen || {})[p.draft.sections.length - 1] = true; pirSaveDraft(); render(); });
+    if (addSec) addSec.addEventListener('click', function () { var lastS = p.draft.sections[p.draft.sections.length - 1]; if (!lastS || lastS.link || lastS.name || lastS.nature) p.draft.sections.push(pirNewSection()); (p.secOpen = p.secOpen || {})[p.draft.sections.length - 1] = true; pirSaveDraft(); render(); });
     document.querySelectorAll('.js-rp-sec').forEach(function (b) {
       b.addEventListener('click', function () {
         var i = +b.getAttribute('data-sec'), o = p.secOpen = p.secOpen || {};
