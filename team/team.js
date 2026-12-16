@@ -7684,10 +7684,12 @@
     if (n.held && n.held.length) return part(2, 'Send it', '', w + '<div class="pool-hold">This notice names ' + n.held.length + ' link' + (n.held.length === 1 ? '' : 's') + ' on hold for an investigation, so it can\'t be sent or logged. Remove ' + (n.held.length === 1 ? 'it' : 'them') + ' from the notice, or release the hold under Investigate.</div>');
     if (!ready) return part(2, 'Send it', 'Add a channel above first.', '', true) + part(3, 'Mark it sent', '', '', true);
     var to = pirB().notice_to || 'grievance-in@telegram.org';
+    var cc = pirB().notice_cc != null ? pirB().notice_cc : 'dmca@telegram.org, abuse@telegram.org';
     var two = part(2, 'Send it', 'From ' + escapeHtml(pirB().email || 'support@taai.live') + ', as one email.',
       w +
       '<ol class="rp-send">' +
-        '<li><span>Email it to <b>' + to + '</b></span><button type="button" class="btn btn-small" id="rp-copy-to" data-to="' + to + '">Copy address</button></li>' +
+        '<li><span>Email it to <b>' + escapeHtml(to) + '</b>, the Grievance Officer (India), who must act on it</span><button type="button" class="btn btn-small" id="rp-copy-to" data-to="' + escapeHtml(to) + '">Copy address</button></li>' +
+        (cc ? '<li><span>Put <b>' + escapeHtml(cc) + '</b> in CC</span><button type="button" class="btn btn-small" id="rp-copy-cc" data-to="' + escapeHtml(cc) + '">Copy CC</button></li>' : '') +
         '<li><span>Paste the subject</span><button type="button" class="btn btn-small" data-pir-copy="subject">Copy subject</button></li>' +
         '<li><span>Paste the notice as the email text</span><button type="button" class="btn btn-small btn-primary" data-pir-copy="body">Copy notice</button></li>' +
         '<li><span>Attach the screenshots and your proof of ownership, then send</span></li>' +
@@ -10420,10 +10422,13 @@
     document.querySelectorAll('[data-pir-copy]').forEach(function (btn) {
       btn.addEventListener('click', function () { pirCopy(btn.getAttribute('data-pir-copy') === 'subject' ? 'pir-subject' : 'pir-body', btn); });
     });
-    var copyTo = document.getElementById('rp-copy-to');
-    if (copyTo) copyTo.addEventListener('click', function () {
-      var t = copyTo.getAttribute('data-to'), done = function () { copyTo.textContent = 'Copied ✓'; setTimeout(function () { copyTo.textContent = 'Copy address'; }, 1600); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () {}); 
+    [['rp-copy-to', 'Copy address'], ['rp-copy-cc', 'Copy CC']].forEach(function (x) {
+      var el = document.getElementById(x[0]);
+      if (el) el.addEventListener('click', function () {
+        var t = el.getAttribute('data-to'), done = function () { el.textContent = 'Copied ✓'; setTimeout(function () { el.textContent = x[1]; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt('Copy:', t); });
+        else window.prompt('Copy:', t);
+      });
     });
     var add = document.getElementById('pir-log-add');
     if (add) add.addEventListener('click', function () {
@@ -10668,6 +10673,7 @@
       ['owner_title', 'Their title', 'text', 'Proprietor, Founder, Director…'],
       ['email', 'Email for notices and replies', 'text', ''],
       ['notice_to', 'Telegram Grievance Officer (India) email, where notices go', 'text', 'grievance-in@telegram.org'],
+      ['notice_cc', 'Also copied on every notice (CC)', 'text', 'dmca@telegram.org, abuse@telegram.org'],
       ['website', 'Website', 'text', ''],
       ['platform_url', 'Where paying students watch the course', 'text', ''],
       ['lms_name', 'Course platform (LMS) name', 'text', ''],
@@ -11034,13 +11040,14 @@
   //   wait   reported under 3 days ago (Telegram has 72 hours)
   //   again  reported once, 3+ days ago: report it again
   //   gac    reported 2+ times and first reported 15+ days ago: report again
-  //          copying dmca@ / abuse@ and appeal the notice to the GAC
+  //          and appeal the notice to the GAC (dmca@ / abuse@ are on CC of
+  //          every notice since 2026-12-17, Grievance Officer first)
   //   legal  first reported 30+ days ago, or reported 3+ times: a legal
   //          notice to the pirate (and a case pack)
   var PIR_UP_STEPS = [
     ['wait', 'Waiting for Telegram', 'Reported less than 3 days ago. Telegram has 72 hours to remove them; nothing to do yet.'],
     ['again', 'Report again', 'Reported once and still up after 3 days. Put them in a new notice that says they were reported before.'],
-    ['gac', 'Escalate', 'Reported more than once and still up after 15 days. Report again with dmca@telegram.org and abuse@telegram.org copied, and appeal the open notice to the Grievance Appellate Committee (step 1 above).'],
+    ['gac', 'Escalate', 'Reported more than once and still up after 15 days. Report again to the Grievance Officer, and appeal the open notice to the Grievance Appellate Committee (step 1 above).'],
     ['legal', 'Legal notice to the pirate', 'Still up a month after the first report, or reported 3+ times. Telegram is not acting: send the pirate a legal notice and keep the case pack ready.'],
   ];
   function pirUpStep(r, today) {
@@ -11129,7 +11136,7 @@
         pirSaveDraft();
         p.sub = 'notice'; p.noticeMode = 'takedown';
         p.msg = rows.length + ' still-up link' + (rows.length === 1 ? '' : 's') + ' added to the notice. Say that they were reported before and are still up.' +
-          (step === 'gac' ? ' Also copy dmca@telegram.org and abuse@telegram.org on this email, and appeal the earlier notice at gac.gov.in.' : '') +
+          (step === 'gac' ? ' Also appeal the earlier notice at gac.gov.in.' : '') +
           (nAcc ? ' ' + nAcc + ' personal account' + (nAcc === 1 ? ' was' : 's were') + ' left out: report ' + (nAcc === 1 ? 'it' : 'them') + ' inside the Telegram app.' : '');
         render(); window.scrollTo(0, 0);
       });
@@ -11169,14 +11176,14 @@
   // register (case IDs, a notice ID) and marks the cloud links reported. The
   // daily re-check then follows them like Telegram links.
   var PIR_ROUTES = {
-    gdrive: { name: 'Google Drive', how: 'form', url: 'https://support.google.com/legal/topic/4558877', go: 'Open Google\'s copyright help', steps: 'Open Google\'s Copyright Help Center, start a copyright removal request for Google Drive / Docs, and paste the links and the notice below.' },
-    youtube: { name: 'YouTube', how: 'form', url: 'https://support.google.com/youtube/answer/2807622', go: 'Open YouTube\'s copyright form', steps: 'Signed in with the brand\'s Google account, start a copyright removal request and add each video link. Paste the notice where it asks for details.' },
+    gdrive: { name: 'Google Drive', how: 'form', url: 'https://g.co/legal', go: 'Open Google\'s India grievance form', steps: 'Google\'s India Grievance Officer takes removal requests only through this form (their page says not to email support-in@google.com for removals). Choose Google Drive / Docs, then copyright, and paste the links and the notice below.' },
+    youtube: { name: 'YouTube', how: 'form', url: 'https://support.google.com/youtube/answer/10728153', go: 'Open YouTube\'s India grievance form', steps: 'This is the form of YouTube\'s Resident Grievance Officer for India. Signed in with the brand\'s Google account, choose copyright, add each video link and paste the notice where it asks for details.' },
     dropbox: { name: 'Dropbox', how: 'form', url: 'https://www.dropbox.com/copyright_complaint', go: 'Open Dropbox\'s copyright form', steps: 'Fill in Dropbox\'s copyright form with the links and paste the notice into the description.' },
     pixeldrain: { name: 'Pixeldrain', how: 'email', to: 'abuse@pixeldrain.com', steps: 'Email the notice from the support mailbox to abuse@pixeldrain.com (the only address they read): in English, no attachments, full links in the email. The subject already says it is a copyright infringement notice.' },
-    mediafire: { name: 'MediaFire', how: 'page', url: 'https://www.mediafire.com/policy_violation/copyright.php', go: 'Open MediaFire\'s copyright page', steps: 'MediaFire\'s copyright page shows the email address for notices (hidden from robots). Email the notice to it from the support mailbox.' },
-    mega: { name: 'MEGA', how: 'page', url: 'https://mega.io', go: 'Open mega.io', steps: 'Use the Copyright or Takedown link at the bottom of mega.io and send the notice there. This page could not confirm MEGA\'s address by itself, so check it once.' },
-    terabox: { name: 'TeraBox', how: 'page', url: 'https://www.terabox.com', go: 'Open terabox.com', steps: 'TeraBox takes copyright reports on its own site: look for Copyright, DMCA or Report at the bottom of the page or under Help. This page could not confirm the address by itself, so check it once.' },
-    web: { name: 'Other sites', how: 'page', steps: 'Find the site\'s copyright, DMCA or abuse contact (usually at the bottom of the page), or its web host\'s abuse address, and send the notice there.' },
+    mediafire: { name: 'MediaFire', how: 'email', to: 'abuse@mediafire.com', steps: 'MediaFire has no India Grievance Officer. Email the notice from the support mailbox to abuse@mediafire.com, the copyright address on its copyright page.' },
+    mega: { name: 'MEGA', how: 'email', to: 'copyright@mega.io', steps: 'MEGA has no India Grievance Officer. Email the notice to copyright@mega.io (or use the form at mega.io/copyright). MEGA says it acts within hours.' },
+    terabox: { name: 'TeraBox', how: 'page', url: 'https://www.terabox.com', go: 'Open terabox.com', steps: 'Look for a Grievance Officer (India) address first, in TeraBox\'s terms or privacy page, and send the notice there; if there is none, use its Copyright, DMCA or Report link. Its pages could not be read from here, so check once.' },
+    web: { name: 'Other sites', how: 'page', steps: 'If the site works in India, look for its Grievance Officer (India) in its terms or privacy page and send the notice there first, copying its copyright or abuse address. Otherwise use the copyright, DMCA or abuse contact, or its web host\'s abuse address.' },
   };
   var PIR_ROUTE_ORDER = ['youtube', 'gdrive', 'mega', 'terabox', 'mediafire', 'dropbox', 'pixeldrain', 'web'];
   function pirPlatformOf(url) {
