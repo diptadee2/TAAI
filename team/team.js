@@ -7744,6 +7744,7 @@
       parked: p.candidates.filter(function (c) { return c.status === 'hold'; }).length,
       drafts: ((p.pool && p.pool.drafts) || []).filter(function (d) { return d.status === 'draft'; }).length,
       up: pirStillUpRows().length,
+      upSteps: (function () { var t = pirToday(), c = { wait: 0, again: 0, gac: 0, legal: 0 }; pirStillUpRows().forEach(function (r) { c[pirUpStep(r, t)]++; }); return c; })(),
       cameBack: (p.families || []).filter(function (f) { return f.came_back; }).length,
       lastCheck: pirLastChecked(p.rows),
       total: p.rows.length,
@@ -7816,7 +7817,9 @@
         btn: f.ready ? ['draft-ready', 'Write the notice'] : f.drafts ? ['drafts', 'Open saved notices'] : null },
       { key: 'stillup', title: 'Follow up', todo: f.up > 0 || f.late > 0,
         text: (f.waiting ? f.waiting + ' notice' + (f.waiting === 1 ? ' is' : 's are') + ' with the Grievance Officer' + (f.late ? ', ' + f.late + ' past a deadline' : '') + '. ' : '') +
-          (f.up ? f.up + ' reported link' + (f.up === 1 ? ' is' : 's are') + ' still up' + (f.cameBack ? ' and ' + f.cameBack + ' came back after removal' : '') + '.' : 'Every reported link that can be checked is down.'),
+          (f.up ? f.up + ' reported link' + (f.up === 1 ? ' is' : 's are') + ' still up' + (f.cameBack ? ' and ' + f.cameBack + ' came back after removal' : '') + '.' +
+            (function () { var u = f.upSteps, b = [u.again && u.again + ' to report again', u.gac && u.gac + ' to escalate', u.legal && u.legal + ' for a legal notice'].filter(Boolean); return b.length ? ' Next: ' + b.join(', ') + '.' : ''; })()
+            : 'Every reported link that can be checked is down.'),
         btn: f.up || f.waiting ? ['stillup', f.late ? 'Follow up now' : 'Open follow up'] : null,
         side: f.cameBack ? ['log:families', f.cameBack + ' came back'] : null },
     ];
@@ -10963,84 +10966,114 @@
     if (/Not verified by Telegram ID/.test(n)) return ['Not verified', '#6b7280', 'No public post to read its Telegram ID from; only the title was compared.'];
     return ['Not checked by ID', '#6b7280', 'Press "Check by Telegram ID".'];
   }
+  // Escalation steps for links still up (2026-12-17, "3" from the robustness
+  // list). Each still-up link sits on one step, by how long ago it was
+  // reported and how often:
+  //   wait   reported under 3 days ago (Telegram has 72 hours)
+  //   again  reported once, 3+ days ago: report it again
+  //   gac    reported 2+ times and first reported 15+ days ago: report again
+  //          copying dmca@ / abuse@ and appeal the notice to the GAC
+  //   legal  first reported 30+ days ago, or reported 3+ times: a legal
+  //          notice to the pirate (and a case pack)
+  var PIR_UP_STEPS = [
+    ['wait', 'Waiting for Telegram', 'Reported less than 3 days ago. Telegram has 72 hours to remove them; nothing to do yet.'],
+    ['again', 'Report again', 'Reported once and still up after 3 days. Put them in a new notice that says they were reported before.'],
+    ['gac', 'Escalate', 'Reported more than once and still up after 15 days. Report again with dmca@telegram.org and abuse@telegram.org copied, and appeal the open notice to the Grievance Appellate Committee (step 1 above).'],
+    ['legal', 'Legal notice to the pirate', 'Still up a month after the first report, or reported 3+ times. Telegram is not acting: send the pirate a legal notice and keep the case pack ready.'],
+  ];
+  function pirUpStep(r, today) {
+    var d = pirDaysBetween(r.last_reported_on, today), first = pirDaysBetween(r.first_reported_on || r.last_reported_on, today), t = r.times_reported || 1;
+    if (d != null && d < 3) return 'wait';
+    if ((first != null && first >= 30) || t >= 3) return 'legal';
+    if (t >= 2 && first != null && first >= 15) return 'gac';
+    return 'again';
+  }
   function renderPirStillUp() {
-    var p = state.piracy, u = p.up || (p.up = { sel: {}, onlyDue: true });
+    var p = state.piracy, u = p.up || (p.up = { sel: {} });
     var today = pirToday();
     var all = pirStillUpRows();
-    var due = all.filter(function (r) { return pirDaysBetween(r.last_reported_on, today) >= 7; });
-    var list = (u.onlyDue ? due : all).slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); });
     var reused = p.rows.filter(function (r) { return r.status === 'moved'; });
-    var nSel = list.filter(function (r) { return u.sel[r.id]; }).length;
-    var nSame = list.filter(function (r) { return /^Same channel/.test(r.check_note || ''); }).length;
+    var groups = {}; PIR_UP_STEPS.forEach(function (x) { groups[x[0]] = []; });
+    all.slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); })
+      .forEach(function (r) { groups[pirUpStep(r, today)].push(r); });
+    var nAct = groups.again.length + groups.gac.length + groups.legal.length;
     var nOpen = p.noticeTrackReady ? pirTrackedNotices().filter(function (n) { return pirNoticeState(n).open; }).length : 0;
+    var auto = (pirB().auto || {}).recheck !== false;
     var html = pirPart(1, 'Notices with the Grievance Officer' + (nOpen ? ' <span class="nt-count">' + nOpen + '</span>' : ''),
         'They acknowledge within 24 hours and remove within 72 hours (15 days at most). Unresolved after that: escalate to the <a href="https://gac.gov.in" target="_blank" rel="noopener noreferrer">Grievance Appellate Committee</a> within 30 days.',
         renderPirGrievance()) +
-      pirPart(2, 'Check which links are still up', all.length ? all.length + ' reported link' + (all.length === 1 ? ' looks' : 's look') + ' up. The check compares each channel\'s permanent Telegram ID, so a username another channel took over is not re-reported.' : 'No reported link is still up.',
+      pirPart(2, 'Check which links are still up', all.length ? all.length + ' reported link' + (all.length === 1 ? ' looks' : 's look') + ' up.' + (auto ? ' They are also re-checked by themselves every morning.' : '') + ' The check compares each channel\'s permanent Telegram ID, so a username another channel took over is not re-reported.' : 'No reported link is still up.',
         all.length ? '<div class="rp-row">' +
-          '<button type="button" class="btn btn-primary" id="pir-up-verify"' + (u.running || !list.length ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check ' + list.length + ' now') + '</button>' +
-          '<label class="ev-check"><input type="checkbox" id="pir-up-due"' + (u.onlyDue ? ' checked' : '') + '> Only links last reported 7+ days ago (' + due.length + ' of ' + all.length + ')</label>' +
+          '<button type="button" class="btn' + (auto ? '' : ' btn-primary') + '" id="pir-up-verify"' + (u.running ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check all ' + all.length + ' now') + '</button>' +
         '</div>' + (u.result ? '<div class="msg msg-ok" style="margin-top:10px;">' + escapeHtml(u.result) + '</div>' : '') : '', !all.length) +
-      pirPart(3, 'Report again what is still there', list.length ? 'Tick the ones that are still the same channel, then put them in a new notice.' : '',
-      (list.length && (nSel || nSame) ? '<div class="pir-selbar pir-up-bar"><b>' + nSel + ' selected</b>' +
-        '<button type="button" class="btn btn-small btn-primary" id="pir-up-report"' + (nSel ? '' : ' disabled') + '>Report selected again</button>' +
-        (nSame ? '<button type="button" class="btn btn-small" id="pir-up-selsame">Select the ' + nSame + ' verified</button>' : '') +
-        (nSel ? '<button type="button" class="btn btn-small" id="pir-up-clear">Clear</button>' : '') + '</div>' : '') +
-      (list.length ? '<ul class="lk-list up-list">' + list.map(function (r) {
-        var b = pirIdBadge(r), up = pirDaysBetween(r.first_reported_on || r.last_reported_on, today);
-        return '<li class="lk"><label class="up-row">' +
-          '<input type="checkbox" class="js-pir-up-sel" data-id="' + escapeHtml(r.id) + '"' + (u.sel[r.id] ? ' checked' : '') + ' aria-label="Select ' + escapeHtml(r.channel_name || r.link) + '">' +
-          '<span class="up-main"><span class="lk-name">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</span>' +
-            '<span class="lk-meta">' + escapeHtml(r.link.replace('https://', '')) + ' · ' + escapeHtml(({ channel: 'channel', message: 'message', invite: 'invite link', account: 'account' })[r.kind] || r.kind) + (r.times_reported > 1 ? ' · reported ' + r.times_reported + ' times' : '') + '</span></span>' +
-          '<span class="up-side"><span class="up-days"><b>' + (up == null ? '?' : up) + '</b> days up</span>' +
-          '<span class="ev-live" style="--c:' + b[1] + '" title="' + escapeHtml(b[2] + (r.check_note ? '. ' + r.check_note : '')) + '">' + escapeHtml(b[0]) + '</span></span>' +
-        '</label></li>';
-      }).join('') + '</ul>' : '<div class="field-hint">' + (all.length ? 'Nothing reported 7+ days ago is still up. Untick the box above to see all ' + all.length + '.' : 'Nothing to report again.') + '</div>'), !list.length);
+      pirPart(3, 'Next step for each link still up', nAct ? nAct + ' link' + (nAct === 1 ? ' needs' : 's need') + ' action. Each moves to the next step the longer it stays up.' : all.length ? 'All are still inside Telegram\'s 72 hours.' : '',
+        all.length ? '<div class="up-steps">' + PIR_UP_STEPS.map(function (st, i) {
+          var rows = groups[st[0]];
+          if (!rows.length) return '';
+          var open = u.open && u.open[st[0]] !== undefined ? u.open[st[0]] : st[0] !== 'wait';
+          var btn = st[0] === 'wait' ? '' : st[0] === 'legal'
+            ? '<button type="button" class="btn btn-small btn-primary js-up-step" data-step="legal">Write a legal notice for ' + (rows.length === 1 ? 'it' : 'these ' + rows.length) + '</button>'
+            : '<button type="button" class="btn btn-small btn-primary js-up-step" data-step="' + st[0] + '">Report ' + (rows.length === 1 ? 'it' : 'these ' + rows.length) + ' again</button>' +
+              (st[0] === 'gac' ? '<a class="btn btn-small" href="https://gac.gov.in" target="_blank" rel="noopener noreferrer">Appeal at gac.gov.in</a>' : '');
+          return '<section class="up-step up-step-' + st[0] + '"><button type="button" class="up-step-head js-up-fold" data-step="' + st[0] + '" aria-expanded="' + open + '">' +
+              '<span class="up-step-n">' + (i + 1) + '</span><span class="up-step-t">' + escapeHtml(st[1]) + '</span><span class="nt-count">' + rows.length + '</span><span class="up-step-caret" aria-hidden="true">' + (open ? '▾' : '▸') + '</span></button>' +
+            (open ? '<div class="up-step-body"><div class="field-hint">' + escapeHtml(st[2]) + '</div>' + (btn ? '<div class="rp-row up-step-btns">' + btn + '</div>' : '') +
+              '<ul class="lk-list up-list">' + rows.map(function (r) {
+                var b = pirIdBadge(r), upd = pirDaysBetween(r.first_reported_on || r.last_reported_on, today);
+                return '<li class="lk"><div class="up-row">' +
+                  '<span class="up-main"><a class="lk-name" href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</a>' +
+                    '<span class="lk-meta">' + escapeHtml(r.link.replace('https://', '')) + ' · ' + escapeHtml(({ channel: 'channel', message: 'message', invite: 'invite link', account: 'account' })[r.kind] || r.kind) + (r.times_reported > 1 ? ' · reported ' + r.times_reported + ' times' : '') + '</span></span>' +
+                  '<span class="up-side"><span class="up-days"><b>' + (upd == null ? '?' : upd) + '</b> days up</span>' +
+                  '<span class="ev-live" style="--c:' + b[1] + '" title="' + escapeHtml(b[2] + (r.check_note ? '. ' + r.check_note : '')) + '">' + escapeHtml(b[0]) + '</span></span>' +
+                '</div></li>';
+              }).join('') + '</ul></div>' : '') + '</section>';
+        }).join('') + '</div>' : '<div class="field-hint">Nothing to report again.</div>', !nAct);
     if (reused.length) html += '<details class="pir-sig" style="margin-top:6px;"><summary>' + reused.length + ' username' + (reused.length === 1 ? '' : 's') + ' now used by a different channel</summary>' +
       '<div class="field-hint" style="margin:8px 0;">The pirate left these usernames and another channel took them. Nothing to re-report.</div>' +
       '<ul class="pir-up-list">' + reused.map(function (r) {
         return '<li><span class="pool-sel pool-sel-gap" aria-hidden="true"></span><div class="pir-up-main"><div class="pir-name">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</div><a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.link.replace('https://', '')) + '</a>' +
           '<div class="field-hint">' + escapeHtml(r.check_note || '') + '</div></div></li>';
       }).join('') + '</ul></details>';
-    html += '<details class="pir-sig" style="margin-top:6px;"><summary>If reporting again doesn\'t work</summary><ul class="pir-reasons">' +
-      '<li>No answer from the Grievance Officer: escalate the notice to the Grievance Appellate Committee (gac.gov.in) within 30 days. The notice\'s row under Follow up has the button.</li>' +
-      '<li>Copy dmca@telegram.org and abuse@telegram.org on the next notice, with the same screenshots and proof of ownership.</li>' +
+    html += '<details class="pir-sig" style="margin-top:6px;"><summary>Other ways to get them removed</summary><ul class="pir-reasons">' +
       '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
       '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Review > New finds).</li>' +
-      '<li>A pirate that keeps coming back: put it in a network under Investigate and build a case pack for a legal notice.</li></ul></details>';
+      '<li>A pirate that keeps coming back: put it in a network under Find > Pirate groups and build a case pack for a lawyer or the police.</li></ul></details>';
     return html;
   }
   function bindPirStillUp() {
     var p = state.piracy, u = p.up;
-    var due = document.getElementById('pir-up-due');
-    if (due) due.addEventListener('change', function () { u.onlyDue = due.checked; render(); });
-    document.querySelectorAll('.js-pir-up-sel').forEach(function (b) { b.addEventListener('change', function () { u.sel[b.getAttribute('data-id')] = b.checked; render(); }); });
-    var visible = function () {
-      var today = pirToday();
-      return pirStillUpRows().filter(function (r) { return !u.onlyDue || pirDaysBetween(r.last_reported_on, today) >= 7; });
-    };
+    document.querySelectorAll('.js-up-fold').forEach(function (b) {
+      b.addEventListener('click', function () { (u.open = u.open || {})[b.getAttribute('data-step')] = b.getAttribute('aria-expanded') !== 'true'; render(); });
+    });
+    var stepRows = function (step) { var today = pirToday(); return pirStillUpRows().filter(function (r) { return pirUpStep(r, today) === step; }); };
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    on('pir-up-clear', function () { u.sel = {}; render(); });
-    on('pir-up-selsame', function () { visible().forEach(function (r) { if (/^Same channel/.test(r.check_note || '')) u.sel[r.id] = true; }); render(); });
-    on('pir-up-report', function () {
-      var rows = visible().filter(function (r) { return u.sel[r.id] && r.kind !== 'account'; });
-      if (!rows.length) return;
-      var secs = rows.map(function (r) {
-        var sec = pirNewSection();
-        sec.name = r.channel_name || '';
-        if (r.kind === 'message' || /^https:\/\/t\.me\/c\/\d+\/\d+$/.test(r.link)) { sec.scope = 'messages'; sec.messages = r.link; sec.link = r.link.replace(/\/\d+$/, ''); }
-        else { sec.link = r.link; sec.scope = r.scope === 'suspected' ? 'suspected' : 'whole'; }
-        if (r.subscribers) sec.subs = String(r.subscribers);
-        return sec;
+    document.querySelectorAll('.js-up-step').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var step = b.getAttribute('data-step'), rows = stepRows(step);
+        if (step === 'legal') { pirLegalFor(rows.map(function (r) { return r.link; })); return; }
+        var nAcc = rows.filter(function (r) { return r.kind === 'account'; }).length;
+        rows = rows.filter(function (r) { return r.kind !== 'account'; });
+        if (!rows.length) { p.msg = 'These are personal accounts: Telegram doesn\'t take notices for accounts. Report each one inside the Telegram app (open it, the menu, then Report).'; render(); return; }
+        var secs = rows.map(function (r) {
+          var sec = pirNewSection();
+          sec.name = r.channel_name || '';
+          if (r.kind === 'message' || /^https:\/\/t\.me\/c\/\d+\/\d+$/.test(r.link)) { sec.scope = 'messages'; sec.messages = r.link; sec.link = r.link.replace(/\/\d+$/, ''); }
+          else { sec.link = r.link; sec.scope = r.scope === 'suspected' ? 'suspected' : 'whole'; }
+          if (r.subscribers) sec.subs = String(r.subscribers);
+          return sec;
+        });
+        var blank = p.draft.sections.length === 1 && !p.draft.sections[0].link && !p.draft.sections[0].messages;
+        p.draft.sections = blank ? secs : p.draft.sections.concat(secs);
+        pirSaveDraft();
+        p.sub = 'notice'; p.noticeMode = 'takedown';
+        p.msg = rows.length + ' still-up link' + (rows.length === 1 ? '' : 's') + ' added to the notice. Say that they were reported before and are still up.' +
+          (step === 'gac' ? ' Also copy dmca@telegram.org and abuse@telegram.org on this email, and appeal the earlier notice at gac.gov.in.' : '') +
+          (nAcc ? ' ' + nAcc + ' personal account' + (nAcc === 1 ? ' was' : 's were') + ' left out: report ' + (nAcc === 1 ? 'it' : 'them') + ' inside the Telegram app.' : '');
+        render(); window.scrollTo(0, 0);
       });
-      var blank = p.draft.sections.length === 1 && !p.draft.sections[0].link && !p.draft.sections[0].messages;
-      p.draft.sections = blank ? secs : p.draft.sections.concat(secs);
-      pirSaveDraft();
-      u.sel = {};
-      p.sub = 'notice'; p.msg = rows.length + ' still-up link' + (rows.length === 1 ? '' : 's') + ' added to the notice. Mention that they were reported before and are still up.'; render(); window.scrollTo(0, 0);
     });
     on('pir-up-verify', function () {
-      var ids = visible().filter(function (r) { return tgOk(r.link); }).map(function (r) { return r.id; });
+      var ids = pirStillUpRows().filter(function (r) { return tgOk(r.link); }).map(function (r) { return r.id; });
       if (!ids.length) return;
       u.running = true; u.done = 0; u.total = ids.length; u.result = null; render();
       var tally = {};

@@ -1638,6 +1638,24 @@
   .pir-health-row:not(.bad) { color: var(--muted, #9aa3b2); }
   .pir-auto { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; line-height: 1.45; }
   .pir-auto input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  /* Follow up: escalation steps (2026-12-17). Rows have no tick box. */
+  .up-steps { display: grid; gap: 10px; }
+  .up-step { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .up-step-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+  .up-step-head .nt-count { margin-left: 0; }
+  .up-step-t { flex: 0 1 auto; }
+  .up-step-caret { margin-left: auto; color: var(--muted, #9aa3b2); }
+  .up-step-n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12.5px; background: rgba(255,255,255,.1); flex: none; }
+  .up-step-again .up-step-n { background: rgba(251,191,36,.25); }
+  .up-step-gac .up-step-n { background: rgba(249,115,22,.35); }
+  .up-step-legal .up-step-n { background: rgba(248,113,113,.4); }
+  .up-step-body { padding: 0 14px 12px; }
+  .up-step-btns { margin: 10px 0; flex-wrap: wrap; }
+  .up-step .up-list { margin-top: 6px; border: 0; border-radius: 0; background: none; }
+  .up-step .up-list > li { border-left: 0; border-right: 0; }
+  .up-step .up-row { grid-template-columns: minmax(0, 1fr) auto; cursor: default; padding-left: 0; padding-right: 0; }
+  .up-step .up-main .lk-name { color: inherit; text-decoration: none; }
+  @media (max-width: 600px) { .up-step .up-row { grid-template-columns: minmax(0, 1fr); } .up-step .up-side { grid-column: 1; } }
   @media (max-width: 600px) {
     .pir-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
     .pir-step { flex-direction: column; justify-content: center; gap: 3px; padding: 8px 4px; border-radius: 12px; font-size: 12.5px; text-align: center; min-height: 64px; }
