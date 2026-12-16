@@ -2998,6 +2998,17 @@ function Features() {
           break;
         }
       }
+      // A card that is mostly on screen is shown whole: on wider phones and small
+      // tablets two cards sit side by side, and the taller one was cut off at the
+      // bottom (2026-12-16). Ramps in between 25% and 55% visible, so no jumps.
+      const rr = row.getBoundingClientRect();
+      cards.forEach((c, i) => {
+        const b = c.getBoundingClientRect();
+        if (!b.width) return;
+        const v = Math.max(0, Math.min(b.right, rr.right) - Math.max(b.left, rr.left)) / b.width;
+        const t = Math.max(0, Math.min(1, (v - 0.25) / 0.3));
+        if (hs[i] > h) h += (hs[i] - h) * t;
+      });
       row.style.overflowY = 'hidden';
       row.style.height = Math.ceil(cs.boxSizing === 'border-box' ? h + pad : h) + 'px';
     };
