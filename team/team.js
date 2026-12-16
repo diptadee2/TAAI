@@ -7725,7 +7725,7 @@
         '</ol>' +
         '<div class="pir-howto-words"><b>Words used here</b><ul>' +
           '<li><b>Find</b>: a channel the scanner thinks may be pirating. Not confirmed until you say yes.</li>' +
-          '<li><b>Notice</b>: the takedown email we send. Each gets an ID like TAAI-N-00012.</li>' +
+          '<li><b>Notice</b>: the takedown email we send. Each gets an ID like TAAI-N-01012.</li>' +
           '<li><b>Case ID</b>: the ID of one reported link, like TAAI-TG-00042. Use it when talking to a lawyer.</li>' +
           '<li><b>Still up</b>: the link still works. <b>Removed</b>: Telegram took it down. <b>Private</b>: we can\'t see inside, so it can\'t be checked.</li>' +
           '<li><b>Proof (evidence)</b>: screenshots and videos, stored so nobody can change them without it showing.</li>' +

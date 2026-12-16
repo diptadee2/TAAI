@@ -2150,7 +2150,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_notices TO service_role;
 
 CREATE OR REPLACE FUNCTION piracy_notices_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.ref IS NULL THEN NEW.ref := piracy_next_ref(upper(NEW.brand) || '-N'); END IF;
+  IF NEW.ref IS NULL THEN
+    -- Notice numbers start at 1001, not 1 (2026-12-16).
+    INSERT INTO piracy_ref_counters (prefix, n) VALUES (upper(NEW.brand) || '-N', 1000) ON CONFLICT (prefix) DO NOTHING;
+    NEW.ref := piracy_next_ref(upper(NEW.brand) || '-N');
+  END IF;
   RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS piracy_notices_ref ON piracy_notices;
@@ -2167,7 +2171,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM piracy_notices WHERE source <> 'backfill') THEN
     DELETE FROM piracy_notices WHERE source = 'backfill';
-    UPDATE piracy_ref_counters SET n = 0 WHERE prefix LIKE '%-N';
+    UPDATE piracy_ref_counters SET n = 1000 WHERE prefix LIKE '%-N';
     INSERT INTO piracy_notices (brand, platform, sent_on, sent_to, method, subject, report_ids, links, source)
     WITH x AS (
       SELECT id, ref, link, brand, platform, coalesce(notice_label, 'Takedown notice') AS lab, first_reported_on AS d,
@@ -2203,3 +2207,26 @@ ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS done_on DATE;
 ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS outcome TEXT;
 ALTER TABLE piracy_notices ADD COLUMN IF NOT EXISTS escalated_on DATE;
 NOTIFY pgrst, 'reload schema';
+
+-- 2026-12-16: notice numbers start at 1001 instead of 1. Run once in the
+-- SQL editor; safe to run again (does nothing once numbers are past 1000).
+-- Changes only piracy_notices.ref and its counter; case IDs (TAAI-TG-...) stay.
+CREATE OR REPLACE FUNCTION piracy_notices_set_ref() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.ref IS NULL THEN
+    INSERT INTO piracy_ref_counters (prefix, n) VALUES (upper(NEW.brand) || '-N', 1000) ON CONFLICT (prefix) DO NOTHING;
+    NEW.ref := piracy_next_ref(upper(NEW.brand) || '-N');
+  END IF;
+  RETURN NEW;
+END $$;
+DO $$
+DECLARE mx INTEGER;
+BEGIN
+  SELECT coalesce(max(substring(ref from '-N-(\d+)$')::int), 0) INTO mx FROM piracy_notices;
+  IF mx < 1000 THEN
+    UPDATE piracy_notices
+       SET ref = regexp_replace(ref, '-N-\d+$', '-N-' || lpad((substring(ref from '-N-(\d+)$')::int + 1000)::text, 5, '0'))
+     WHERE ref ~ '-N-\d+$';
+    UPDATE piracy_ref_counters SET n = n + 1000 WHERE prefix LIKE '%-N' AND n < 1000;
+  END IF;
+END $$;
