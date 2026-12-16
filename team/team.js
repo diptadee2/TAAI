@@ -9202,10 +9202,57 @@
     });
     return { people: people, finds: finds };
   }
+  // Automatic first pass (2026-12-16): when the Map opens, the server reads each
+  // guess's post on Telegram's public page and removes the ones that are clearly
+  // someone asking, chat, or nothing of the brand's (team-piracy cleanup_auto).
+  // Real uploads are kept and drop off this list; what couldn't be read stays
+  // for a person, with the reason. Once per browser session.
+  function netAutoClean(g) {
+    var p = state.piracy, n = p.net;
+    if (n.autoState) return;
+    var KEY = 'taai_pir_autoclean';
+    try { if (sessionStorage.getItem(KEY)) { n.autoState = 'skip'; return; } } catch (e) {}
+    var cl = netCleanupList(g);
+    if (!cl.people.length && !cl.finds.length) return;
+    n.autoState = 'running';
+    var res = { people: {}, finds: {} }, tot = { edges: 0, fixed: 0 };
+    var round = function (people, finds, tries) {
+      return api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'cleanup_auto', people: people, finds: finds }) }).then(function (r) {
+        tot.edges += r.edges || 0; tot.fixed += r.fixed || 0;
+        Object.keys(r.people || {}).forEach(function (k) { if (!r.people[k].pending) res.people[k] = r.people[k]; });
+        Object.keys(r.finds || {}).forEach(function (k) { if (!r.finds[k].pending) res.finds[k] = r.finds[k]; });
+        var pp = people.filter(function (k) { return !res.people[k]; }), pf = finds.filter(function (k) { return !res.finds[k]; });
+        if ((pp.length || pf.length) && tries < 4) return round(pp, pf, tries + 1);
+      });
+    };
+    round(cl.people.map(function (r) { return r.x.key; }), cl.finds.map(function (c) { return c.id; }), 1).then(function () {
+      try { sessionStorage.setItem(KEY, String(Date.now())); } catch (e) {}
+      n.autoState = 'done'; n.auto = { people: res.people, finds: res.finds, edges: tot.edges, fixed: tot.fixed };
+      if (tot.edges || tot.fixed) { n.loaded = false; n.graph = null; n.layout = null; n.vb = null; loadPiracy(); } else render();
+    }).catch(function (err) { n.autoState = 'error'; n.autoErr = err.message; render(); });
+  }
+  function netAutoWhy(link) {
+    var a = state.piracy.net.auto, out = '';
+    if (!a || !link) return '';
+    Object.keys(a.people).forEach(function (k) { (a.people[k].posts || []).forEach(function (q) { if (q.link === link && q.verdict === 'unknown') out = q.why; }); });
+    return out;
+  }
   function renderNetCleanup(g) {
-    var n = state.piracy.net, cl = netCleanupList(g), total = cl.people.length + cl.finds.length;
-    if (!total) return '';
-    if (!n.cleanOpen) return '<div class="net-clean-banner"><span><b>' + total + '</b> may be students asking or sharing unrelated files, not pirates (saved before the scanner could tell the difference).</span><button type="button" class="btn btn-small" id="net-clean-open">Review them</button></div>';
+    var n = state.piracy.net, cl = netCleanupList(g);
+    if (!n.autoState && (cl.people.length || cl.finds.length)) setTimeout(function () { netAutoClean(g); }, 0);
+    if (n.autoState === 'running') return '<div class="net-clean-banner"><span>Reading the posts behind ' + (cl.people.length + cl.finds.length) + ' scanner guesses on Telegram to clear the ones that are only people asking or chatting…</span></div>';
+    var a = n.auto;
+    if (a) {
+      cl.people = cl.people.filter(function (r) { var v = a.people[r.x.key]; return !(v && v.kept); });
+      cl.finds = cl.finds.filter(function (c) { var v = a.finds[c.id]; return !(v && v.verdict === 'keep'); });
+    }
+    var total = cl.people.length + cl.finds.length;
+    var kept = a ? Object.keys(a.people).filter(function (k) { return a.people[k].kept; }).length : 0;
+    var did = a && (a.edges || a.fixed || kept) ? '<span class="net-clean-auto">Checked automatically: ' +
+      [a.edges ? a.edges + ' guess' + (a.edges === 1 ? '' : 'es') + ' removed (people asking, chatting or posting other things)' : '', a.fixed ? a.fixed + ' price-only find' + (a.fixed === 1 ? '' : 's') + ' made weaker' : '', kept ? kept + ' real uploader' + (kept === 1 ? '' : 's') + ' kept' : ''].filter(Boolean).join(', ') + '.</span>' : '';
+    if (n.autoState === 'error') did = '<span class="net-clean-auto">The automatic check didn\'t finish (' + escapeHtml(n.autoErr || 'error') + '). You can still review them by hand.</span>';
+    if (!total) return did ? '<div class="net-clean-banner"><span>' + did + '</span></div>' : '';
+    if (!n.cleanOpen) return '<div class="net-clean-banner"><span>' + did + (did ? ' ' : '') + '<b>' + total + '</b> ' + (a ? 'couldn\'t be checked automatically (post deleted, only a photo or file, or no name on it). They may be students asking or sharing unrelated files, not pirates.' : 'may be students asking or sharing unrelated files, not pirates (saved before the scanner could tell the difference).') + '</span><button type="button" class="btn btn-small" id="net-clean-open">Review them</button></div>';
     var sel = n.cleanSel || (n.cleanSel = {}), nSel = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
     var sus = cl.people.filter(function (r) { return r.x.state === 'suspect'; }), grey = cl.people.filter(function (r) { return r.x.state !== 'suspect'; });
     if (sel['grey']) nSel += grey.length - 1;
@@ -9215,7 +9262,7 @@
       (sus.length ? '<h4 class="pir-group">People shown as suspects (' + sus.length + ')</h4><ul class="net-clean-list">' + sus.map(function (r) {
         var k = 'p:' + r.x.key;
         return '<li><label class="ev-check"><input type="checkbox" class="js-clean" data-k="' + escapeHtml(k) + '"' + (sel[k] ? ' checked' : '') + '> <b>' + escapeHtml(netLabel(r.x)) + '</b>' + (r.x.state === 'suspect' ? ' <span class="net-back-tag">suspect</span>' : '') + '</label>' +
-          '<div class="field-hint">Posted in ' + r.weak.map(function (w) { return escapeHtml(w.o ? netLabel(w.o) : '?') + (w.sample ? ' (<a href="' + escapeHtml(w.sample) + '" target="_blank" rel="noopener noreferrer">open the post</a>)' : ''); }).join(', ') + '</div></li>';
+          '<div class="field-hint">Posted in ' + r.weak.map(function (w) { return escapeHtml(w.o ? netLabel(w.o) : '?') + (w.sample ? ' (<a href="' + escapeHtml(w.sample) + '" target="_blank" rel="noopener noreferrer">open the post</a>' + (netAutoWhy(w.sample) ? ': ' + escapeHtml(netAutoWhy(w.sample)) : '') + ')' : ''); }).join(', ') + '</div></li>';
       }).join('') + '</ul>' : '') +
       (grey.length ? '<ul class="net-clean-list"><li><label class="ev-check"><input type="checkbox" class="js-clean" data-k="grey"' + (sel.grey ? ' checked' : '') + '> <b>' + grey.length + ' more people</b> shown in grey, each only for posting a file in a pirate group</label><div class="field-hint">Not suspects, just clutter on the map. Removing them tidies the map; anyone who really uploads ' + escapeHtml(pirB().name) + ' files comes back on the next scan.</div></li></ul>' : '') +
       (cl.finds.length ? '<h4 class="pir-group">Finds marked strong only because of a price word (' + cl.finds.length + ')</h4><ul class="net-clean-list">' + cl.finds.map(function (c) {

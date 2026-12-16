@@ -126,10 +126,9 @@ export async function tgChannelId(username, knownPosts = [], deadline = Date.now
 // (t.me/s/<name>?q=) for the brand's names, course titles and LMS watermark,
 // keeping only posts that actually carry them. Public channels with the
 // preview on only; private channels and invites return the join page.
-export async function tgGather(link, brand, budgetMs = 8000) {
-  const deadline = Date.now() + budgetMs;
-  const base = await tgPreview(link);
-  if (!base.previewOn || !base.username) return { ...base, matched: [], searched: [] };
+// The brand's names, people, course titles and LMS watermark in a post's text
+// or file names: returns the matches (why).
+export function brandMatcher(brand) {
   const lc = s => String(s || '').toLowerCase();
   const aliases = (brand.aliases || [brand.name]).filter(Boolean);
   const marks = (brand.lms_marks || []).filter(Boolean);
@@ -145,6 +144,74 @@ export async function tgGather(link, brand, budgetMs = 8000) {
     titles.forEach(m => { if (t.includes(lc(m))) why.push('"' + m + '"'); });
     return [...new Set(why)];
   };
+  return { terms, hit };
+}
+
+// One public post (2026-12-16, automatic clean-up of old scanner guesses):
+// t.me/<name>/<id>?embed=1. state: read (text and/or file names), media (a
+// photo, video or file with nothing to read), gone (deleted, or the group
+// doesn't show posts publicly), error.
+export async function tgPost(link) {
+  const u = usernameOf(link);
+  if (!u || !u.post) return { link, state: 'error' };
+  try {
+    const r = await get('https://t.me/' + u.username + '/' + u.post + '?embed=1&mode=tme', 5000);
+    const h = r.text || '';
+    if (r.status !== 200) return { link, state: 'error' };
+    if (/tgme_widget_message_error/.test(h) || !/tgme_widget_message[ "_]/.test(h)) return { link, state: 'gone' };
+    const text = strip((h.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || '');
+    const files = [...h.matchAll(/tgme_widget_message_document_title[^>]*>([^<]*)</g)].map(x => dec(x[1]).trim()).filter(Boolean);
+    const video = /tgme_widget_message_(video|roundvideo)|message_media_not_supported|tgme_widget_message_document/.test(h);
+    if (!text && !files.length) return { link, state: 'media', video };
+    return { link, state: 'read', text: text.slice(0, 2000), files, video };
+  } catch { return { link, state: 'error' }; }
+}
+
+// Same rules as the scanner's message_kind() (piracy-scanner/scanner.py; keep
+// in step): supply (a course file, cloud or bot link, or an offer to sell),
+// request (asking for it) or chat.
+const PRICE_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)|\bfee\b|\bprice\b/i;
+const PAY_RE = /\b(dm\s?(me\s)?(for|to\s(buy|get|purchase))|contact\s?(me|for|on|@)|upi|paytm|g\s?pay|phone\s?pe|whatsapp\s?(me|no|number|on)|payment|pay\s?(now|here|via|on))\b/i;
+const OFFER_RE = /\b(for\s?sale|selling|sell\s?(kr|kar|kro|karo|ho)|available\s?(here|now|at|in|with)|buy\s?(now|from|here|it)|lowest\s?price|cheapest|all\s?(courses|batches)\s?(available|at|for)|premium\s?(course|batch)es)\b/i;
+const REQUEST_RE = new RegExp('\\b(any\\s?one|anybody|someone|somebody|koi|kisi|kis\\s?ke)\\b[^.\\n]{0,60}\\b(have|has|got|share|send|paas|pass|hai|he|h|dedo|de\\s?do|bhej)\\b'
+  + '|\\b(need|needed|i\\s?want|chahiye|chaiye|chahie|chaahiye|milega|milegi|mil\\s?jayega|mil\\s?sakta|bhej\\s?do|bhejo|bhej\\s?dena|send\\s?(me|pls|plz|please)'
+  + '|share\\s?(pls|plz|please|kr|kar|karo|krdo|kardo|kro)|(pls|plz|please)\\s?(share|send|dm|provide|help)|dm\\s?(me\\s)?(pls|plz|please)|link\\s?(do|dedo|de\\s?do|pls|plz|chahiye|send)'
+  + '|is\\s?there\\s?any|does\\s?any|do\\s?you\\s?have|kya\\s?(kisi|koi)|where\\s?(can|to)\\s?(i\\s)?(get|find|buy))\\b', 'i');
+const AMOUNT_RE = /(₹|\brs\.?|\binr)\s?\d|\d\s?(₹|\/-|\brs\b|\binr\b)/i;
+const ASK_PRICE_RE = /\b(what'?s|what\s?is|how\s?much|kitne\s?(ka|ki|ke|me|mein)|kitna|price\s?(kya|kitna|\?)|fees?\s?(kya|kitni|\?))/i;
+const CLOUD_RE = /https?:\/\/(?:www\.)?((?:drive|docs)\.google\.com|mega\.nz|mega\.co\.nz|(?:[\w-]+\.)?\w*terabox\w*\.com|terasharelink\.com|1024tera\.com|(?:[\w-]+\.)?mediafire\.com|(?:www\.)?dropbox\.com|onedrive\.live\.com|1drv\.ms|gofile\.io|pixeldrain\.com|(?:[\w-]+\.)?diskwala\.com|(?:[\w-]+\.)?streamtape\.com|(?:[\w-]+\.)?doodstream\.com)\//i;
+const COURSE_EXT = /\.(mp4|mkv|mov|avi|webm|pdf|zip|rar|7z|pptx?)\b/i;
+export function postKind(post, brand) {
+  const text = post.text || '';
+  const file = (post.files || []).some(f => COURSE_EXT.test(f)) || post.video;
+  if (file || CLOUD_RE.test(text)) return 'supply';
+  if (PAY_RE.test(text)) return 'supply';
+  const words = text.replace(/https?:\/\/\S+/g, ' ');
+  if (!AMOUNT_RE.test(text) && (REQUEST_RE.test(words) || ASK_PRICE_RE.test(words) || words.includes('?'))) return 'request';
+  const hints = (brand.price_hints || []).filter(Boolean);
+  if (OFFER_RE.test(text) || PRICE_RE.test(text) || hints.some(h => text.toLowerCase().includes(String(h).toLowerCase()))) return 'supply';
+  if (/(?:t\.me\/|@)[A-Za-z0-9_]{2,}bot\b/i.test(text)) return 'supply';
+  return 'chat';
+}
+
+// Verdict on an old scanner guess from its post: remove (a request, chat, or
+// nothing of the brand's in a post we can read), keep (the brand's material
+// offered or shared), or unknown (deleted, a photo or file with nothing to
+// read, or a file / cloud link with no brand name visible).
+export function guessVerdict(post, brand, matcher = brandMatcher(brand)) {
+  if (!post || post.state !== 'read') return { verdict: 'unknown', why: post && post.state === 'gone' ? 'post deleted or not public' : post && post.state === 'media' ? 'only a photo or file, nothing to read' : 'could not open the post' };
+  const kind = postKind(post, brand);
+  const hits = matcher.hit(post);
+  if (kind === 'supply' && hits.length) return { verdict: 'keep', kind, why: 'shares ' + hits.slice(0, 2).join(', ') };
+  if (kind === 'supply' && ((post.files || []).length || post.video || CLOUD_RE.test(post.text || ''))) return { verdict: 'unknown', kind, why: 'a file or link with no brand name visible' };
+  return { verdict: 'remove', kind, why: kind === 'request' ? 'someone asking' : kind === 'chat' ? 'chat, nothing shared' : 'nothing of ' + (brand.name || 'the brand') + ' in it' };
+}
+
+export async function tgGather(link, brand, budgetMs = 8000) {
+  const deadline = Date.now() + budgetMs;
+  const base = await tgPreview(link);
+  if (!base.previewOn || !base.username) return { ...base, matched: [], searched: [] };
+  const { terms, hit } = brandMatcher(brand);
   const seen = new Map();
   const add = posts => posts.forEach(p => { if (seen.has(p.link)) return; const why = hit(p); if (why.length) seen.set(p.link, { ...p, why }); });
   add(base.posts || []);

@@ -22,7 +22,7 @@ import { piracyAudit, actorOf } from './lib/piracy-audit.js';
 import { buildFamilies, identityOf } from './lib/piracy-reupload.js';
 import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-brand.js';
 import { checkCloudLinks } from './lib/piracy-cloud.js';
-import { tgPreview, tgGather } from './lib/piracy-preview.js';
+import { tgPreview, tgGather, tgPost, guessVerdict, brandMatcher } from './lib/piracy-preview.js';
 import { verifyPiracyLinks } from './lib/piracy-verify.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
@@ -219,6 +219,81 @@ export async function handler(event, context) {
       }
       await piracyAudit(supabase, actorOf(auth), 'scanner_links_cleaned', people.length + ' people, ' + finds.length + ' finds', { people, finds, edges_removed: edges, finds_fixed: fixed });
       return json(200, { ok: true, edges, fixed });
+    } catch (e) { return json(500, { error: e.message }); }
+  }
+
+  // Automatic clean-up (2026-12-16, "can't the cleanups happen after checking
+  // links of infringing messages if they are public, automatically?"): /team
+  // sends the Map's clean-up list when the Map opens; each guess's post is read
+  // from Telegram's public page and judged (guessVerdict): someone asking, chat
+  // or nothing of the brand's = the guess goes; the brand's material shared =
+  // kept; deleted / photo-only / unreadable = left for a person. Only scanner
+  // guesses, as in cleanup_requests. dry: judge only, change nothing.
+  if (event.httpMethod === 'POST' && body.action === 'cleanup_auto') {
+    const people = (Array.isArray(body.people) ? body.people : []).filter(k => typeof k === 'string' && /^user:\d+$/.test(k)).slice(0, 200);
+    const findIds = (Array.isArray(body.finds) ? body.finds : []).filter(x => typeof x === 'string').slice(0, 50);
+    const dry = body.dry === true;
+    const deadline = Date.now() + 7000;
+    try {
+      const brand = (await loadBrand(supabase)).brand;
+      const matcher = brandMatcher(brand);
+      const edges = [];
+      for (let i = 0; i < people.length; i += 100) {
+        const { data, error } = await supabase.from('piracy_edges').select('src, dst, kind, sample').in('src', people.slice(i, i + 100)).in('kind', ['uploaded', 'posted']);
+        if (error) return json(500, { error: error.message });
+        edges.push(...(data || []));
+      }
+      const finds = [];
+      if (findIds.length) {
+        const { data } = await supabase.from('piracy_candidates').select('id, status, score, reasons, sample_links').in('id', findIds);
+        finds.push(...(data || []).filter(c => ['new', 'aside'].includes(c.status)));
+      }
+      const links = [...new Set([...edges.map(e => e.sample), ...finds.flatMap(c => (Array.isArray(c.sample_links) ? c.sample_links : []).slice(0, 3))].filter(l => /^https:\/\/t\.me\/[A-Za-z]\w{3,31}\/\d+$/.test(l || '')))];
+      const posts = {};
+      let i = 0;
+      const worker = async () => { while (i < links.length && Date.now() < deadline) { const l = links[i++]; posts[l] = await tgPost(l); } };
+      await Promise.all(Array.from({ length: 8 }, worker));
+      const judge = l => posts[l] ? { link: l, ...guessVerdict(posts[l], brand, matcher) } : null;
+      const outPeople = {}, gone = [];
+      for (const k of people) {
+        const mine = edges.filter(e => e.src === k);
+        const rows = mine.map(e => ({ e, v: e.sample ? judge(e.sample) : { link: null, verdict: 'unknown', why: 'no post saved' } }));
+        if (rows.some(r => !r.v)) { outPeople[k] = { pending: true }; continue; }
+        rows.filter(r => r.v.verdict === 'remove').forEach(r => gone.push(r.e));
+        outPeople[k] = { posts: rows.map(r => r.v), removed: rows.filter(r => r.v.verdict === 'remove').length, kept: rows.filter(r => r.v.verdict === 'keep').length, unknown: rows.filter(r => r.v.verdict === 'unknown').length };
+      }
+      const outFinds = {}, fixFinds = [];
+      const SALE = 'Sale or price post';
+      for (const c of finds) {
+        const ls = (Array.isArray(c.sample_links) ? c.sample_links : []).slice(0, 3).filter(l => /^https:\/\/t\.me\/[A-Za-z]\w{3,31}\/\d+$/.test(l));
+        const vs = ls.map(judge);
+        if (vs.some(v => !v)) { outFinds[c.id] = { pending: true }; continue; }
+        const read = vs.filter(v => v.verdict !== 'unknown');
+        const verdict = vs.some(v => v.verdict === 'keep') ? 'keep' : read.length && read.every(v => v.verdict === 'remove') ? 'remove' : 'unknown';
+        outFinds[c.id] = { verdict, posts: vs };
+        if (verdict === 'remove') fixFinds.push(c);
+      }
+      let edgesRemoved = 0, fixed = 0;
+      if (!dry) {
+        for (const e of gone) {
+          const { data, error } = await supabase.from('piracy_edges').delete().eq('src', e.src).eq('dst', e.dst).eq('kind', e.kind).select('src');
+          if (!error) edgesRemoved += (data || []).length;
+        }
+        for (const c of fixFinds) {
+          const reasons = (c.reasons || []).filter(r => !String(r).startsWith(SALE));
+          if (reasons.length === (c.reasons || []).length) continue;
+          const { error } = await supabase.from('piracy_candidates').update({ reasons, score: Math.max(0, (c.score || 0) - 2) }).eq('id', c.id).eq('status', c.status);
+          if (!error) fixed++;
+        }
+        if (edgesRemoved || fixed) {
+          await piracyAudit(supabase, actorOf(auth), 'scanner_links_cleaned', 'automatic: ' + edgesRemoved + ' links, ' + fixed + ' finds', {
+            auto: true, edges_removed: edgesRemoved, finds_fixed: fixed,
+            removed: gone.slice(0, 200).map(e => ({ src: e.src, dst: e.dst, kind: e.kind, post: e.sample })),
+            finds: fixFinds.map(c => c.id),
+          });
+        }
+      }
+      return json(200, { ok: true, dry, people: outPeople, finds: outFinds, edges: edgesRemoved, fixed, read: Object.keys(posts).length, of: links.length });
     } catch (e) { return json(500, { error: e.message }); }
   }
 

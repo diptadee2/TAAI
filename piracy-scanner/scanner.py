@@ -233,7 +233,8 @@ def message_kind(m):
         return "supply"
     if PAY_RE.search(text):
         return "supply"
-    if not AMOUNT_RE.search(text) and (REQUEST_RE.search(text) or ASK_PRICE_RE.search(text) or "?" in text):
+    words = re.sub(r"https?://\S+", " ", text)   # a "?" inside a link isn't a question (2026-12-16)
+    if not AMOUNT_RE.search(text) and (REQUEST_RE.search(words) or ASK_PRICE_RE.search(words) or "?" in words):
         return "request"
     if OFFER_RE.search(text) or PRICE_RE.search(text) or (PRICE_HINT_RE and PRICE_HINT_RE.search(text)):
         return "supply"
