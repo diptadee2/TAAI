@@ -145,6 +145,8 @@ MAX_EVIDENCE_POSTS = 50    # brand posts saved per known pirate channel per run 
 MAX_QR = 20                # payment QR images read per run
 WEAK_ASIDE_DAYS = 7        # weak finds still new after this many days (and seen again) are set aside
 MAX_POST_SEARCHES = 5      # "search public posts" per run (the account gets 10 free a day; leave 5 for manual use)
+REVERSE_POST_SEARCHES = 2  # of those, kept for reverse searches: where a known pirate's username or invite link was posted
+REVERSE_TARGETS = 2        # known pirates reverse-searched per run (rotates: random among those still up)
 
 # Used when /team has no search terms saved (site_settings.piracy_terms).
 DEFAULT_TERMS = []        # brand profile "search_terms"
@@ -699,6 +701,7 @@ PREVIEW_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.
 MAX_PREVIEW_FETCHES = 1200   # web pages read per run
 PREVIEW_PAUSE = (0.3, 0.8)
 PREVIEW = {"fetches": 0, "channels": 0, "saved": 0, "off": 0}
+REVERSE = {"targets": [], "searches": 0, "posted_in": 0}   # reverse searches this run
 POST_RE = re.compile(r'data-post="([A-Za-z0-9_]{4,32})/(\d+)"')
 
 
@@ -1480,12 +1483,29 @@ async def scan():
                 chan_terms.setdefault(ch.id, set()).add(term)
                 enqueue(ch, 0, "search: " + term)
 
+        # Reverse search targets (2026-12-17, the user's idea): known pirate
+        # channels still up, searched by their username / invite hash to find
+        # the groups where their link was posted (promoters and mirrors).
+        rev_targets = []
+        for k in pirates:
+            if k in own or k in cleared:
+                continue
+            st = log_status.get(k, set())
+            if k.startswith("u:") and (st & {"up", "reported", "unchecked"} or cand_status.get(k) in ("confirmed", "pending")):
+                rev_targets.append((k, k[2:]))
+            elif k.startswith("invite:") and st & {"up", "reported", "unchecked"}:
+                rev_targets.append((k, k[7:]))
+        random.shuffle(rev_targets)
+        rev_targets = rev_targets[:REVERSE_TARGETS]
+        term_budget = MAX_POST_SEARCHES - (min(REVERSE_POST_SEARCHES, len(rev_targets)) if rev_targets else 0)
+        REVERSE.update({"targets": [q for _, q in rev_targets]})
+
         # 1b. Search inside ALL public posts on Telegram (Telegram's "search public
         # posts", 2025). Finds sale/promo posts in channels whose name has nothing
         # to do with TAAI. Every account gets a few free searches a day; Telegram
         # Premium gets more. Only free searches are used: it never pays Stars.
         for term in terms:
-            if post_searches >= MAX_POST_SEARCHES:
+            if post_searches >= term_budget:
                 break
             try:
                 quota = await call(client, functions.channels.CheckSearchPostsFloodRequest(query=term))
@@ -1514,7 +1534,41 @@ async def scan():
                 peer = getattr(m, "peer_id", None)
                 if isinstance(peer, types.PeerChannel):
                     post_hits.setdefault(peer.channel_id, []).append(m)
-        print(f"public post searches used: {post_searches}")
+        # 1c. Reverse search: posts anywhere on Telegram that carry a known
+        # pirate's username or invite link. Each channel that posted it gets a
+        # "link" edge to the pirate (so it joins the pirate's network on the
+        # Map and in suggested groups) and is read like any other find.
+        for tkey, q in rev_targets:
+            if post_searches >= MAX_POST_SEARCHES:
+                break
+            try:
+                quota = await call(client, functions.channels.CheckSearchPostsFloodRequest(query=q))
+                if not quota or not (quota.query_is_free or quota.remains > 0):
+                    break
+                res = await call(client, functions.channels.SearchPostsRequest(
+                    offset_rate=0, offset_peer=types.InputPeerEmpty(), offset_id=0, limit=50, query=q))
+            except Stop:
+                raise
+            except Exception as e:
+                print("reverse search stopped:", type(e).__name__)
+                break
+            post_searches += 1
+            REVERSE["searches"] += 1
+            chats = {c.id: c for c in (getattr(res, "chats", None) or []) if isinstance(c, types.Channel)}
+            for m in getattr(res, "messages", None) or []:
+                peer = getattr(m, "peer_id", None)
+                ch = chats.get(peer.channel_id) if isinstance(peer, types.PeerChannel) else None
+                if not ch or not re.search(r"(?<![A-Za-z0-9_])" + re.escape(q) + r"(?![A-Za-z0-9_])", m.message or "", re.I):
+                    continue
+                src = key_of(ch)
+                if canon(src) == canon(tkey) or (getattr(ch, "username", None) or "").lower() in OWN_USERNAMES:
+                    continue
+                note_node(src, tg_id=str(ch.id), username=getattr(ch, "username", None), title=ch.title)
+                note_edge(src, tkey, "invite" if tkey.startswith("invite:") else "link", f"{chan_link(ch)[0]}/{m.id}")
+                post_hits.setdefault(ch.id, []).append(m)
+                enqueue(ch, 1, "posted the link to " + q)
+                REVERSE["posted_in"] += 1
+        print(f"public post searches used: {post_searches} (reverse: {REVERSE['searches']} for {', '.join(REVERSE['targets']) or 'none'}, {REVERSE['posted_in']} posts found)")
 
         # Channels already known (takedown log, earlier finds). Ones Telegram
         # already blocked are looked up again only once a week.
@@ -2235,7 +2289,7 @@ async def scan():
             "post_searches": post_searches, "term_stats": term_stats,
             "report": {"v": 1, "brand": B, "channels": rows[:400], "unread": unread, "unread_count": len(queue), "stop": stop_reason,
                        "calls": CALLS["n"], "preview": dict(PREVIEW), "deep_reads": deep_reads,
-                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "network": {"nodes": len(nodes), "edges": len(edges)},
+                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "reverse": dict(REVERSE), "network": {"nodes": len(nodes), "edges": len(edges)},
                        **radar},
         })
         await client.disconnect()

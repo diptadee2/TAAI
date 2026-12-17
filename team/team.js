@@ -10957,6 +10957,7 @@
           '</details>';
         var extra = [];
         if (rep.payments && !rep.payments.qr_on) extra.push('payment QR codes not read (opencv not installed for the scanner)');
+        if (rep.reverse && rep.reverse.searches) extra.push('looked for where ' + rep.reverse.targets.join(' and ') + ' ' + (rep.reverse.targets.length === 1 ? 'was' : 'were') + ' posted: ' + rep.reverse.posted_in + ' post' + (rep.reverse.posted_in === 1 ? '' : 's') + ' found');
         if (rep.pictures && rep.pictures.checked) extra.push(rep.pictures.checked + ' picture' + (rep.pictures.checked === 1 ? '' : 's') + ' read in ' + rep.pictures.channels + ' channel' + (rep.pictures.channels === 1 ? '' : 's') + ' without ' + pirB().name + ' in their text, ' + rep.pictures.seen + ' showed ' + pirB().name);
         if (rep.set_aside && rep.set_aside.length) extra.push(rep.set_aside.length + ' weak finds set aside');
         if (rep.held && rep.held.length) extra.push(rep.held.length + ' new finds put on hold (tied to an investigation)');
