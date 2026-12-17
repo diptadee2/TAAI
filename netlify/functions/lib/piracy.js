@@ -171,6 +171,16 @@ async function checkTgLinkOnce(link, expectedTitle, timeoutMs) {
       if (err) {
         const msg = decodeEntities(err[1]).trim();
         if (/copyright/i.test(msg)) return { status: 'removed', note: 'Removed by Telegram: copyright infringement' };
+        // The post is gone, but that alone isn't a takedown (2026-12-17): many
+        // pirate channels delete their own posts on a timer. Look at the
+        // channel: still there = the case stays open, reported as the channel.
+        const chan = link.replace(/\/\d+\/?$/, '');
+        if (chan !== link) {
+          const c = await checkTgLinkOnce(chan, expectedTitle, timeoutMs);
+          if (c.status === 'up' || c.status === 'moved') return Object.assign({}, c, { status: 'up', postGone: true, note: 'Post deleted, but the channel is still up' + (c.status === 'moved' ? ' (' + c.note + ')' : '') });
+          if (c.status === 'removed') return { status: 'removed', note: 'Post and channel gone' };
+          if (c.status === 'error') return c;
+        }
         if (/not found/i.test(msg)) return { status: 'removed', note: 'Post removed' };
         return { status: 'removed', note: msg || 'Post unavailable' };
       }

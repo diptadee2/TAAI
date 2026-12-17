@@ -94,9 +94,12 @@ export async function handler(event, context) {
     }
     let runs = [];
     try {
-      const { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
+      // quick = the twice-a-day read of channels that delete their posts (2026-12-17), not a scan.
+      let { data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats, quick:report->purging->only')
         .order('ran_at', { ascending: false }).limit(60);
-      if (!rErr) runs = r || [];
+      if (rErr) ({ data: r, error: rErr } = await supabase.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, post_searches, term_stats')
+        .order('ran_at', { ascending: false }).limit(60));
+      if (!rErr) runs = (r || []).filter(x => x.quick !== true);
     } catch (e) { /* table not added yet */ }
     let ingested = [], ingestReady = false;
     try {
@@ -128,6 +131,14 @@ export async function handler(event, context) {
         }
       }
     } catch (e) { /* table not added yet */ }
+    // Channels that delete their own posts on a timer (2026-12-17), from the
+    // scanner's watch list. Best effort: needs the auto_delete_s SQL.
+    let purgers = [];
+    try {
+      const { data: pg, error: pgErr } = await supabase.from('piracy_watch').select('key, link, username, tg_id, title, auto_delete_s')
+        .gt('auto_delete_s', 0).lte('auto_delete_s', 7 * 86400).limit(500);
+      if (!pgErr) purgers = pg || [];
+    } catch (e) { /* column not added yet */ }
     // Elsewhere on the web (2026-12-17): finds from "Search the web" and links sent to Google for de-listing.
     let web = [], webReady = false;
     try {
@@ -158,7 +169,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, web, webReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, web, webReady, purgers, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
   }
 
   let body;

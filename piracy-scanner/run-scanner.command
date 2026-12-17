@@ -25,6 +25,14 @@ if [ ! -d .venv ]; then
 fi
 if .venv/bin/python scanner.py; then
   echo; echo "Done. New finds are in /team > Piracy > Found."
+  # Channels that delete their own posts (2026-12-17): screenshot their saved
+  # posts into Drive now, before they disappear (needs node and GDRIVE_* in
+  # the project's .env; skipped otherwise).
+  NODE="$(command -v node || echo /usr/local/bin/node)"
+  if [ -x "$NODE" ] && grep -q '^GDRIVE_REFRESH_TOKEN=.' ../.env 2>/dev/null; then
+    echo; echo "Saving screenshots of posts from channels that delete their posts..."
+    (cd .. && "$NODE" --env-file=.env scripts/capture-piracy-evidence.mjs --purging --limit=60) || echo "Screenshots stopped (see above); the posts' text is saved anyway."
+  fi
 else
   echo; echo "The scan stopped with the error above."
 fi

@@ -49,6 +49,14 @@ No server: it runs on GitHub Actions (free), from
 manual since 14 Dec 2026). Each run tells /team how it ended (Overview warns
 about a failed run, e.g. an expired Telegram login).
 
+One thing runs by itself (17 Dec 2026): twice a day (08:30 and 20:30 IST) a
+quick run (`PIRACY_MODE=purging`) reads only the pirate channels set to delete
+their own posts on a timer (Telegram's auto-delete, up to a week), saves
+their TAAI posts as evidence and, if the `GDRIVE_CLIENT_ID`,
+`GDRIVE_CLIENT_SECRET` and `GDRIVE_REFRESH_TOKEN` secrets are set, screenshots
+them into Drive. No searching. Off switch: /team > Piracy > Settings. A full
+scan finds these channels first (it reads each channel's timer).
+
 ## On GitHub Actions instead (optional)
 
 1. **Log in once on any computer**, with the spare phone nearby:

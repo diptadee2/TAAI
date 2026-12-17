@@ -2273,3 +2273,11 @@ CREATE TABLE IF NOT EXISTS piracy_web_finds (
 );
 ALTER TABLE piracy_web_finds ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_web_finds TO service_role;
+
+-- Channels that delete their own posts (2026-12-17): Telegram's auto-delete
+-- timer in seconds (0 = off, null = not read yet). Read by the scanner each
+-- run; timers up to a week are read twice a day by the scheduled GitHub run
+-- (PIRACY_MODE=purging), and notices for them ask for the whole channel.
+ALTER TABLE piracy_nodes ADD COLUMN IF NOT EXISTS auto_delete_s INTEGER;
+ALTER TABLE piracy_watch ADD COLUMN IF NOT EXISTS auto_delete_s INTEGER;
+CREATE INDEX IF NOT EXISTS piracy_watch_purging ON piracy_watch (auto_delete_s) WHERE auto_delete_s > 0;

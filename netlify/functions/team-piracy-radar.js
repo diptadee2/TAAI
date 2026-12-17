@@ -34,8 +34,13 @@ export async function handler(event, context) {
   try {
     let run = null;
     {
-      const { data, error } = await s.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, report')
-        .order('ran_at', { ascending: false }).limit(1);
+      // The latest real scan: skip the twice-a-day quick reads (2026-12-17) by
+      // their small id list first, so only one full report is downloaded.
+      const ids = await s.from('piracy_scan_runs').select('id, quick:report->purging->only').order('ran_at', { ascending: false }).limit(10);
+      const pick = !ids.error ? (ids.data || []).find(x => x.quick !== true) : null;
+      let q = s.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups, report');
+      q = pick ? q.eq('id', pick.id) : q.order('ran_at', { ascending: false }).limit(1);
+      const { data, error } = await q;
       if (error && !missingTable(error)) throw error;
       if (error) {
         const r2 = await s.from('piracy_scan_runs').select('id, ran_at, duration_s, candidates, lookups').order('ran_at', { ascending: false }).limit(1);

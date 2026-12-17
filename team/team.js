@@ -7134,6 +7134,31 @@
     if (m && m[1] !== 'c') return 'https://t.me/' + m[1].toLowerCase() + (m[2] || '');
     return s;
   }
+  // Channels that delete their own posts on a timer (2026-12-17; the scanner
+  // reads Telegram's auto-delete setting into piracy_watch.auto_delete_s).
+  // Seconds of the timer for a channel or post link, else 0.
+  function pirPurgeOf(link) {
+    var l = pirNorm(link), list = state.piracy.purgers || [];
+    if (!l || !list.length) return 0;
+    var u = (l.match(/^https:\/\/t\.me\/([A-Za-z0-9_]{4,})(?:\/\d+)?$/) || [])[1];
+    var c = (l.match(/^https:\/\/t\.me\/c\/(\d+)(?:\/\d+)?$/) || [])[1];
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (u && u !== 'c' && x.username && x.username.toLowerCase() === u.toLowerCase()) return x.auto_delete_s;
+      if (c && x.tg_id && String(x.tg_id).replace(/^-100/, '') === c) return x.auto_delete_s;
+      if (x.link && pirKey(x.link) === pirKey(l)) return x.auto_delete_s;
+    }
+    return 0;
+  }
+  function pirTtlWords(s) {
+    s = +s || 0;
+    if (s && s % 86400 === 0) { var d = s / 86400; return d === 1 ? 'day' : d === 7 ? 'week' : d + ' days'; }
+    if (s && s % 3600 === 0) { var h = s / 3600; return h === 1 ? 'hour' : h + ' hours'; }
+    return Math.max(1, Math.round(s / 60)) + ' minutes';
+  }
+  function pirIstDate(iso) {
+    try { return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) + ' IST'; } catch (e) { return iso || ''; }
+  }
   function pirType(link) {
     if (/^https:\/\/t\.me\/c\//.test(link)) return 'private';
     if (/^https:\/\/t\.me\/\+/.test(link)) return 'invite';
@@ -7171,14 +7196,25 @@
     var where = function (i) { return multi ? 'under section ' + (i + 1) : 'below'; };
     var requests = [];
     var blocks = [];
-    var anyWhole = false, anyMsgs = false;
+    var anyWhole = false, anyMsgs = false, anyPurge = false;
     secs.forEach(function (sec, i) {
       var ref = pirChannelRef(sec);
       var msgs = pirLines(sec.messages).map(pirNorm).filter(Boolean);
       var accts = pirAccounts(sec.accounts);
       var b = [];
+      // A channel that deletes its own posts: its post links die within a
+      // day, so the notice asks for the channel and leans on our saved copies.
+      var purge = pirPurgeOf(sec.link || msgs[0]);
+      var scope = purge && sec.scope === 'messages' ? 'whole' : sec.scope;
       if (multi) b.push((i + 1) + '. ' + (sec.name || pirNorm(sec.link) || 'Channel ' + (i + 1)).toUpperCase());
-      if (sec.scope === 'whole') {
+      if (purge && sec.scope === 'messages') {
+        // Reported for its posts, but they delete themselves: ask for the
+        // channel without claiming all of it is ours.
+        anyWhole = true;
+        requests.push('Remove the channel ' + ref + ', which repeatedly posts ' + pirB().name + '\'s paid course content and deletes the posts on a timer to avoid takedowns.');
+        b.push('INFRINGING CHANNEL\n' + (pirNorm(sec.link) || ref));
+        if (msgs.length) b.push('INFRINGING MESSAGES (since deleted by the channel)\n' + msgs.map(function (m) { return '- ' + m; }).join('\n'));
+      } else if (scope === 'whole') {
         anyWhole = true;
         requests.push('Remove the channel ' + ref + ' in its entirety, as it consists of ' + pirB().name + '\'s paid course content.');
         b.push('INFRINGING CHANNEL\n' + (pirNorm(sec.link) || ref));
@@ -7192,14 +7228,24 @@
         b.push('INFRINGING MESSAGE' + (msgs.length === 1 ? '' : 'S') + '\n' + (msgs.length ? msgs.map(function (m) { return '- ' + m; }).join('\n') : '[message links]'));
       }
       b.push('CHANNEL\n' + ref);
+      if (purge) {
+        anyPurge = true;
+        var ck = pirKey(sec.link || (msgs[0] || '').replace(/\/\d+$/, ''));
+        var caps = (state.piracy.captures || []).filter(function (c) { return pirKey(c.channel_link) === ck; })
+          .sort(function (a, c) { return String(c.posted_at || c.captured_at).localeCompare(String(a.posted_at || a.captured_at)); }).slice(0, 10);
+        b.push('CHANNEL DELETES ITS OWN POSTS\nThis channel is set to delete its posts every ' + pirTtlWords(purge) + ', so the infringing posts may no longer open when this notice is reviewed. This is used to avoid takedowns: the channel itself stays up and keeps posting new copies. We saved each post when we found it.' +
+          (caps.length ? ' The attached captures show these posts as they were, with the time we saved them and a SHA-256 fingerprint of each record:\n' + caps.map(function (c) {
+            return '- ' + c.post_link + (c.posted_at ? ', posted ' + pirIstDate(c.posted_at) : '') + ', saved ' + pirIstDate(c.captured_at) + (c.record_sha256 ? ', SHA-256 ' + c.record_sha256.slice(0, 16) + '…' : '');
+          }).join('\n') : ' Screenshots are attached.'));
+      }
       if (sec.nature) b.push('NATURE OF INFRINGEMENT\n' + sec.nature.trim());
       if (accts.length) {
         b.push('ASSOCIATED ACCOUNT' + (accts.length === 1 ? '' : 'S') + '\n' + accts.map(function (a) { return '- ' + a.link + (a.role ? ' – ' + a.role : ''); }).join('\n'));
-        if (sec.actAccounts && sec.scope === 'whole') requests.push('Take appropriate action against the account' + (accts.length === 1 ? '' : 's') + ' listed ' + where(i) + ', which run, upload to or sell through this channel.');
+        if (sec.actAccounts && scope === 'whole') requests.push('Take appropriate action against the account' + (accts.length === 1 ? '' : 's') + ' listed ' + where(i) + ', which run, upload to or sell through this channel.');
       }
       blocks.push(b.join('\n\n'));
     });
-    var removeWhat = anyWhole && anyMsgs ? 'channels and messages' : anyWhole ? (secs.filter(function (s) { return s.scope === 'whole'; }).length > 1 ? 'channels' : 'channel') : anyMsgs ? 'messages' : 'content';
+    var removeWhat = anyWhole && anyMsgs ? 'channels and messages' : anyWhole ? (secs.filter(function (s) { return s.scope === 'whole' || (s.scope === 'messages' && pirPurgeOf(s.link || pirLines(s.messages)[0])); }).length > 1 ? 'channels' : 'channel') : anyMsgs ? 'messages' : 'content';
     var desc = String(draft.description || '').trim().replace(/[.\s]+$/, '');
     var subject = 'Copyright and Trademark Infringement Notice – Unauthorized ' + draft.kind + ' of ' + pirB().name + ' Paid Course Content on Telegram';
     var body = [
@@ -7209,7 +7255,7 @@
       'We are therefore submitting this as a formal notice of copyright and trademark infringement and request that Telegram:\n' + requests.map(function (r, i) { return (i + 1) + '. ' + r; }).join('\n'),
     ].concat(blocks).concat([
       'ORIGINAL ' + pirB().name.toUpperCase() + ' CONTENT\nOur legitimate educational content is available through our official learning platform: ' + (pirB().platform_url || pirB().website || '[link]') + (draft.course ? '\nSpecific course: ' + draft.course : ''),
-      'SUPPORTING DOCUMENTATION\nWe have attached relevant documentation establishing our rights and authority, including:\n- Trademark documentation.\n- Copyright and ownership documentation.\n- Proof of ownership of the original educational content.\n- Screenshots of the reported messages.',
+      'SUPPORTING DOCUMENTATION\nWe have attached relevant documentation establishing our rights and authority, including:\n- Trademark documentation.\n- Copyright and ownership documentation.\n- Proof of ownership of the original educational content.\n- Screenshots of the reported messages.' + (anyPurge ? '\n- Saved copies of posts from channels that delete their own posts, with the time each was saved and its SHA-256 fingerprint.' : ''),
       'We request that you treat this communication as a formal infringement notice and remove the identified ' + removeWhat + ' promptly.',
       'We would also appreciate written confirmation once the content has been removed.',
       'Should you require any additional information or verification of our ownership, I am available to provide it. Our educational content is hosted and delivered through ' + pirB().lms_name + ', our Learning Management System (LMS) provider, and their legal team can assist with coordination and verification where necessary.',
@@ -7243,6 +7289,13 @@
       if (sec.scope === 'whole' && !pirLines(sec.messages).length) warnings.push({ type: 'hint', text: (multi ? 'Section ' + (i + 1) + ': ' : '') + 'add 3 to 5 sample message links so Telegram can see the content quickly.' });
     });
     if (!desc) warnings.push({ type: 'hint', text: 'Fill in the "It has come to our attention that…" sentence.' });
+    secs.forEach(function (sec) {
+      var first = pirLines(sec.messages).map(pirNorm)[0], pg = pirPurgeOf(sec.link || first);
+      if (!pg) return;
+      var ck = pirKey(sec.link || (first || '').replace(/\/\d+$/, ''));
+      var has = (state.piracy.captures || []).some(function (c) { return pirKey(c.channel_link) === ck; });
+      warnings.unshift({ type: 'purge', text: (sec.name || pirNorm(sec.link) || 'This channel') + ' deletes its posts every ' + pirTtlWords(pg) + '. The notice asks for the whole channel and says so.' + (has ? '' : ' No saved copy of its posts yet: screenshot a post now and attach it, or run a scan first.') });
+    });
     return { subject: subject, body: body, warnings: warnings, sections: secs, held: heldHits };
   }
 
@@ -7279,6 +7332,7 @@
       p.clouds = data.clouds || [];
       p.cloudsReady = !!data.cloudsReady;
       p.web = data.web || []; p.webReady = !!data.webReady;
+      p.purgers = data.purgers || [];
       p.learned = data.learned || [];
       p.learnedReady = !!data.learnedReady;
       p.brand = data.brand || null;
@@ -7678,7 +7732,7 @@
     var p = state.piracy;
     var n = pirBuildNotice(p.draft, p.rows);
     var w = n.warnings.length ? '<div class="pir-warnings">' + n.warnings.map(function (x) {
-      return '<div class="pir-warn pir-warn-' + x.type + '">' + (x.type === 'dup' ? '🔁 ' : x.type === 'invite' ? '⚠️ ' : x.type === 'mismatch' ? '⚠️ ' : x.type === 'hold' ? '⛔ ' : '💡 ') + escapeHtml(x.text) + '</div>';
+      return '<div class="pir-warn pir-warn-' + x.type + '">' + (x.type === 'dup' ? '🔁 ' : x.type === 'invite' ? '⚠️ ' : x.type === 'mismatch' ? '⚠️ ' : x.type === 'hold' ? '⛔ ' : x.type === 'purge' ? '⏱ ' : '💡 ') + escapeHtml(x.text) + '</div>';
     }).join('') + '</div>' : '';
     var ready = n.sections.length > 0;
     var part = pirPart;
@@ -10777,6 +10831,10 @@
     };
     return pirHead('Settings', 'Who is protected, where notices go, and what the scanner looks for.') + '<div class="field-hint" style="margin:0 0 12px;">Who is being protected and how their content is recognised. The scanner, notices, legal notices and case packs all read this, so another brand can use the same tools by changing it here.</div>' +
       '<label class="pir-auto"><input type="checkbox" id="pir-auto-recheck"' + ((b.auto || {}).recheck !== false ? ' checked' : '') + (br.ready === false || p.brandSaving ? ' disabled' : '') + '> <span><b>Check reported links by themselves</b><br><span class="field-hint">Every morning, each link we reported and that isn\'t removed yet is checked 3, 7, 14 and 30 days after its notice, then every 14 days while it stays up. Only public pages are read; no scanning.</span></span></label>' +
+      '<label class="pir-auto"><input type="checkbox" id="pir-auto-purging"' + ((b.auto || {}).purging !== false ? ' checked' : '') + (br.ready === false || p.brandSaving ? ' disabled' : '') + '> <span><b>Read channels that delete their posts, twice a day</b><br><span class="field-hint">At about 8:30 and 20:30 IST the scanner reads only the pirate channels set to delete their own posts, and saves their ' + escapeHtml(b.name) + ' posts as evidence before they disappear. No searching.' + (function () {
+        var h = (p.health || {}).purge;
+        return h && h.at ? ' Last run ' + escapeHtml(fmtAgo(h.at)) + (h.ok === false ? ' failed' + (h.why ? ': ' + escapeHtml(h.why) : '') : '') + '.' : '';
+      })() + ' ' + ((p.purgers || []).length ? (p.purgers.length + ' channel' + (p.purgers.length === 1 ? '' : 's') + ' known to delete posts.') : 'None known yet.') + '</span></span></label>' +
       (br.ready === false ? '<div class="msg msg-error">Saving needs one new column: run the piracy_brand line at the end of supabase/schema.sql. Until then the built-in profile below is used.</div>' : '') +
       BRAND_FORM.map(function (sec, i) {
         return '<details class="ev-group pool-sec"' + (i === 0 || p.brandOpen === i ? ' open' : '') + '><summary><span>' + escapeHtml(sec[0]) + '</span></summary><div class="ev-rep-body"><div class="pir-grid">' + sec[1].map(field).join('') + '</div></div></details>';
@@ -10821,6 +10879,13 @@
     if (ar) ar.addEventListener('change', function () {
       var saved = Object.assign({}, (p.brand && p.brand.saved) || {});
       saved.auto = Object.assign({}, saved.auto || {}, { recheck: ar.checked });
+      if (!saved.name) saved.name = pirB().name;
+      send(saved);
+    });
+    var ap = document.getElementById('pir-auto-purging');
+    if (ap) ap.addEventListener('change', function () {
+      var saved = Object.assign({}, (p.brand && p.brand.saved) || {});
+      saved.auto = Object.assign({}, saved.auto || {}, { purging: ap.checked });
       if (!saved.name) saved.name = pirB().name;
       send(saved);
     });
@@ -10957,6 +11022,7 @@
           '</details>';
         var extra = [];
         if (rep.payments && !rep.payments.qr_on) extra.push('payment QR codes not read (opencv not installed for the scanner)');
+        if (rep.purging && (rep.purging.channels || rep.purging.only)) extra.push((rep.purging.only ? 'quick read of channels that delete their posts: ' : '') + (rep.purging.channels || 0) + ' channel' + (rep.purging.channels === 1 ? '' : 's') + ' that delete their posts read, ' + (rep.purging.posts || 0) + ' of their posts saved');
         if (rep.reverse && rep.reverse.searches) extra.push('looked for where ' + rep.reverse.targets.join(' and ') + ' ' + (rep.reverse.targets.length === 1 ? 'was' : 'were') + ' posted: ' + rep.reverse.posted_in + ' post' + (rep.reverse.posted_in === 1 ? '' : 's') + ' found');
         if (rep.pictures && rep.pictures.checked) extra.push(rep.pictures.checked + ' picture' + (rep.pictures.checked === 1 ? '' : 's') + ' read in ' + rep.pictures.channels + ' channel' + (rep.pictures.channels === 1 ? '' : 's') + ' without ' + pirB().name + ' in their text, ' + rep.pictures.seen + ' showed ' + pirB().name);
         if (rep.set_aside && rep.set_aside.length) extra.push(rep.set_aside.length + ' weak finds set aside');
@@ -11090,7 +11156,7 @@
   function pirIdBadge(r) {
     var n = r.check_note || '';
     if (r.status === 'moved') return ['Username reused', '#d97706', 'The username now belongs to a different channel: the pirate left it.'];
-    if (/^Same channel/.test(n)) return ['Same channel', '#16a34a', 'Checked by its permanent Telegram ID.'];
+    if (/(^|\. )Same channel/.test(n)) return ['Same channel', '#16a34a', 'Checked by its permanent Telegram ID.'];
     if (/Telegram ID recorded/.test(n)) return ['ID recorded', '#2563eb', 'Its Telegram ID is saved now; the next check compares it.'];
     if (/accounts have no public posts/.test(n)) return ['Account', '#6b7280', 'Accounts can only be checked by their page.'];
     if (/Not verified by Telegram ID/.test(n)) return ['Not verified', '#6b7280', 'No public post to read its Telegram ID from; only the title was compared.'];
@@ -11155,7 +11221,9 @@
                   '<span class="up-main"><a class="lk-name" href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</a>' +
                     '<span class="lk-meta">' + escapeHtml(r.link.replace('https://', '')) + ' · ' + escapeHtml(({ channel: 'channel', message: 'message', invite: 'invite link', account: 'account' })[r.kind] || r.kind) + (r.times_reported > 1 ? ' · reported ' + r.times_reported + ' times' : '') + '</span></span>' +
                   '<span class="up-side"><span class="up-days"><b>' + (upd == null ? '?' : upd) + '</b> days up</span>' +
-                  '<span class="ev-live" style="--c:' + b[1] + '" title="' + escapeHtml(b[2] + (r.check_note ? '. ' + r.check_note : '')) + '">' + escapeHtml(b[0]) + '</span></span>' +
+                  '<span class="ev-live" style="--c:' + b[1] + '" title="' + escapeHtml(b[2] + (r.check_note ? '. ' + r.check_note : '')) + '">' + escapeHtml(b[0]) + '</span>' +
+                  (pirPurgeOf(r.link) ? '<span class="ev-live" style="--c:#7c3aed" title="The channel deletes its own posts on a timer. Report the whole channel; the notice says so.">Deletes posts every ' + escapeHtml(pirTtlWords(pirPurgeOf(r.link))) + '</span>'
+                    : /^Post deleted/.test(r.check_note || '') ? '<span class="ev-live" style="--c:#7c3aed" title="The post is gone but Telegram did not remove it, and the channel is still up.">Post deleted, channel up</span>' : '') + '</span>' +
                 '</div></li>';
               }).join('') + '</ul></div>' : '') + '</section>';
         }).join('') + '</div>' : '<div class="field-hint">Nothing to report again.</div>', !nAct);
@@ -11188,7 +11256,13 @@
         var secs = rows.map(function (r) {
           var sec = pirNewSection();
           sec.name = r.channel_name || '';
-          if (r.kind === 'message' || /^https:\/\/t\.me\/c\/\d+\/\d+$/.test(r.link)) { sec.scope = 'messages'; sec.messages = r.link; sec.link = r.link.replace(/\/\d+$/, ''); }
+          if (r.kind === 'message' || /^https:\/\/t\.me\/c\/\d+\/\d+$/.test(r.link)) {
+            sec.messages = r.link; sec.link = r.link.replace(/\/\d+$/, '');
+            // The post is gone (the channel deleted it) but the channel isn't:
+            // a channel with a delete timer is reported as a channel (the
+            // notice explains), any other one as a suspected channel.
+            sec.scope = pirPurgeOf(r.link) ? 'messages' : /^Post deleted/.test(r.check_note || '') ? 'suspected' : 'messages';
+          }
           else { sec.link = r.link; sec.scope = r.scope === 'suspected' ? 'suspected' : 'whole'; }
           if (r.subscribers) sec.subs = String(r.subscribers);
           return sec;
@@ -11888,7 +11962,7 @@
       return '<button type="button" class="pir-today-item' + (x[2] ? ' hot' : '') + '" data-pirgo="' + x[0] + '">' + escapeHtml(x[1]) + ' ›</button>';
     }).join('') + '</div>' +
       renderPirScanCtl() +
-      '<div class="pir-today-meta" title="Scans and checks run only when you start them.">Last scan ' + (lastRun ? (function (d) { return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; })(Math.floor((Date.now() - Date.parse(lastRun)) / 86400000)) : 'never') +
+      '<div class="pir-today-meta" title="Scans run only when you start them. By themselves: the morning re-check of reported links, and a twice-a-day read of channels that delete their posts (Settings).">Last scan ' + (lastRun ? (function (d) { return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; })(Math.floor((Date.now() - Date.parse(lastRun)) / 86400000)) : 'never') +
       ' · links checked ' + (lastCheck ? escapeHtml(pirFmtDate(new Date(lastCheck).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))) : 'never') + '</div></div>';
   }
   // "Run a scan" (2026-12-15): starts the scanner on GitHub through team-piracy-scan.js.
@@ -11896,8 +11970,12 @@
     var p = state.piracy, sc = p.scan || {};
     if (!sc.loaded) return '';
     var d = sc.data || {}, run = (d.runs || [])[0], active = run && run.status !== 'completed';
+    // The twice-a-day quick read (scheduled, 2026-12-17) isn't a scan: below,
+    // the last scan is the last run started by hand.
+    if (!active) run = (d.runs || []).filter(function (r) { return r.event !== 'schedule'; })[0];
     var state_ = '';
-    if (active) state_ = 'Scan ' + (run.status === 'queued' ? 'queued' : 'running') + ' on GitHub since ' + escapeHtml(fmtIstDateTime(run.created_at)) + '. New finds show here when it ends (20 to 45 min).';
+    if (active && run.event === 'schedule') state_ = 'Quick read of channels that delete their posts, running on GitHub since ' + escapeHtml(fmtIstDateTime(run.created_at)) + ' (a few minutes). A scan can start after it.';
+    else if (active) state_ = 'Scan ' + (run.status === 'queued' ? 'queued' : 'running') + ' on GitHub since ' + escapeHtml(fmtIstDateTime(run.created_at)) + '. New finds show here when it ends (20 to 45 min).';
     else if (d.lock) state_ = 'A scan is running on ' + escapeHtml(d.lock.by) + ' since ' + escapeHtml(fmtIstDateTime(d.lock.at)) + '.';
     else if (run && run.event === 'workflow_dispatch') {
       var scanned = d.lastScan && d.lastScan.ran_at && Date.parse(d.lastScan.ran_at) >= Date.parse(run.created_at);
@@ -11909,7 +11987,7 @@
     // manual button"): when the GitHub connection isn't set up, the button
     // opens the steps instead of hiding.
     var btn = '<button type="button" class="btn btn-primary" id="pir-scan-run"' + (d.configured && (active || d.lock || sc.starting) ? ' disabled' : '') + ' aria-expanded="' + !!sc.help + '">' +
-      (sc.starting ? 'Starting…' : active ? 'Scan running…' : 'Scan for pirated content') + '</button>';
+      (sc.starting ? 'Starting…' : active ? (run.event === 'schedule' ? 'Quick read running…' : 'Scan running…') : 'Scan for pirated content') + '</button>';
     var help = !d.configured && sc.help ? '<div class="pir-scan-help">' +
       '<b>This button isn\'t connected to the scanner yet.</b> Until it is, run a scan on the Mac:' +
       '<ol><li>Open the <code>piracy-scanner</code> folder in the TAAI project.</li><li>Double-click <code>run-scanner.command</code>. It takes 20 to 45 minutes.</li><li>When it says "Done", come back here: new finds show under Review.</li></ol>' +

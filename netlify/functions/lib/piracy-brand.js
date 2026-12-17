@@ -29,8 +29,9 @@ export function cleanBrand(input) {
   for (const k of BRAND_TEXT_FIELDS) if (typeof input[k] === 'string') out[k] = input[k].trim().slice(0, k === 'works' || k === 'about' || k === 'address' ? 600 : 200);
   for (const k of BRAND_LIST_FIELDS) if (input[k] !== undefined) out[k] = cleanList(input[k]);
   if (input.courses !== undefined) out.courses = cleanCourses(input.courses);
-  // Automatic jobs (2026-12-17): only the daily re-check of reported links so far.
-  if (input.auto && typeof input.auto === 'object') out.auto = { recheck: input.auto.recheck !== false };
+  // Automatic jobs (2026-12-17): the daily re-check of reported links, and the
+  // twice-a-day read of channels that delete their own posts.
+  if (input.auto && typeof input.auto === 'object') out.auto = { recheck: input.auto.recheck !== false, purging: input.auto.purging !== false };
   if (out.own_channels) out.own_channels = out.own_channels.map(x => x.replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '').toLowerCase());
   return out;
 }

@@ -68,6 +68,7 @@ export async function verifyPiracyLinks(supabase, ids, { budgetMs = 8000, concur
       }
       if (!row.channel_tg_id && known && verdict === 'same') patchId = known;
     }
+    if (base.postGone && status === 'up') note = 'Post deleted, but the channel is still up. ' + note;
     const patch = { status, check_note: note, checked_at: new Date().toISOString() };
     if (base.subscribers != null && status === 'up') patch.subscribers = base.subscribers;
     if (verdict === 'same' && base.title) patch.expected_title = base.title;

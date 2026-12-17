@@ -3,7 +3,10 @@
 // they show in /team > Piracy > Evidence next to the hand-made screenshots and
 // go into case packs. Run after the scanner:
 //
-//   node --env-file=.env scripts/capture-piracy-evidence.mjs [--limit=60] [--dry]
+//   node --env-file=.env scripts/capture-piracy-evidence.mjs [--limit=60] [--dry] [--purging]
+//
+// Posts of channels that delete their own posts on a timer come first
+// (--purging: only those; the scheduled GitHub scan runs it right after).
 //
 // For each saved post not captured yet:
 // - a PNG of the post as Telegram's own public page shows it, with a banner
@@ -52,6 +55,7 @@ const DRY = process.argv.includes('--dry');
 const LIMIT = Number((process.argv.find(a => a.startsWith('--limit=')) || '').split('=')[1]) || 60;
 const TG_LOGIN = process.argv.includes('--tg-login');
 const REDO_PRIVATE = process.argv.includes('--redo-private');
+const PURGING = process.argv.includes('--purging');   // only posts of channels that delete their posts (2026-12-17)
 const TGWEB_PROFILE = process.env.TGWEB_PROFILE || path.join(os.homedir(), '.taai-tgweb-profile');
 const BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const DRY_DIR = path.join(os.tmpdir(), 'taai-capture-preview');
@@ -73,15 +77,27 @@ if (!DRY && !driveConfigured()) {
 const s = getSupabase();
 let todo = [], queue = [];
 {
-  const { data, error } = await s.from('piracy_captures').select('*').is('screenshot_path', null)
-    .order('captured_at', { ascending: true }).limit(LIMIT);
-  if (error) console.warn('piracy_captures:', error.message, '(run its SQL in supabase/schema.sql)');
-  else todo = data;
+  // Channels that delete their own posts go first, newest post first (2026-12-17):
+  // their posts disappear within a day, so they can't wait behind a backlog.
+  // --purging (the scheduled GitHub run) takes only those.
+  const pw = await s.from('piracy_watch').select('link').gt('auto_delete_s', 0).lte('auto_delete_s', 7 * 86400).limit(500);
+  const purgeLinks = pw.error ? [] : (pw.data || []).map(r => r.link).filter(Boolean);
+  if (purgeLinks.length) {
+    const { data: pc } = await s.from('piracy_captures').select('*').is('screenshot_path', null).in('channel_link', purgeLinks)
+      .order('posted_at', { ascending: false }).limit(LIMIT);
+    todo = pc || [];
+  }
+  if (!PURGING) {
+    const { data, error } = await s.from('piracy_captures').select('*').is('screenshot_path', null)
+      .order('captured_at', { ascending: true }).limit(LIMIT);
+    if (error) console.warn('piracy_captures:', error.message, '(run its SQL in supabase/schema.sql)');
+    else { const have = new Set(todo.map(c => c.post_link)); todo = todo.concat((data || []).filter(c => !have.has(c.post_link))).slice(0, Math.max(LIMIT, todo.length)); }
+  }
   if (REDO_PRIVATE && fs.existsSync(TGWEB_PROFILE)) {
     const { data: pv } = await s.from('piracy_captures').select('*').in('screenshot_path', ['private', 'gone']).order('captured_at', { ascending: true }).limit(LIMIT);
     todo = todo.concat((pv || []).map(c => Object.assign(c, { _redo: true })));
   }
-  const q = await s.from('piracy_capture_queue').select('*').is('done_at', null).order('requested_at', { ascending: true }).limit(LIMIT);
+  const q = PURGING ? { data: [] } : await s.from('piracy_capture_queue').select('*').is('done_at', null).order('requested_at', { ascending: true }).limit(LIMIT);
   if (q.error) console.warn('piracy_capture_queue:', q.error.message, '(run its SQL in supabase/schema.sql)');
   else queue = q.data;
 }
@@ -273,7 +289,8 @@ try {
       if (chk.status === 'removed') result = 'gone';
       else if (chk.status === 'up' || chk.status === 'moved') {
         try {
-          const url = type === 'message' ? q.link + '?embed=1&mode=tme' : q.link;
+          // A post the channel deleted itself: the channel page is the proof (2026-12-17).
+          const url = chk.postGone ? q.link.replace(/\/\d+\/?$/, '') : type === 'message' ? q.link + '?embed=1&mode=tme' : q.link;
           await gotoRetry(page, url);
           const days = q.report_date ? Math.floor((Date.parse(day) - Date.parse(q.report_date)) / 86400000) : null;
           const lines = ['Captured ' + ist(new Date()) + ' by TAAI from ' + q.link];

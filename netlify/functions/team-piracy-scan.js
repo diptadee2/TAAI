@@ -54,7 +54,10 @@ export async function handler(event, context) {
   if (event.httpMethod === 'GET') {
     const [lock, last] = await Promise.all([
       readLock(supabase),
-      supabase.from('piracy_scan_runs').select('ran_at, candidates, duration_s').order('ran_at', { ascending: false }).limit(1).maybeSingle(),
+      // The latest real scan, not the twice-a-day quick read (2026-12-17).
+      supabase.from('piracy_scan_runs').select('ran_at, candidates, duration_s, quick:report->purging->only').order('ran_at', { ascending: false }).limit(6)
+        .then(r => r.error ? supabase.from('piracy_scan_runs').select('ran_at, candidates, duration_s').order('ran_at', { ascending: false }).limit(1) : r)
+        .then(r => ({ data: (r.data || []).find(x => x.quick !== true) || null, error: r.error })),
     ]);
     let list = [], ghError = null;
     if (configured) { try { list = await runs(); } catch (e) { ghError = e.message; } }

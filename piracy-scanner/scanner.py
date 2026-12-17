@@ -147,6 +147,12 @@ WEAK_ASIDE_DAYS = 7        # weak finds still new after this many days (and seen
 MAX_POST_SEARCHES = 5      # "search public posts" per run (the account gets 10 free a day; leave 5 for manual use)
 REVERSE_POST_SEARCHES = 2  # of those, kept for reverse searches: where a known pirate's username or invite link was posted
 REVERSE_TARGETS = 2        # known pirates reverse-searched per run (rotates: random among those still up)
+# Channels that delete their own posts on a timer (2026-12-17): Telegram's
+# auto-delete (ttl_period). Up to a week counts as "purging": read on every
+# run, and PIRACY_MODE=purging (the scheduled GitHub run, twice a day) reads
+# only them, so each post is saved as evidence before it disappears.
+PURGE_MAX_S = 7 * 86400
+PURGING_ONLY = os.environ.get("PIRACY_MODE") == "purging" or "--purging" in sys.argv
 
 # Used when /team has no search terms saved (site_settings.piracy_terms).
 DEFAULT_TERMS = []        # brand profile "search_terms"
@@ -702,6 +708,7 @@ MAX_PREVIEW_FETCHES = 1200   # web pages read per run
 PREVIEW_PAUSE = (0.3, 0.8)
 PREVIEW = {"fetches": 0, "channels": 0, "saved": 0, "off": 0}
 REVERSE = {"targets": [], "searches": 0, "posted_in": 0}   # reverse searches this run
+PURGE = {"channels": 0, "posts": 0}   # channels with an auto-delete timer read this run, their posts saved
 POST_RE = re.compile(r'data-post="([A-Za-z0-9_]{4,32})/(\d+)"')
 
 
@@ -841,13 +848,19 @@ class Supabase:
         if not rows:
             return
         pref = "resolution=ignore-duplicates,return=minimal" if keep_first else "resolution=merge-duplicates,return=minimal"
+        # PostgREST wants the same keys in every row of one request: send rows
+        # grouped by their keys (a row read back with * has more than a new one).
+        groups = {}
+        for row in rows:
+            groups.setdefault(tuple(sorted(row)), []).append(row)
         try:
-            for i in range(0, len(rows), 200):
-                r = self.http.post("/" + table, params={"on_conflict": conflict}, content=json.dumps(rows[i:i + 200], default=str),
-                                   headers={"Prefer": pref})
-                if r.status_code >= 300:
-                    print(f"{table} not saved ({r.status_code}): run its SQL in supabase/schema.sql")
-                    return
+            for group in groups.values():
+                for i in range(0, len(group), 200):
+                    r = self.http.post("/" + table, params={"on_conflict": conflict}, content=json.dumps(group[i:i + 200], default=str),
+                                       headers={"Prefer": pref})
+                    if r.status_code >= 300:
+                        print(f"{table} not saved ({r.status_code}): run its SQL in supabase/schema.sql")
+                        return
         except Exception as e:
             print(f"{table} not saved:", type(e).__name__)
 
@@ -918,6 +931,12 @@ class Supabase:
                 self.patch("site_settings", {"id": "main"}, {"piracy_scan_lock": None})
         except Exception:
             pass
+
+    def has_column(self, table, col):
+        try:
+            return self.http.get("/" + table, params={"select": col, "limit": "1"}).status_code == 200
+        except Exception:
+            return False
 
     def has_table(self, table):
         try:
@@ -1114,7 +1133,19 @@ LOCK_HOURS = 3
 LOCK = {"db": None, "token": None}
 
 
-RUN_OK = {"done": False, "why": None}   # how the run ended, for scan_health()
+RUN_OK = {"done": False, "why": None, "skip": False}   # how the run ended, for scan_health()
+
+
+def ttl_words(s):
+    """86400 -> '1 day', 3600 -> 'hour'."""
+    s = int(s or 0)
+    if s and s % 86400 == 0:
+        d = s // 86400
+        return "day" if d == 1 else ("week" if d == 7 else f"{d} days")
+    if s and s % 3600 == 0:
+        h = s // 3600
+        return "hour" if h == 1 else f"{h} hours"
+    return f"{max(1, s // 60)} minutes"
 
 
 async def scan():
@@ -1125,9 +1156,15 @@ async def scan():
     if not (API_ID and API_HASH and SUPABASE_URL and SUPABASE_KEY):
         sys.exit("Missing or wrong values in .env: fill in TG_API_ID (numbers only), TG_API_HASH, TG_PHONE, SUPABASE_URL and SUPABASE_SERVICE_KEY.")
     db = Supabase()
+    if PURGING_ONLY and ((db.brand() or {}).get("auto") or {}).get("purging") is False:
+        print("Reading channels that delete their posts is switched off in /team > Piracy > Settings; nothing to do.")
+        RUN_OK["skip"] = True
+        return
     token, busy = db.take_lock("github" if os.environ.get("GITHUB_ACTIONS") else "this computer")
     if busy:
         print(f"Another scan is already running (started on {busy.get('by')} at {busy.get('at')}); not starting a second one.")
+        if PURGING_ONLY:
+            RUN_OK["skip"] = True   # the running scan reads them too
         return
     LOCK["db"], LOCK["token"] = db, token
     apply_brand(db.brand())
@@ -1142,7 +1179,7 @@ async def scan():
         client = TelegramClient(os.path.join(HERE, os.environ.get("TG_SESSION_FILE", "taai-scanner")), API_ID, API_HASH)
         await client.start(phone=PHONE)
     started = time.time()
-    print(f"scan started for {B}, {len(terms)} terms")
+    print(f"scan started for {B}, {len(terms)} terms" + (" (only channels that delete their posts)" if PURGING_ONLY else ""))
 
     queue = []            # (entity, depth, via)
     seen_ids = set()
@@ -1220,6 +1257,11 @@ async def scan():
     watch = {r["key"]: r for r in watch_rows}
     watch_by_tg = {str(r["tg_id"]): r for r in watch_rows if r.get("tg_id")}
     watch_by_name = {(r.get("username") or "").lower(): r for r in watch_rows if r.get("username")}
+    ttl_watch_ok = watch_ok and db.has_column("piracy_watch", "auto_delete_s")
+    ttl_node_ok = db.has_column("piracy_nodes", "auto_delete_s")
+    if not ttl_watch_ok:
+        print("auto-delete timers not saved: run the auto_delete_s SQL at the end of supabase/schema.sql")
+    purges = lambda w: bool(w) and 0 < (w.get("auto_delete_s") or 0) <= PURGE_MAX_S and w.get("status") != "paused"
     hold_nets = {nid for nid, n in net_state.items() if n.get("state") == "investigating"}
     live_nets = {nid for nid, n in net_state.items() if n.get("state") != "closed"}
 
@@ -1383,6 +1425,7 @@ async def scan():
         link_up(canon(e["src"]), canon(e["dst"]), e["kind"])
     thumbs = []               # (message, channel key, post link) to read credits from
     captures = {}             # post link -> saved post (evidence)
+    purge_keys = set()        # channels read this run that delete their posts
     requests = {}             # (channel key, post id) -> a request for our course, counted without names
     clouds = {}               # cloud link -> row
     admin_groups = 0
@@ -1433,6 +1476,8 @@ async def scan():
     def enqueue(ch, depth, via):
         if not isinstance(ch, types.Channel) or ch.id in seen_ids:
             return
+        if PURGING_ONLY and depth > 0:
+            return
         if (getattr(ch, "username", None) or "").lower() in OWN_USERNAMES:
             seen_ids.add(ch.id)
             return
@@ -1457,6 +1502,8 @@ async def scan():
             return
         if name.lower().endswith("bot"):
             return  # a bot: known by its name, no lookup needed
+        if PURGING_ONLY:
+            return
         if resolves >= MAX_RESOLVES:
             return
         resolves += 1
@@ -1475,7 +1522,7 @@ async def scan():
 
     try:
         # 1. Name search
-        for term in terms:
+        for term in ([] if PURGING_ONLY else terms):
             res = await call(client, functions.contacts.SearchRequest(q=term, limit=50))
             chats = [c for c in (res.chats if res else []) if isinstance(c, types.Channel)]
             term_stats[term]["name"] += len(chats)
@@ -1496,7 +1543,7 @@ async def scan():
             elif k.startswith("invite:") and st & {"up", "reported", "unchecked"}:
                 rev_targets.append((k, k[7:]))
         random.shuffle(rev_targets)
-        rev_targets = rev_targets[:REVERSE_TARGETS]
+        rev_targets = [] if PURGING_ONLY else rev_targets[:REVERSE_TARGETS]
         term_budget = MAX_POST_SEARCHES - (min(REVERSE_POST_SEARCHES, len(rev_targets)) if rev_targets else 0)
         REVERSE.update({"targets": [q for _, q in rev_targets]})
 
@@ -1504,7 +1551,7 @@ async def scan():
         # posts", 2025). Finds sale/promo posts in channels whose name has nothing
         # to do with TAAI. Every account gets a few free searches a day; Telegram
         # Premium gets more. Only free searches are used: it never pays Stars.
-        for term in terms:
+        for term in ([] if PURGING_ONLY else terms):
             if post_searches >= term_budget:
                 break
             try:
@@ -1597,6 +1644,8 @@ async def scan():
             if id(wrow) not in planned and (wrow.get("kind") or "") != "invite" and (wrow.get("tg_id") or wrow.get("username")):
                 plan.append((None, wrow))
         due = []
+        if PURGING_ONLY:
+            plan = [(k, w) for k, w in plan if purges(w)]
         for k, wrow in plan:
             if wrow and wrow.get("status") == "paused":
                 continue
@@ -1607,7 +1656,9 @@ async def scan():
                 continue
             pr = priority_of(nk, wrow)
             nd = parse_ts(wrow.get("next_due_at")) if wrow else None
-            if nd and nd > now_dt:
+            if purges(wrow) and wrow.get("status") == "active":
+                pr, nd = "high", None   # deletes its posts: read on every run
+            elif nd and nd > now_dt:
                 continue
             if not wrow and nk.startswith("u:") and recently_blocked(nk[2:]):
                 continue
@@ -1622,6 +1673,8 @@ async def scan():
             watch_done += 1
             late = (now_dt - nd).days if nd.year > 2000 else None
             via = f"watch list ({pr}" + (f", due {late} day{'s' if late != 1 else ''} ago)" if late else ", due)" if late == 0 else ", first read)")
+            if purges(wrow):
+                via = "watch list (deletes its posts)"
             name = (wrow or {}).get("username") or (nk[2:] if nk.startswith("u:") else None)
             ent, gone = None, False
             if name:
@@ -1658,7 +1711,7 @@ async def scan():
         # Then a different part of the other known channels each day; leaves
         # lookups for the frontier and for following links found while reading.
         watched_names = {nk[2:] for _, _, nk, _, _ in due if nk.startswith("u:")} | {k[2:] for k, _ in plan if k}
-        known = sorted(n for n in db.known_usernames() if not recently_blocked(n) and n.lower() not in watched_names)
+        known = [] if PURGING_ONLY else sorted(n for n in db.known_usernames() if not recently_blocked(n) and n.lower() not in watched_names)
         random.shuffle(known)
         for name in known[:max(0, budget - watch_done)]:
             await resolve(name, 0, "already in the log")
@@ -1681,7 +1734,7 @@ async def scan():
             if hits:
                 frontier.append((-hits, k))
         frontier.sort()
-        for _, k in frontier[:MAX_FRONTIER]:
+        for _, k in ([] if PURGING_ONLY else frontier[:MAX_FRONTIER]):
             await resolve(k[2:], 1, "linked with known pirates")
 
         # 2 + 3. Read posts, follow the trail
@@ -1699,13 +1752,16 @@ async def scan():
             deep_now = False
             reasons, score, samples, files = [], 0, [], []
             about, subs = "", getattr(ch, "participants_count", None)
+            ttl, full_ok = None, False
             linked = None
             hub = False
             try:
                 full = await call(client, functions.channels.GetFullChannelRequest(ch))
                 if full:
+                    full_ok = True
                     about = full.full_chat.about or ""
                     subs = full.full_chat.participants_count or subs
+                    ttl = getattr(full.full_chat, "ttl_period", None)
                     lid = getattr(full.full_chat, "linked_chat_id", None)
                     if lid:
                         linked = next((c for c in full.chats if getattr(c, "id", None) == lid), None)
@@ -1974,8 +2030,18 @@ async def scan():
                 score += min(6, 3 * len(shared))
                 shown = ", ".join(("@" + x[2:]) if x.startswith("u:") else x for x in shared[:4])
                 reasons.append(f"Same uploader as known pirate channel{'s' if len(shared) > 1 else ''}: {shown}")
+            # Auto-delete timer: the channel's own setting, else the posts'.
+            if not ttl:
+                ttl = next((m.ttl_period for m in msgs if getattr(m, "ttl_period", None)), None)
+            purging = bool(ttl) and ttl <= PURGE_MAX_S
+            if purging:
+                PURGE["channels"] += 1
+                purge_keys.add(me)
+                if taai_score > 0 or me in pirates:
+                    reasons.insert(0, "Deletes its posts every " + ttl_words(ttl))
+            ttl_col = {"auto_delete_s": ttl or 0} if ttl_node_ok and (full_ok or ttl) else {}
             note_node(me, tg_id=str(ch.id), username=uname, title=title, kind="channel" if ch.broadcast else "group",
-                      subscribers=subs, restricted=False, score=taai_score, reasons=list(dict.fromkeys(reasons))[:8], read_at=now_iso)
+                      subscribers=subs, restricted=False, score=taai_score, reasons=list(dict.fromkeys(reasons))[:8], read_at=now_iso, **ttl_col)
 
             # Admins of suspect groups, and who they are (bio links, personal
             # channel, channels named after them). Broadcast channels hide their
@@ -2149,6 +2215,8 @@ async def scan():
                     quiet = 0 if brand_posts else ((wrow or {}).get("quiet_reads") or 0) + 1
                     if wrow and (wrow.get("quiet_reads") or 0) < 3 <= quiet:
                         pr = priority_of(me, {"quiet_reads": quiet})
+                    if purging and pr != "low":
+                        pr = "high"
                     wk = (wrow or {}).get("key") or ("tg:" + str(ch.id))
                     watch_upd[wk] = {
                         "key": wk, "link": link, "title": title, "username": uname, "tg_id": str(ch.id),
@@ -2162,6 +2230,8 @@ async def scan():
                         "last_about": (about or "")[:1000], "last_admins": admins_now if admins_now is not None else (wrow or {}).get("last_admins"),
                         "quiet_reads": quiet, "last_new_posts": new_posts, "last_brand_posts": brand_posts,
                     }
+                    if ttl_watch_ok and (full_ok or ttl):
+                        watch_upd[wk]["auto_delete_s"] = ttl or 0
                 rep_row(me, link=link, title=title, via=via, depth=depth, outcome=outcome, note=note,
                         score=score if outcome == "find" else (taai_score or None), new_posts=new_posts if wrow else None,
                         posts=len(uniq), brand_posts=brand_posts or None, payments=pays_here or None,
@@ -2191,6 +2261,8 @@ async def scan():
                 watched_inv.append((h, "watch list (private invite link)"))
         random.shuffle(watched_inv)
         peek += watched_inv[:MAX_WATCH_INVITES]
+        if PURGING_ONLY:
+            peek = []
         for h, via in peek:
             ik = "invite:" + h
             wrow = watch.get(ik)
@@ -2286,10 +2358,10 @@ async def scan():
         RUN_OK["done"] = True
         db.save_run({
             "duration_s": int(time.time() - started), "candidates": len(found), "lookups": resolves,
-            "post_searches": post_searches, "term_stats": term_stats,
+            "post_searches": post_searches, "term_stats": {} if PURGING_ONLY else term_stats,
             "report": {"v": 1, "brand": B, "channels": rows[:400], "unread": unread, "unread_count": len(queue), "stop": stop_reason,
                        "calls": CALLS["n"], "preview": dict(PREVIEW), "deep_reads": deep_reads,
-                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "reverse": dict(REVERSE), "network": {"nodes": len(nodes), "edges": len(edges)},
+                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "reverse": dict(REVERSE), "purging": dict(PURGE, posts=sum(1 for c in captures.values() if c.get("channel_key") in purge_keys), only=PURGING_ONLY), "network": {"nodes": len(nodes), "edges": len(edges)},
                        **radar},
         })
         await client.disconnect()
@@ -2308,7 +2380,7 @@ def scan_health(ok, why=None):
     by = "github" if os.environ.get("GITHUB_ACTIONS") else "this computer"
     why = re.sub(r"\+?\d[\d\s-]{8,}\d", "[number]", str(why or ""))[:300] or None   # never a phone number
     try:
-        Supabase().health("scan", {"ok": ok, "at": datetime.now(timezone.utc).isoformat(), "by": by, **({"why": why} if why else {})})
+        Supabase().health("purge" if PURGING_ONLY else "scan", {"ok": ok, "at": datetime.now(timezone.utc).isoformat(), "by": by, **({"why": why} if why else {})})
     except Exception:
         pass
 
@@ -2316,7 +2388,9 @@ def scan_health(ok, why=None):
 if __name__ == "__main__":
     try:
         asyncio.run(scan())
-        if RUN_OK["done"]:
+        if RUN_OK["skip"]:
+            pass
+        elif RUN_OK["done"]:
             scan_health(True)
         elif RUN_OK["why"]:
             scan_health(False, RUN_OK["why"])

@@ -1,4 +1,4 @@
-# Telegram piracy scan (2026-11-12), manual only since 2026-12-14. Runs piracy-scanner/scanner.py on
+# Telegram piracy scan (2026-11-12). Runs piracy-scanner/scanner.py on
 # GitHub's machines (free), so no server is needed. Finds go to Supabase and
 # show in /team > Piracy > Found. Needs these repository secrets:
 # TG_API_ID, TG_API_HASH, TG_SESSION (from piracy-scanner/login.py),
@@ -6,10 +6,17 @@
 # prints channel names or links in the log.
 name: Piracy scanner
 
-# Manual only (2026-12-14): no daily schedule. Started from /team > Piracy
-# ("Run a scan", 2026-12-15) or the "Run workflow" button on GitHub.
+# Full scans are manual only (2026-12-14): started from /team > Piracy ("Run a
+# scan", 2026-12-15) or the "Run workflow" button on GitHub.
+# Twice a day (2026-12-17) a quick run reads ONLY the pirate channels that
+# delete their own posts on a timer (PIRACY_MODE=purging: no searching), so
+# each post is saved as evidence before it disappears. Off switch: /team >
+# Piracy > Settings ("Read channels that delete their posts").
 on:
   workflow_dispatch: {}
+  schedule:
+    - cron: '0 3 * * *'    # 08:30 IST
+    - cron: '0 15 * * *'   # 20:30 IST
 
 # Never two scans at once on GitHub; the scanner's own lock also covers a scan
 # running on a computer at the same time.
@@ -23,10 +30,25 @@ jobs:
     if: github.repository == 'taai2025/TAAI'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      PIRACY_MODE: ${{ github.event_name == 'schedule' && 'purging' || '' }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      # Optional: screenshots of saved posts into Google Drive right after a
+      # quick run (scripts/capture-piracy-evidence.mjs --purging). Skipped if unset.
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      GDRIVE_REFRESH_TOKEN: ${{ secrets.GDRIVE_REFRESH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: piracy-scanner
+          sparse-checkout: |
+            piracy-scanner
+            scripts
+            netlify/functions/lib
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -36,7 +58,11 @@ jobs:
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
           TG_SESSION: ${{ secrets.TG_SESSION }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           # Optional: reads credits on video thumbnails (Claude Haiku). Skipped if unset.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Screenshots of posts from channels that delete their posts
+        if: ${{ env.PIRACY_MODE == 'purging' && env.GDRIVE_REFRESH_TOKEN != '' }}
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node scripts/capture-piracy-evidence.mjs --purging --limit=60

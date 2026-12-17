@@ -188,6 +188,7 @@
   "UCqvokBUp6g-0NEt9TIsO2_A"
  ],
  "auto": {
-  "recheck": true
+  "recheck": true,
+  "purging": true
  }
 }
