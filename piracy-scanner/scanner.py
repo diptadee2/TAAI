@@ -1426,6 +1426,11 @@ async def scan():
     thumbs = []               # (message, channel key, post link) to read credits from
     captures = {}             # post link -> saved post (evidence)
     purge_keys = set()        # channels read this run that delete their posts
+    others = {}               # (brand key, channel key) -> other brand's course seen in a pirate channel
+    brand_pats = {}
+    oc_ok = db.has_table("piracy_other_courses")
+    old_oc = {(r["brand_key"], r["channel_key"]): r for r in db.all_rows(
+        "piracy_other_courses", "brand_key,channel_key,posts,samples,first_seen_at,last_post_at")} if oc_ok else {}
     requests = {}             # (channel key, post id) -> a request for our course, counted without names
     clouds = {}               # cloud link -> row
     admin_groups = 0
@@ -2123,6 +2128,32 @@ async def scan():
                     }
                     rec["record_sha256"] = hashlib.sha256(json.dumps(rec, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
                     captures.setdefault(post, rec)
+            # Other courses in pirate channels (2026-12-17): which other coaching
+            # brands' courses a pirate channel carries, kept for reference;
+            # nothing is reported for them. Only channels that
+            # pirate: a brand's own channel posting its own course is not piracy.
+            if oc_ok and me not in cleared and (me in pirates or hub or taai_score >= TAAI_MIN):
+                for m in uniq.values():
+                    fname = (m.file.name if m.file and m.file.name else "") or ""
+                    blob = norm((m.message or "") + " " + fname)
+                    for b in OTHER_BRANDS:
+                        pat = brand_pats.get(b) or brand_pats.setdefault(b, re.compile(r"(?<![a-z0-9])" + re.escape(b) + r"(?![a-z0-9])"))
+                        if not b or not pat.search(blob):
+                            continue
+                        bk = re.sub(r"[^a-z0-9]", "", b)
+                        row = others.setdefault((bk, me), {"brand_key": bk, "brand_label": b, "channel_key": me, "channel_link": link,
+                                                           "channel_title": title, "subscribers": subs, "posts": 0, "samples": [],
+                                                           "last_post_at": None, "_ids": set(), "_incr": incremental})
+                        if m.id in row["_ids"]:
+                            continue
+                        row["_ids"].add(m.id)
+                        row["posts"] += 1
+                        smp = (fname or (m.message or "").strip().split("\n")[0])[:120]
+                        if smp and smp not in row["samples"] and len(row["samples"]) < 8:
+                            row["samples"].append(smp)
+                        d = m.date.isoformat() if m.date else None
+                        if d and (not row["last_post_at"] or d > row["last_post_at"]):
+                            row["last_post_at"] = d
             cloud_src = uniq.values() if (taai_score >= TAAI_MIN or me in pirates) and me not in cleared else sample_msgs
             for m in cloud_src:
                 for url, host in cloud_links_in(m):
@@ -2329,6 +2360,20 @@ async def scan():
         db.save_rows("piracy_captures", list(captures.values()), "post_link", keep_first=True)
         db.save_rows("piracy_cloud_links", list(clouds.values()), "url")
         db.save_rows("piracy_requests", list(requests.values()), "channel_key,msg_id", keep_first=True)
+        oc_rows = []
+        for (bk, ck), r in others.items():
+            o = old_oc.get((bk, ck)) or {}
+            last = [x for x in (o.get("last_post_at"), r["last_post_at"]) if x]
+            oc_rows.append({
+                "brand_key": bk, "brand_label": r["brand_label"], "channel_key": ck, "channel_link": r["channel_link"],
+                "channel_title": r["channel_title"], "subscribers": r["subscribers"],
+                # Incremental reads see only new posts: add them; a full read recounts.
+                "posts": ((o.get("posts") or 0) + r["posts"]) if r["_incr"] else max(o.get("posts") or 0, r["posts"]),
+                "samples": list(dict.fromkeys(r["samples"] + (o.get("samples") or [])))[:8],
+                "first_seen_at": o.get("first_seen_at") or now_iso, "last_seen_at": now_iso,
+                "last_post_at": max(last) if last else None, "seen_by": re.sub(r"[^a-z0-9]", "", B.lower()),
+            })
+        db.save_rows("piracy_other_courses", oc_rows, "brand_key,channel_key")
         for row in found.values():
             for t in row.get("matched_terms") or []:
                 if t in term_stats:
@@ -2361,7 +2406,7 @@ async def scan():
             "post_searches": post_searches, "term_stats": {} if PURGING_ONLY else term_stats,
             "report": {"v": 1, "brand": B, "channels": rows[:400], "unread": unread, "unread_count": len(queue), "stop": stop_reason,
                        "calls": CALLS["n"], "preview": dict(PREVIEW), "deep_reads": deep_reads,
-                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "reverse": dict(REVERSE), "purging": dict(PURGE, posts=sum(1 for c in captures.values() if c.get("channel_key") in purge_keys), only=PURGING_ONLY), "network": {"nodes": len(nodes), "edges": len(edges)},
+                       "captures": len(captures), "clouds": len(clouds), "pictures": dict(PICS), "reverse": dict(REVERSE), "other_courses": {"brands": len({k[0] for k in others}), "channels": len({k[1] for k in others})}, "purging": dict(PURGE, posts=sum(1 for c in captures.values() if c.get("channel_key") in purge_keys), only=PURGING_ONLY), "network": {"nodes": len(nodes), "edges": len(edges)},
                        **radar},
         })
         await client.disconnect()

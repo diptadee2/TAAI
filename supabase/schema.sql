@@ -2281,3 +2281,25 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_web_finds TO service_role;
 ALTER TABLE piracy_nodes ADD COLUMN IF NOT EXISTS auto_delete_s INTEGER;
 ALTER TABLE piracy_watch ADD COLUMN IF NOT EXISTS auto_delete_s INTEGER;
 CREATE INDEX IF NOT EXISTS piracy_watch_purging ON piracy_watch (auto_delete_s) WHERE auto_delete_s > 0;
+
+-- Other courses in pirate channels (2026-12-17): other coaching brands whose
+-- courses show up in channels that pirate ours. Kept for reference;
+-- nothing is reported for them. One row per
+-- brand per channel; seen_by = the brand whose scanner saw it.
+CREATE TABLE IF NOT EXISTS piracy_other_courses (
+  brand_key      TEXT NOT NULL,         -- brand name, lowercase letters and digits only
+  brand_label    TEXT,
+  channel_key    TEXT NOT NULL,         -- scanner node key (u:<username> | tg:<id>)
+  channel_link   TEXT,
+  channel_title  TEXT,
+  subscribers    INTEGER,
+  posts          INTEGER NOT NULL DEFAULT 0,
+  samples        JSONB NOT NULL DEFAULT '[]'::jsonb,   -- up to 8 file names / first lines
+  first_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_post_at   TIMESTAMPTZ,
+  seen_by        TEXT,
+  PRIMARY KEY (brand_key, channel_key)
+);
+ALTER TABLE piracy_other_courses ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_other_courses TO service_role;

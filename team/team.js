@@ -7333,6 +7333,7 @@
       p.cloudsReady = !!data.cloudsReady;
       p.web = data.web || []; p.webReady = !!data.webReady;
       p.purgers = data.purgers || [];
+      p.otherCourses = data.otherCourses || null;
       p.learned = data.learned || [];
       p.learnedReady = !!data.learnedReady;
       p.brand = data.brand || null;
@@ -10814,6 +10815,7 @@
       ['price_hints', 'Price words for your courses (e.g. 25k)', 'list', ''],
       ['own_channels', 'Your own Telegram usernames (never flagged)', 'list', ''],
       ['own_youtube', 'Your own YouTube channel IDs (never flagged by Search YouTube)', 'list', 'UC...'],
+      ['own_links', 'Your own web pages and app links (never flagged by Search the web)', 'list', 'https://...'],
       ['other_brands', 'Other coaching brands (a chat sharing several is a piracy hub)', 'list', ''],
     ]],
   ];
@@ -11652,7 +11654,25 @@
         return '<li><a href="' + escapeHtml(r.link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.channel_name || r.link.replace('https://', '')) + '</a> · ' + pirDaysBetween(r.first_reported_on || r.last_reported_on, today) + ' days since first report' + (r.times_reported > 1 ? ', reported ' + r.times_reported + ' times' : '') + '</li>';
       }).join('') + '</ul><button type="button" class="btn btn-small" data-pirgo="stillup">Open Still up ›</button>' : '') +
       '<div class="field-hint" style="margin-top:14px;">' + again.length + ' link' + (again.length === 1 ? ' was' : 's were') + ' reported more than once; ' + again.filter(function (r) { return r.status === 'removed'; }).length + ' of those are now removed.</div>' +
-      renderPirRequests();
+      renderPirRequests() + renderPirOtherCourses();
+  }
+  // Other courses in pirate channels (2026-12-17): other coaching brands seen
+  // in the channels that pirate ours. Kept for reference; nothing is
+  // reported for them.
+  function renderPirOtherCourses() {
+    var p = state.piracy, list = p.otherCourses, head = '<h4 class="pir-group">Other courses in pirate channels</h4>';
+    if (list === null) return head + '<div class="field-hint">Shows after the piracy_other_courses SQL (end of supabase/schema.sql) is run and the next scan.</div>';
+    if (!list.length) return head + '<div class="field-hint">None seen yet. The scanner notes other coaching brands (Settings > other coaching brands) found in channels that pirate ' + escapeHtml(pirB().name) + '.</div>';
+    var cap = function (t) { return String(t || '').replace(/\b\w/g, function (x) { return x.toUpperCase(); }); };
+    var num = function (n) { return (n || 0).toLocaleString('en-IN'); };
+    return head + '<div class="field-hint" style="margin-bottom:8px;">' + list.length + ' other brand' + (list.length === 1 ? ' is' : 's are') + ' being pirated in the same channels. Kept for later; nothing is reported for them.</div>' +
+      '<details class="pir-sig"><summary>See them</summary>' + list.map(function (b) {
+        return '<details class="pir-more oc-brand"><summary><b>' + escapeHtml(cap(b.label)) + '</b> · ' + b.channels + ' channel' + (b.channels === 1 ? '' : 's') + ' · ' + num(b.posts) + ' post' + (b.posts === 1 ? '' : 's') + (b.reach ? ' · ' + num(b.reach) + ' members' : '') + '</summary>' +
+          '<ul class="pir-reasons">' + b.top.map(function (c) {
+            return '<li><a href="' + escapeHtml(c.link || '#') + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(c.title || c.link || '') + '</a>' + (c.subs ? ' · ' + num(c.subs) + ' members' : '') + ' · ' + num(c.posts) + ' post' + (c.posts === 1 ? '' : 's') +
+              (c.samples && c.samples.length ? '<div class="field-hint oc-samples">' + c.samples.map(escapeHtml).join(' · ') + '</div>' : '') + '</li>';
+          }).join('') + '</ul>' + (b.channels > b.top.length ? '<div class="field-hint">and ' + (b.channels - b.top.length) + ' more channel' + (b.channels - b.top.length === 1 ? '' : 's') + '</div>' : '') + '</details>';
+      }).join('') + '</details>';
   }
   // Students asking for our courses in pirate groups (2026-12-15): counts only.
   // Notices > Sent (2026-12-15): the notice register. One line per notice

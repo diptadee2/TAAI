@@ -13,7 +13,8 @@ export const EVIDENCE_BUCKET = 'piracy-evidence';
 // on the laptop); manifest.json and reports.csv stay in the bucket as the
 // index /team reads. A manifest entry with stored:'drive' has drive_id and
 // drive_link; supabase_copy:true means the old bucket copy still exists too.
-export const EVIDENCE_DRIVE_ROOT = 'TAAI Piracy Evidence';
+// Top Drive folder; another client's backend sets its own (2026-12-17).
+export const EVIDENCE_DRIVE_ROOT = process.env.PIRACY_DRIVE_ROOT || 'TAAI Piracy Evidence';
 // manifest.json in the bucket: the index of every evidence file.
 export async function readManifest(supabase) {
   const { data, error } = await supabase.storage.from(EVIDENCE_BUCKET).download('manifest.json');

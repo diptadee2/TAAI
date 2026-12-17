@@ -283,7 +283,7 @@ export async function piracyStatusEmbed(supabase, row) {
   if (moved.length) {
     parts.push('🔁 **Username now used by a different channel**\n' + cap(moved, 6).map(r => `• ${label(r)}`).join('\n'));
   }
-  parts.push('Full log and notice drafts: https://taai.live/team/ (Piracy tab)');
+  parts.push('Full log and notice drafts: ' + (process.env.PIRACY_CONSOLE_URL || 'https://taai.live/team/') + ' (Piracy tab)');
   let description = parts.join('\n\n');
   if (description.length > 4000) description = description.slice(0, 3990) + '…';
   return [{ title: row.title || '🛡️ Piracy takedown status', description, color: row.color ?? 0xef4444 }];
@@ -394,12 +394,12 @@ export function parseNoticeText(text) {
     if (!line) continue;
     const up = line.replace(/[:.]+$/, '').toUpperCase();
     if (/^INFRINGING CHANNEL$/.test(up)) { if (!sec || sec.scope) newSec(); sec.scope = 'whole'; mode = 'channel'; sawHeading = true; continue; }
-    if (/^SAMPLE INFRINGING MESSAGES?$/.test(up)) { if (!sec) newSec(); sec.scope = sec.scope || 'whole'; mode = 'samples'; sawHeading = true; continue; }
+    if (/^SAMPLE INFRINGING MESSAGES?$/.test(up) || /^INFRINGING MESSAGES? \(SINCE DELETED BY THE CHANNEL\)$/.test(up)) { if (!sec) newSec(); sec.scope = sec.scope || 'whole'; mode = 'samples'; sawHeading = true; continue; }
     if (/^INFRINGING MESSAGES?$/.test(up)) { if (!sec || sec.scope) newSec(); sec.scope = 'messages'; mode = 'messages'; sawHeading = true; continue; }
     if (/^SUSPECTED CHANNELS?$/.test(up)) { if (!sec || sec.scope) newSec(); sec.scope = 'suspected'; mode = 'suspected'; sawHeading = true; continue; }
     if (/^CHANNEL$/.test(up)) { if (!sec) newSec(); mode = 'ref'; continue; }
     if (/^ASSOCIATED ACCOUNTS?$/.test(up)) { if (!sec) newSec(); mode = 'accounts'; sawHeading = true; continue; }
-    if (/^(NATURE OF INFRINGEMENT|ORIGINAL TAAI CONTENT|SUPPORTING DOCUMENTATION)$/.test(up)) { mode = null; continue; }
+    if (/^(NATURE OF INFRINGEMENT|ORIGINAL .{1,80} CONTENT|SUPPORTING DOCUMENTATION|CHANNEL DELETES ITS OWN POSTS)$/.test(up)) { mode = null; continue; }
     if (!sawHeading || !mode) continue;
     const links = line.match(linkRe) || [];
     if (mode === 'ref') {

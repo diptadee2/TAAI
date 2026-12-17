@@ -48,6 +48,7 @@ import { getSupabase } from '../netlify/functions/lib/supabase.js';
 import { driveConfigured } from './lib/gdrive.mjs';
 import { putEvidenceInDrive, saveFingerprintsToDrive } from './lib/evidence-drive.mjs';
 import { checkTgLink, tgLinkType } from '../netlify/functions/lib/piracy.js';
+import { loadBrand } from '../netlify/functions/lib/piracy-brand.js';
 
 const BUCKET = 'piracy-evidence';
 const FOLDER = 'Auto captures';
@@ -75,6 +76,8 @@ if (!DRY && !driveConfigured()) {
   process.exit(1);
 }
 const s = getSupabase();
+// Whose scanner this is, for the banners and records (brand profile, 2026-12-17).
+const BN = await loadBrand(s).then(r => (r.brand && r.brand.name) || 'TAAI').catch(() => 'TAAI');
 let todo = [], queue = [];
 {
   // Channels that delete their own posts go first, newest post first (2026-12-17):
@@ -214,12 +217,12 @@ try {
     const m = c.post_link.match(/^https:\/\/t\.me\/(c\/\d+|[A-Za-z0-9_]{5,32})\/(\d+)$/);
     if (!m) continue;
     const base = `${FOLDER}/${day}_${m[1].replace('/', '-')}_${m[2]}`;
-    const recText = JSON.stringify({ note: 'Saved by the TAAI piracy scanner when the post was first seen. record_sha256 is the SHA-256 of this record without that field (keys sorted).', ...c }, null, 2);
+    const recText = JSON.stringify({ note: 'Saved by the ' + BN + ' piracy scanner when the post was first seen. record_sha256 is the SHA-256 of this record without that field (keys sorted).', ...c }, null, 2);
     const desc = 'Telegram post ' + (c.file_name ? 'with ' + c.file_name + ' (' + mb(c.file_size) + ')' : '') + (c.posted_at ? ', posted ' + ist(new Date(c.posted_at)) : '');
     let status = 'private';
     if (m[1].startsWith('c/')) {
       try {
-        const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the TAAI piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]);
+        const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the ' + BN + ' piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]);
         if (shot && await store(base + '.png', shot.buf, 'image/png', c, 'Auto capture (Telegram Web' + (shot.exact ? '' : ', chat view around the post') + '): ' + desc)) shots++;
         if (shot) status = base + '.png';
       } catch (e) { console.warn('Telegram Web capture failed', c.post_link, e.message.split('\n')[0]); }
@@ -229,18 +232,18 @@ try {
         await gotoRetry(page, `https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`);
         const ok = await page.locator('.tgme_widget_message').count() && !(await page.locator('.tgme_widget_message_error').count());
         if (ok) {
-          await page.evaluate(({ link, when, rec }) => {
+          await page.evaluate(({ link, when, rec, BN }) => {
             const b = document.createElement('div');
             b.style.cssText = 'font:12px/1.4 -apple-system,Segoe UI,Arial,sans-serif;background:#111;color:#fff;padding:8px 10px;margin:0 0 8px;border-radius:6px;word-break:break-all';
-            b.textContent = 'Captured ' + when + ' by the TAAI piracy scanner from ' + link;
+            b.textContent = 'Captured ' + when + ' by the ' + BN + ' piracy scanner from ' + link;
             document.body.insertBefore(b, document.body.firstChild);
             // Telegram's public page often hides files ("Please open Telegram"):
             // add what the scanner read through Telegram, labelled as such.
             const r = document.createElement('div');
             r.style.cssText = 'font:12px/1.5 -apple-system,Segoe UI,Arial,sans-serif;background:#f4f4f5;color:#111;border:1px solid #d4d4d8;padding:10px 12px;margin:10px 0 0;border-radius:8px;word-break:break-word;white-space:pre-wrap';
-            r.textContent = 'Record saved by the TAAI piracy scanner (read through a Telegram account):\n' + rec.map(([k, v]) => k + ': ' + v).join('\n');
+            r.textContent = 'Record saved by the ' + BN + ' piracy scanner (read through a Telegram account):\n' + rec.map(([k, v]) => k + ': ' + v).join('\n');
             document.body.appendChild(r);
-          }, { link: c.post_link, when: ist(new Date()), rec: [
+          }, { BN, link: c.post_link, when: ist(new Date()), rec: [
             ['Channel', (c.channel_title || '') + ' (' + c.channel_link + ')'],
             ['Posted', c.posted_at ? ist(new Date(c.posted_at)) : ''],
             ['File', c.file_name ? c.file_name + ' (' + (c.file_size || 0).toLocaleString('en-IN') + ' bytes' + (c.duration_s ? ', ' + Math.round(c.duration_s / 60) + ' min' : '') + ')' : ''],
@@ -254,7 +257,7 @@ try {
         } else {
           // Telegram's public page refuses posts of channels that restrict
           // their content; a logged-in Telegram Web still shows them.
-          const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the TAAI piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]).catch(() => null);
+          const shot = await tgWebShot(c.post_link, ['Captured ' + ist(new Date()) + ' by the ' + BN + ' piracy scanner in Telegram Web from ' + c.post_link, (c.channel_title ? 'Channel: ' + c.channel_title + '. ' : '') + (c.file_name ? 'File: ' + c.file_name + '. ' : '') + (c.posted_at ? 'Posted ' + ist(new Date(c.posted_at)) + '.' : '')]).catch(() => null);
           if (shot) {
             if (await store(base + '.png', shot.buf, 'image/png', c, 'Auto capture (Telegram Web' + (shot.exact ? '' : ', chat view around the post') + '): ' + desc)) shots++;
             status = base + '.png';
@@ -274,7 +277,7 @@ try {
     if (type === 'private') {
       result = 'private';
       try {
-        const shot = await tgWebShot(q.link, ['Captured ' + ist(new Date()) + ' by TAAI in Telegram Web from ' + q.link].concat(q.reason === 'still_up' ? ['Still up after the takedown notice' + (q.report_date ? ' of ' + q.report_date : '') + '.'] : []));
+        const shot = await tgWebShot(q.link, ['Captured ' + ist(new Date()) + ' by ' + BN + ' in Telegram Web from ' + q.link].concat(q.reason === 'still_up' ? ['Still up after the takedown notice' + (q.report_date ? ' of ' + q.report_date : '') + '.'] : []));
         if (shot) {
           const slug = q.link.replace(/^https:\/\/t\.me\//, '').replace(/[^\w+-]+/g, '-').slice(0, 80);
           path = `Requested captures/${day}_${slug}${q.reason === 'still_up' ? '_still-up' : ''}.png`;
@@ -293,7 +296,7 @@ try {
           const url = chk.postGone ? q.link.replace(/\/\d+\/?$/, '') : type === 'message' ? q.link + '?embed=1&mode=tme' : q.link;
           await gotoRetry(page, url);
           const days = q.report_date ? Math.floor((Date.parse(day) - Date.parse(q.report_date)) / 86400000) : null;
-          const lines = ['Captured ' + ist(new Date()) + ' by TAAI from ' + q.link];
+          const lines = ['Captured ' + ist(new Date()) + ' by ' + BN + ' from ' + q.link];
           if (q.reason === 'still_up') lines.push('Still up' + (days != null && days >= 0 ? ' ' + days + ' day' + (days === 1 ? '' : 's') + ' after the takedown notice of ' + q.report_date : '') + '. Telegram page check: ' + chk.note);
           await page.evaluate((lines) => {
             const b = document.createElement('div');

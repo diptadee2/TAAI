@@ -14,7 +14,7 @@
 // POST   /api/team-piracy {action:'check_clouds', urls?} -> cloud links still up? (new/reported ones, or urls)
 // PATCH  /api/team-piracy {id, status?, notes?}  -> manual status / notes
 // DELETE /api/team-piracy?id=<uuid>
-import { getSupabase, json, requireAdmin } from './lib/supabase.js';
+import { getSupabase, json, requireAdmin, fetchAllRows } from './lib/supabase.js';
 import { requireSection } from './lib/team-access.js';
 import { PIRACY_TABLE, checkPiracyLinks, addPiracyItems, piracyIngestKey } from './lib/piracy.js';
 import { holdConflict } from './lib/piracy-hold.js';
@@ -131,6 +131,23 @@ export async function handler(event, context) {
         }
       }
     } catch (e) { /* table not added yet */ }
+    // Other courses in pirate channels (2026-12-17): grouped by brand here so
+    // only a small summary goes to the browser. null until its SQL is run.
+    let otherCourses = null;
+    try {
+      const oc = await fetchAllRows(() => supabase.from('piracy_other_courses')
+        .select('brand_key, brand_label, channel_link, channel_title, subscribers, posts, samples, last_seen_at').order('brand_key').order('channel_key'));
+      const by = new Map();
+      for (const r of oc) {
+        const b = by.get(r.brand_key) || { key: r.brand_key, label: r.brand_label || r.brand_key, channels: 0, posts: 0, reach: 0, last: null, top: [] };
+        b.channels++; b.posts += r.posts || 0; b.reach += r.subscribers || 0;
+        if (!b.last || r.last_seen_at > b.last) b.last = r.last_seen_at;
+        b.top.push({ title: r.channel_title, link: r.channel_link, subs: r.subscribers, posts: r.posts, samples: (r.samples || []).slice(0, 3) });
+        by.set(r.brand_key, b);
+      }
+      otherCourses = [...by.values()].map(b => Object.assign(b, { top: b.top.sort((x, y) => (y.posts || 0) - (x.posts || 0)).slice(0, 5) }))
+        .sort((a, b) => b.channels - a.channels || b.posts - a.posts);
+    } catch (e) { /* table not added yet */ }
     // Channels that delete their own posts on a timer (2026-12-17), from the
     // scanner's watch list. Best effort: needs the auto_delete_s SQL.
     let purgers = [];
@@ -169,7 +186,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, web, webReady, purgers, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, web, webReady, purgers, otherCourses, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
   }
 
   let body;
