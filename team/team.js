@@ -7278,6 +7278,7 @@
       p.requests = data.requests || []; p.requestsReady = !!data.requestsReady; p.notices = data.notices || []; p.noticesReady = !!data.noticesReady; p.noticeTrackReady = !!data.noticeTrackReady;
       p.clouds = data.clouds || [];
       p.cloudsReady = !!data.cloudsReady;
+      p.web = data.web || []; p.webReady = !!data.webReady;
       p.learned = data.learned || [];
       p.learnedReady = !!data.learnedReady;
       p.brand = data.brand || null;
@@ -7723,7 +7724,7 @@
     { key: 'home', label: 'Overview', subs: [['home', 'Overview']] },
     { key: 'find', n: 1, label: 'Find', subs: [['radar', 'Scan and this week'], ['network', 'Connections'], ['cases', 'Pirate groups']] },
     { key: 'review', n: 2, label: 'Review', subs: [['found', 'New finds'], ['pool', 'Parked']] },
-    { key: 'report', n: 3, label: 'Report', subs: [['notice', 'Takedown to Telegram'], ['legal', 'Legal notice to pirates'], ['files', 'Files and videos elsewhere'], ['drafts', 'Saved notices'], ['evidence', 'Proof']] },
+    { key: 'report', n: 3, label: 'Report', subs: [['notice', 'Takedown to Telegram'], ['legal', 'Legal notice to pirates'], ['files', 'Elsewhere on the web'], ['drafts', 'Saved notices'], ['evidence', 'Proof']] },
     { key: 'follow', n: 4, label: 'Follow up', subs: [['stillup', 'Replies and still up'], ['sent', 'Notices sent'], ['log', 'All links'], ['results', 'Results']] },
   ];
   function pirGroupOf(sub) {
@@ -7764,7 +7765,7 @@
     notice: 'Ask Telegram to remove the channels: write the takedown email, send it from the support mailbox, then mark it sent here.',
     legal: 'A formal notice to the pirates themselves: stop, delete everything and confirm, or face legal action. Separate from the takedown to Telegram; send either or both.',
     drafts: 'Takedown emails and legal notices you started and saved.',
-    files: 'Copies of our courses on Google Drive, MEGA, TeraBox, YouTube and other sites. Each site has its own way to report; this page tells you how and logs it.',
+    files: 'Our courses on websites, social media, Google Drive, MEGA, YouTube and other sites, accounts pretending to be us, and pirate links to drop from Google search. Each site has its own way to report; this page tells you how and logs it.',
     stillup: 'After sending: note Telegram\'s replies, and report again anything that is still up.',
     log: 'Every link we have ever reported, and whether it is still up. Tap a row for details.',
     sent: 'Every takedown email we sent, with its ID and what Telegram did about it.',
@@ -11183,9 +11184,29 @@
     mediafire: { name: 'MediaFire', how: 'email', to: 'abuse@mediafire.com', steps: 'MediaFire has no India Grievance Officer. Email the notice from the support mailbox to abuse@mediafire.com, the copyright address on its copyright page.' },
     mega: { name: 'MEGA', how: 'email', to: 'copyright@mega.io', steps: 'MEGA has no India Grievance Officer. Email the notice to copyright@mega.io (or use the form at mega.io/copyright). MEGA says it acts within hours.' },
     terabox: { name: 'TeraBox', how: 'page', url: 'https://www.terabox.com', go: 'Open terabox.com', steps: 'Look for a Grievance Officer (India) address first, in TeraBox\'s terms or privacy page, and send the notice there; if there is none, use its Copyright, DMCA or Report link. Its pages could not be read from here, so check once.' },
+    // Social sites (2026-12-17). India Grievance Officer routes from the
+    // government's list at gac.gov.in (Home/getSSMIOfficerList).
+    instagram: { name: 'Instagram', how: 'form', url: 'https://help.meta.com/requests/1371776380779082/', go: 'Open Meta\'s India grievance form', steps: 'Meta\'s Grievance Officer for India takes Instagram and Facebook complaints through this form (the route listed on gac.gov.in). Choose copyright, add the links and paste the notice.' },
+    facebook: { name: 'Facebook', how: 'form', url: 'https://help.meta.com/requests/1371776380779082/', go: 'Open Meta\'s India grievance form', steps: 'Meta\'s Grievance Officer for India takes Instagram and Facebook complaints through this form (the route listed on gac.gov.in). Choose copyright, add the links and paste the notice.' },
+    threads: { name: 'Threads', how: 'form', url: 'https://help.meta.com/requests/1371776380779082/', go: 'Open Meta\'s India grievance form', steps: 'Threads is Meta\'s: its Grievance Officer for India takes complaints through this form. Choose copyright, add the links and paste the notice.' },
+    x: { name: 'X (Twitter)', how: 'form', url: 'https://help.x.com/en/rules-and-policies/x-india', go: 'Open X\'s India grievance page', steps: 'X\'s Grievance Officer for India takes complaints only through the "Report to Grievance Officer" form on this page (not by email). Add the links and paste the notice.' },
+    linkedin: { name: 'LinkedIn', how: 'email', to: 'tmampilly@linkedin.com', steps: 'Email the notice to LinkedIn\'s Grievance Officer for India (the address listed on gac.gov.in) from the support mailbox.' },
+    quora: { name: 'Quora', how: 'email', to: 'rgo@quora.com', steps: 'Email the notice to Quora\'s Grievance Officer for India (the address listed on gac.gov.in) from the support mailbox.' },
+    sharechat: { name: 'ShareChat', how: 'email', to: 'grievance@sharechat.co.in', steps: 'Email the notice to ShareChat\'s Grievance Officer (the address listed on gac.gov.in) from the support mailbox.' },
+    github: { name: 'GitHub', how: 'form', url: 'https://github.com/contact/dmca', go: 'Open GitHub\'s takedown form', steps: 'GitHub has no India Grievance Officer listed. Use its copyright takedown (DMCA) form: add the repository or file links and paste the notice.' },
+    discord: { name: 'Discord', how: 'page', steps: 'Discord has no India Grievance Officer listed. Report through the copyright form linked from Discord\'s Help Center (Legal, then Copyright), with the server invite or message links.' },
+    reddit: { name: 'Reddit', how: 'page', steps: 'Reddit has no India Grievance Officer listed. Use the copyright report form linked from Reddit\'s Help Center, with the post links.' },
+    telegram: { name: 'Telegram', how: 'tg', steps: 'Telegram links go in the Telegram takedown notice, to Telegram\'s Grievance Officer. "Put them in the notice" adds them; check and send it there.' },
+    fake: { name: 'Pretending to be ' + 'us', how: 'each', steps: 'Accounts or pages that pose as us. Report each one on its own site as impersonation, with the notice below and proof that the real accounts are ours (our website lists them).' },
     web: { name: 'Other sites', how: 'page', steps: 'If the site works in India, look for its Grievance Officer (India) in its terms or privacy page and send the notice there first, copying its copyright or abuse address. Otherwise use the copyright, DMCA or abuse contact, or its web host\'s abuse address.' },
   };
-  var PIR_ROUTE_ORDER = ['youtube', 'gdrive', 'mega', 'terabox', 'mediafire', 'dropbox', 'pixeldrain', 'web'];
+  var PIR_ROUTE_ORDER = ['fake', 'telegram', 'youtube', 'instagram', 'facebook', 'threads', 'x', 'linkedin', 'quora', 'sharechat', 'github', 'discord', 'reddit', 'gdrive', 'mega', 'terabox', 'mediafire', 'dropbox', 'pixeldrain', 'web'];
+  // Where to report impersonation on each site (Grievance Officer first).
+  var PIR_FAKE_ROUTE = {
+    instagram: 'https://help.meta.com/requests/1371776380779082/', facebook: 'https://help.meta.com/requests/1371776380779082/', threads: 'https://help.meta.com/requests/1371776380779082/',
+    x: 'https://help.x.com/en/rules-and-policies/x-india', youtube: 'https://support.google.com/youtube/answer/10728153', gdrive: 'https://g.co/legal', github: 'https://github.com/contact/dmca',
+  };
+  var PIR_WEB_KIND = { sells: ['Sells our course', '#dc2626'], shares: ['Shares our material', '#d97706'], impersonates: ['Pretends to be us', '#7c3aed'], check: ['Worth a look', '#6b7280'] };
   function pirPlatformOf(url) {
     var h = ''; try { h = new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return 'web'; }
     if (/(^|\.)(drive|docs)\.google\.com$/.test(h)) return 'gdrive';
@@ -11195,6 +11216,17 @@
     if (/(^|\.)dropbox\.com$|(^|\.)db\.tt$/.test(h)) return 'dropbox';
     if (/(^|\.)pixeldrain\.com$/.test(h)) return 'pixeldrain';
     if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return 'youtube';
+    if (/(^|\.)instagram\.com$/.test(h)) return 'instagram';
+    if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/.test(h)) return 'facebook';
+    if (/(^|\.)threads\.net$/.test(h)) return 'threads';
+    if (/(^|\.)(x\.com|twitter\.com)$/.test(h)) return 'x';
+    if (/(^|\.)linkedin\.com$/.test(h)) return 'linkedin';
+    if (/(^|\.)quora\.com$/.test(h)) return 'quora';
+    if (/(^|\.)sharechat\.com$/.test(h)) return 'sharechat';
+    if (/(^|\.)(github\.com|githubusercontent\.com)$/.test(h)) return 'github';
+    if (/(^|\.)(discord\.com|discord\.gg|discordapp\.com|disboard\.org)$/.test(h)) return 'discord';
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(h)) return 'reddit';
+    if (/(^|\.)(t\.me|telegram\.me|telegram\.dog)$/.test(h)) return 'telegram';
     return 'web';
   }
   // The groups on the page: new cloud links by site, then YouTube results.
@@ -11207,10 +11239,25 @@
     ((f.yt && f.yt.videos) || []).filter(function (v) { return !v.logged && !f.hide[v.id]; }).forEach(function (v) {
       (g.youtube = g.youtube || []).push({ link: v.url, yt: v, where: v.channel, date: v.published, title: v.title });
     });
-    return PIR_ROUTE_ORDER.filter(function (k) { return g[k] && g[k].length; }).map(function (k) { return { key: k, route: PIR_ROUTES[k], items: g[k] }; });
+    // Finds from "Search the web" (2026-12-17): impersonation in its own group.
+    (p.web || []).filter(function (w) { return w.status === 'new' && PIR_WEB_KIND[w.kind]; }).forEach(function (w) {
+      var k = w.kind === 'impersonates' ? 'fake' : pirPlatformOf(w.url);
+      (g[k] = g[k] || []).push({ link: w.url, web: w, where: w.about || '', date: w.first_seen_at, title: w.title || '' });
+    });
+    return PIR_ROUTE_ORDER.filter(function (k) { return g[k] && g[k].length; }).map(function (k) {
+      var route = PIR_ROUTES[k];
+      if (k === 'fake') route = Object.assign({}, route, { name: 'Pretending to be ' + pirB().name });
+      return { key: k, route: route, items: g[k] };
+    });
   }
   function pirFileNotice(gr) {
     var b = pirB(), r = gr.route, today = pirFmtDate(pirToday());
+    if (gr.key === 'fake') return 'Subject: Impersonation report: accounts posing as ' + b.name + '\n\n' +
+      'To the trust and safety team,\n\n' +
+      'I am ' + b.owner_name + ', ' + b.owner_title + ' of ' + b.full_name + (b.website ? ', ' + b.website : '') + '. The following account' + (gr.items.length === 1 ? ' is' : 's are') + ' not ours but present' + (gr.items.length === 1 ? 's itself' : ' themselves') + ' as ' + b.name + ' or its people, which misleads students' + (gr.items.some(function (x) { return x.web && x.web.kind === 'sells'; }) ? ' and takes payments in our name' : '') + '. Please remove ' + (gr.items.length === 1 ? 'it' : 'them') + ':\n' +
+      gr.items.map(function (x, i) { return (i + 1) + '. ' + x.link + (x.title ? '\n   Shown as: ' + x.title : ''); }).join('\n') + '\n\n' +
+      'Our only official pages and accounts are listed on ' + (b.website || 'our website') + (b.own_links && b.own_links.length ? ', including ' + b.own_links.slice(0, 4).join(', ') : '') + '.\n\n' +
+      b.owner_name + '\n' + b.owner_title + ', ' + b.full_name + '\n' + b.email + '\n' + today + '\n';
     return 'Subject: Copyright infringement notice: ' + b.name + ' course content on ' + r.name + '\n\n' +
       'To the ' + r.name + ' copyright team,\n\n' +
       'I am ' + b.owner_name + ', ' + b.owner_title + ' of ' + b.full_name + (b.website ? ', ' + b.website : '') + ', the owner of the copyright in ' + (b.works || b.content) + '. Paying students watch these courses at ' + (b.platform_url || b.website) + '.\n\n' +
@@ -11221,30 +11268,76 @@
       'I have a good faith belief that use of the material in the manner complained of is not authorised by the copyright owner, its agent, or the law. The information in this notice is accurate, and under penalty of perjury, I am authorised to act on behalf of the owner of the copyright that is allegedly infringed.\n\n' +
       b.owner_name + '\n' + b.owner_title + ', ' + b.full_name + '\n' + b.email + (b.address ? '\n' + b.address.replace(/\n+/g, ', ') : '') + '\n' + today + '\n';
   }
+  // Links to ask Google to drop from search results (2026-12-17): web finds
+  // we reported, plus links in the register still up (private t.me/c links
+  // left out: Google can't see them). Anything sent in the last 30 days is
+  // left out until then.
+  function pirDelistLinks() {
+    var p = state.piracy, sent = {}, out = [], seen = {};
+    var recent = Date.now() - 30 * 86400000;
+    (p.web || []).forEach(function (w) { if (w.delisted_at && Date.parse(w.delisted_at) > recent) sent[w.url] = 1; });
+    var add = function (u, why) { if (!u || sent[u] || seen[u] || /^https:\/\/t\.me\/c\//.test(u)) return; seen[u] = 1; out.push({ link: u, why: why }); };
+    (p.web || []).forEach(function (w) { if (w.status === 'reported' && PIR_WEB_KIND[w.kind] && w.kind !== 'check') add(w.url, PIR_WEB_KIND[w.kind][0]); });
+    pirStillUpRows().forEach(function (r) { add(r.link, 'Reported, still up'); });
+    return out;
+  }
+  function pirDelistText(links) {
+    var b = pirB();
+    return 'Copyrighted work: ' + (b.works || b.content) + '.\n' +
+      'Where the authorised work can be seen: ' + (b.platform_url || b.website) + (b.website && b.platform_url ? ' (sold on ' + b.website + ')' : '') + '.\n\n' +
+      'Infringing URLs (' + links.length + '):\n' + links.map(function (x) { return x.link; }).join('\n') + '\n\n' +
+      'These pages share or sell copies of our paid course without our permission, or point students to channels that do. I have a good faith belief that this use is not authorised by the copyright owner, its agent, or the law, and the information here is accurate.\n\n' +
+      b.owner_name + ', ' + b.owner_title + ', ' + b.full_name + '\n' + b.email + '\n';
+  }
   function renderPirFiles() {
     var p = state.piracy, f = p.files || (p.files = { hide: {} });
     var groups = pirFileGroups(), n = groups.reduce(function (a, g) { return a + g.items.length; }, 0);
-    var yt = f.yt, nOld = (p.clouds || []).filter(function (c) { return c.status === 'reported'; }).length;
-    var html = pirHead('Files and videos elsewhere', n ? n + ' link' + (n === 1 ? '' : 's') + ' on ' + groups.length + ' site' + (groups.length === 1 ? '' : 's') + ' to report. Each site has its own way; do one site at a time.' : 'Nothing waiting. The scanner adds Drive, MEGA, TeraBox and other links it finds in pirate posts; search YouTube by hand.',
-      '<button type="button" class="btn' + (n ? '' : ' btn-primary') + '" id="pir-yt-search"' + (f.ytBusy ? ' disabled' : '') + '>' + (f.ytBusy ? 'Searching YouTube…' : 'Search YouTube') + '</button>');
+    var yt = f.yt, nOld = (p.clouds || []).filter(function (c) { return c.status === 'reported'; }).length + (p.web || []).filter(function (w) { return w.status === 'reported' && w.kind !== 'delist'; }).length;
+    var w = (p.health && p.health.web) || {}, busy = f.webBusy || (w.running && Date.now() - Date.parse(w.at) < 5 * 60000);
+    var html = pirHead('Elsewhere on the web', n ? n + ' link' + (n === 1 ? '' : 's') + ' on ' + groups.length + ' site' + (groups.length === 1 ? '' : 's') + ' to report. Each site has its own way; do one site at a time.' : 'Nothing waiting. "Search the web" looks for pirate websites, social media posts and accounts pretending to be us; the scanner adds Drive, MEGA and other links from pirate posts.',
+      '<button type="button" class="btn' + (n ? '' : ' btn-primary') + '" id="pir-web-search"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Searching the web…' : 'Search the web') + '</button>',
+      '<button type="button" class="btn" id="pir-yt-search"' + (f.ytBusy ? ' disabled' : '') + '>' + (f.ytBusy ? 'Searching YouTube…' : 'Search YouTube') + '</button>');
     if (f.msg) html += '<div class="msg msg-ok" style="margin-bottom:12px;">' + escapeHtml(f.msg) + '</div>';
     if (f.err) html += '<div class="msg msg-error" style="margin-bottom:12px;">' + escapeHtml(f.err) + '</div>';
+    if (!p.webReady) html += '<div class="field-hint" style="margin:-4px 0 12px;">To search the web, run the piracy_web_finds SQL at the end of supabase/schema.sql first.</div>';
+    else if (busy) html += '<div class="field-hint" style="margin:-4px 0 12px;">Searching pirate sites, social media and look-alike accounts. It takes about a minute; this page updates by itself.</div>';
+    else if (w.at && (w.done || w.why)) html += '<div class="field-hint" style="margin:-4px 0 12px;">' + (w.why || (w.ok === false && !w.searches)
+      ? 'The last web search failed: ' + escapeHtml(w.why || (w.errors || []).join('; '))
+      : 'Last web search ' + escapeHtml(fmtAgo(w.done || w.at)) + ': ' + (w.searches || 0) + ' searches, ' + (w.results || 0) + ' pages read, ' + (w.added || 0) + ' new find' + (w.added === 1 ? '' : 's') + (w.again ? ', ' + w.again + ' seen again' : '') + '.' + (w.errors && w.errors.length ? ' Some searches failed: ' + escapeHtml(w.errors.join('; ')) : '')) + '</div>';
     if (yt) html += '<div class="field-hint" style="margin:-4px 0 12px;">YouTube searched for ' + escapeHtml(yt.queries.join(', ')) + ': ' + yt.videos.length + ' video' + (yt.videos.length === 1 ? '' : 's') + ' naming ' + escapeHtml(pirB().name) + (yt.videos.filter(function (v) { return v.logged; }).length ? ', ' + yt.videos.filter(function (v) { return v.logged; }).length + ' already reported' : '') + '. Open each one: only report a video that really is our course.' + (yt.errors && yt.errors.length ? ' Some searches failed: ' + escapeHtml(yt.errors.join('; ')) : '') + '</div>';
+    // Remove from Google search.
+    var dl = p.webReady ? pirDelistLinks() : [];
+    var lastDl = (p.web || []).reduce(function (a, x) { return x.delisted_at && (!a || x.delisted_at > a) ? x.delisted_at : a; }, null);
+    if (dl.length) html += '<section class="fx-card fx-delist"><div class="fx-h"><b>Remove from Google search</b><span class="nt-count">' + dl.length + '</span></div>' +
+      '<div class="field-hint">Students find pirate pages and channels by searching our name on Google. Google drops a link from its results within hours to days, even while the page itself is still up. Open Google\'s form (it is also Google\'s India grievance route), choose Google Search and copyright, and paste the links and the text.' + (lastDl ? ' Last sent ' + escapeHtml(fmtAgo(lastDl)) + '.' : '') + '</div>' +
+      '<details class="fx-dl-list"><summary>See the ' + dl.length + ' link' + (dl.length === 1 ? '' : 's') + '</summary><ul class="fx-list">' + dl.map(function (x) { return '<li><div class="fx-main"><a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer nofollow">' + escapeHtml(x.link.replace(/^https?:\/\//, '').slice(0, 90)) + '</a><span class="field-hint">' + escapeHtml(x.why) + '</span></div></li>'; }).join('') + '</ul></details>' +
+      '<div class="rp-row fx-btns"><button type="button" class="btn btn-small" id="pir-dl-links">' + (f.copied === 'dl-links' ? 'Copied ✓' : 'Copy the links') + '</button>' +
+        '<button type="button" class="btn btn-small" id="pir-dl-text">' + (f.copied === 'dl-text' ? 'Copied ✓' : 'Copy the text') + '</button>' +
+        '<a class="btn btn-small" href="https://g.co/legal" target="_blank" rel="noopener noreferrer">Open Google\'s form</a>' +
+        '<button type="button" class="btn btn-small btn-primary" id="pir-dl-sent"' + (f.sending ? ' disabled' : '') + '>I sent it</button></div></section>';
     html += groups.length ? '<div class="fx-groups">' + groups.map(function (g, gi) {
       var r = g.route;
       var go = r.how === 'email' ? '<button type="button" class="btn btn-small js-fx-to" data-to="' + escapeHtml(r.to) + '">Copy the address</button>' : r.url ? '<a class="btn btn-small" href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.go) + '</a>' : '';
+      var btns = r.how === 'tg'
+        ? '<button type="button" class="btn btn-small btn-primary js-fx-tg" data-g="' + gi + '">Put them in the notice</button>'
+        : '<button type="button" class="btn btn-small js-fx-copy" data-g="' + gi + '">' + (f.copied === g.key ? 'Copied ✓' : 'Copy the notice') + '</button>' + go +
+          '<button type="button" class="btn btn-small btn-primary js-fx-sent" data-g="' + gi + '"' + (f.sending ? ' disabled' : '') + '>I sent it</button>';
       return '<section class="fx-card"><div class="fx-h"><b>' + escapeHtml(r.name) + '</b><span class="nt-count">' + g.items.length + '</span></div>' +
         '<div class="field-hint">' + escapeHtml(r.steps) + '</div>' +
         '<ul class="fx-list">' + g.items.map(function (x) {
+          var wk = x.web && PIR_WEB_KIND[x.web.kind];
+          var sub = x.web ? (wk ? '<span class="fx-kind" style="color:' + wk[1] + '">' + wk[0] + '</span> ' : '') + escapeHtml(x.web.about || '') + (x.web.evidence ? ' · "' + escapeHtml(x.web.evidence) + '"' : '') + (g.key === 'fake' ? ' · ' + escapeHtml(PIR_ROUTES[pirPlatformOf(x.link)] ? PIR_ROUTES[pirPlatformOf(x.link)].name : 'website') + (PIR_FAKE_ROUTE[pirPlatformOf(x.link)] ? ' · <a href="' + escapeHtml(PIR_FAKE_ROUTE[pirPlatformOf(x.link)]) + '" target="_blank" rel="noopener noreferrer">Report it there</a>' : '') : '')
+            : x.yt ? 'by ' + escapeHtml(x.where) + ' · ' + escapeHtml(pirFmtDate(String(x.date).slice(0, 10)))
+            : (x.where ? 'in "' + escapeHtml(x.where) + '"' : 'from a pirate post') + (x.post ? ' · <a href="' + escapeHtml(x.post) + '" target="_blank" rel="noopener noreferrer">post</a>' : '');
+          var acts = x.web ? '<span class="fx-x"><button type="button" class="linklike js-fx-web" data-url="' + escapeHtml(x.link) + '" data-st="not">Not piracy</button><button type="button" class="linklike js-fx-web" data-url="' + escapeHtml(x.link) + '" data-st="ours">Ours</button></span>'
+            : x.yt ? '<span class="fx-x"><button type="button" class="linklike js-fx-hide" data-id="' + escapeHtml(x.yt.id) + '">Not piracy</button><button type="button" class="linklike js-fx-own" data-ch="' + escapeHtml(x.yt.channelId) + '">Our channel</button></span>'
+            : '<span class="fx-x"><button type="button" class="linklike js-fx-ignore" data-url="' + escapeHtml(x.link) + '">Not ours / dead</button></span>';
           return '<li><div class="fx-main"><a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer nofollow">' + escapeHtml(x.title || x.link.replace(/^https?:\/\//, '').slice(0, 80)) + '</a>' +
-            '<span class="field-hint">' + (x.yt ? 'by ' + escapeHtml(x.where) + ' · ' + escapeHtml(pirFmtDate(String(x.date).slice(0, 10))) : (x.where ? 'in "' + escapeHtml(x.where) + '"' : 'from a pirate post') + (x.post ? ' · <a href="' + escapeHtml(x.post) + '" target="_blank" rel="noopener noreferrer">post</a>' : '')) + '</span></div>' +
-            (x.yt ? '<span class="fx-x"><button type="button" class="linklike js-fx-hide" data-id="' + escapeHtml(x.yt.id) + '">Not piracy</button><button type="button" class="linklike js-fx-own" data-ch="' + escapeHtml(x.yt.channelId) + '">Our channel</button></span>'
-              : '<span class="fx-x"><button type="button" class="linklike js-fx-ignore" data-url="' + escapeHtml(x.link) + '">Not ours / dead</button></span>') + '</li>';
+            '<span class="field-hint">' + sub + '</span></div>' + acts + '</li>';
         }).join('') + '</ul>' +
-        '<div class="rp-row fx-btns"><button type="button" class="btn btn-small js-fx-copy" data-g="' + gi + '">' + (f.copied === g.key ? 'Copied ✓' : 'Copy the notice') + '</button>' + go +
-          '<button type="button" class="btn btn-small btn-primary js-fx-sent" data-g="' + gi + '"' + (f.sending ? ' disabled' : '') + '>I sent it</button></div></section>';
+        '<div class="rp-row fx-btns">' + btns + '</div></section>';
     }).join('') + '</div>' : '';
-    if (nOld) html += '<div class="field-hint" style="margin-top:14px;">' + nOld + ' cloud link' + (nOld === 1 ? ' was' : 's were') + ' reported before; they are in <button type="button" class="linklike" data-pirtab="log">All links</button> with their case IDs and are re-checked like Telegram links.</div>';
+    if (nOld) html += '<div class="field-hint" style="margin-top:14px;">' + nOld + ' link' + (nOld === 1 ? ' was' : 's were') + ' reported from here before; they are in <button type="button" class="linklike" data-pirtab="log">All links</button> with their case IDs and are re-checked like Telegram links.</div>';
     return html;
   }
   function bindPirFiles() {
@@ -11259,6 +11352,77 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copy:', t); });
       else window.prompt('Copy:', t);
     };
+    // Search the web (2026-12-17): starts the background run, then reloads
+    // every 6 s until its report is saved (at most 4 minutes).
+    var poll = function (since, tries) {
+      clearTimeout(f.webTimer);
+      f.webTimer = setTimeout(function () {
+        api('/team-piracy').then(function (d) {
+          var w = (d.health && d.health.web) || {};
+          var done = w.at && w.at >= since && !w.running;
+          if (done || tries <= 0) {
+            f.webBusy = false; p.health = d.health || p.health; p.web = d.web || p.web; p.webReady = !!d.webReady;
+            if (done && !w.why) f.msg = 'Web search done: ' + (w.added || 0) + ' new find' + (w.added === 1 ? '' : 's') + '.';
+            if (done && w.why) f.err = 'The web search failed: ' + w.why;
+            if (!done) f.err = 'The web search is taking longer than usual. Open this page again in a few minutes.';
+            if (state.tab === 'piracy' && p.sub === 'files') render();
+          } else poll(since, tries - 1);
+        }).catch(function () { if (tries > 0) poll(since, tries - 1); else { f.webBusy = false; render(); } });
+      }, 6000);
+    };
+    on('pir-web-search', function () {
+      f.webBusy = true; f.err = null; f.msg = null; render();
+      api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'web_search' }) }).then(function (r) { poll(r.at, 40); })
+        .catch(function (err) { f.webBusy = false; f.err = err.message; render(); });
+    });
+    on('pir-dl-links', function () { copy(pirDelistLinks().map(function (x) { return x.link; }).join('\n'), function () { f.copied = 'dl-links'; render(); }); });
+    on('pir-dl-text', function () { copy(pirDelistText(pirDelistLinks()), function () { f.copied = 'dl-text'; render(); }); });
+    on('pir-dl-sent', function () {
+      var links = pirDelistLinks(); if (!links.length) return;
+      if (!window.confirm('Mark these ' + links.length + ' link' + (links.length === 1 ? '' : 's') + ' as sent to Google today?')) return;
+      f.sending = true; f.err = null; f.msg = null; render();
+      api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ web: true, delist: links.map(function (x) { return x.link; }), to: 'Google Search' }) }).then(function (r) {
+        f.sending = false; f.copied = null;
+        f.msg = r.count + ' link' + (r.count === 1 ? '' : 's') + ' noted as sent to Google. New ones will show here; these come back in 30 days if still up.';
+        loadPiracy();
+      }).catch(function (err) { f.sending = false; f.err = err.message; render(); });
+    });
+    document.querySelectorAll('.js-fx-web').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var url = b.getAttribute('data-url'), st = b.getAttribute('data-st'); b.disabled = true;
+        var after = function () { (p.web || []).forEach(function (w) { if (w.url === url) w.status = st; }); render(); };
+        api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ web: true, url: url, status: st }) }).then(function () {
+          if (st !== 'ours') return after();
+          // "Ours" also saves the page (or the account) as one of our own links, so later searches skip it.
+          var own = url.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+          var m = own.match(/^((?:instagram\.com|facebook\.com|x\.com|twitter\.com|threads\.net|github\.com|t\.me|youtube\.com)\/[^/]+)/i); if (m) own = m[1];
+          var saved = Object.assign({}, (p.brand && p.brand.saved) || {});
+          saved.own_links = (saved.own_links || pirB().own_links || []).concat([own]).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+          if (!saved.name) saved.name = pirB().name;
+          return api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ brand: saved }) }).then(function (r) { p.brand = r.brand; f.msg = 'Saved ' + own + ' as ours: later searches skip it.'; after(); });
+        }).catch(function (err) { b.disabled = false; f.err = err.message; render(); });
+      });
+    });
+    document.querySelectorAll('.js-fx-tg').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = pirFileGroups()[+b.getAttribute('data-g')]; if (!g) return;
+        var secs = g.items.map(function (x) {
+          var sec = pirNewSection(); sec.name = x.title || '';
+          if (/^https:\/\/t\.me\/(?!\+|joinchat)[^/]+\/\d+/.test(x.link)) { sec.scope = 'messages'; sec.messages = x.link; sec.link = x.link.replace(/\/\d+(\?.*)?$/, ''); }
+          else { sec.link = x.link; sec.scope = x.web && x.web.kind === 'check' ? 'suspected' : 'whole'; }
+          return sec;
+        });
+        var blank = p.draft.sections.length === 1 && !p.draft.sections[0].link && !p.draft.sections[0].messages;
+        p.draft.sections = blank ? secs : p.draft.sections.concat(secs);
+        pirSaveDraft();
+        Promise.all(g.items.map(function (x) { return api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ web: true, url: x.link, status: 'reported' }) }).catch(function () {}); })).then(function () {
+          (p.web || []).forEach(function (w) { if (g.items.some(function (x) { return x.link === w.url; })) w.status = 'reported'; });
+          p.sub = 'notice'; p.noticeMode = 'takedown';
+          p.msg = g.items.length + ' Telegram link' + (g.items.length === 1 ? '' : 's') + ' from the web search added to the notice. Check each channel before sending.';
+          render(); window.scrollTo(0, 0);
+        });
+      });
+    });
     document.querySelectorAll('.js-fx-copy').forEach(function (b) {
       b.addEventListener('click', function () { var g = pirFileGroups()[+b.getAttribute('data-g')]; if (!g) return; copy(pirFileNotice(g), function () { f.copied = g.key; render(); }); });
     });
@@ -11292,9 +11456,10 @@
         var g = pirFileGroups()[+b.getAttribute('data-g')]; if (!g) return;
         if (!window.confirm('Log these ' + g.items.length + ' ' + g.route.name + ' link' + (g.items.length === 1 ? '' : 's') + ' as reported today?')) return;
         f.sending = true; f.err = null; f.msg = null; render();
-        var items = g.items.map(function (x) { return { link: x.link, channel_name: x.title || x.where || null, role: x.cloud && x.where ? 'Shared in Telegram channel ' + x.where : x.yt ? 'Uploaded by YouTube channel ' + x.where : null }; });
-        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: g.route.name + ' copyright notice ' + pirFmtDate(pirToday()), reported_on: pirToday(), items: items, sent_to: g.route.to || g.route.name + ' copyright ' + (g.route.how === 'form' ? 'form' : 'page'), method: g.route.how === 'email' ? 'email' : 'form' }) }).then(function (r) {
-          return Promise.all(g.items.filter(function (x) { return x.cloud; }).map(function (x) {
+        var items = g.items.map(function (x) { return { link: x.link, channel_name: x.title || x.where || null, role: x.cloud && x.where ? 'Shared in Telegram channel ' + x.where : x.yt ? 'Uploaded by YouTube channel ' + x.where : x.web ? (PIR_WEB_KIND[x.web.kind] || ['Found by web search'])[0] : null }; });
+        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: g.route.name + (g.key === 'fake' ? ' impersonation report ' : ' copyright notice ') + pirFmtDate(pirToday()), reported_on: pirToday(), items: items, sent_to: g.route.to || g.route.name + ' copyright ' + (g.route.how === 'form' ? 'form' : 'page'), method: g.route.how === 'email' ? 'email' : 'form' }) }).then(function (r) {
+          return Promise.all(g.items.filter(function (x) { return x.cloud || x.web; }).map(function (x) {
+            if (x.web) return api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ web: true, url: x.link, status: 'reported' }) }).then(function () { x.web.status = 'reported'; });
             return api('/team-piracy', { method: 'PATCH', body: JSON.stringify({ cloud: true, url: x.link, status: 'reported' }) }).then(function () { (p.clouds || []).forEach(function (c) { if (c.url === x.link) c.status = 'reported'; }); });
           })).then(function () {
             g.items.forEach(function (x) { if (x.yt) x.yt.logged = 'reported'; });

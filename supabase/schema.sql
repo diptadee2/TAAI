@@ -2248,3 +2248,28 @@ UPDATE piracy_notices
 -- (netlify/functions/piracy-recheck.js). Safe to run again.
 ALTER TABLE site_settings ADD COLUMN IF NOT EXISTS piracy_health JSONB;
 NOTIFY pgrst, 'reload schema';
+
+-- /team > Piracy > Report > Elsewhere on the web (2026-12-17): pages found by
+-- "Search the web" (Claude web search: pirate websites, social media posts,
+-- look-alike accounts). kind: sells | shares | impersonates | check.
+-- status: new | reported | not (not piracy) | ours. delisted_at: when the
+-- link was sent to Google to drop from search results (Telegram links sent
+-- for de-listing get a row too, kind 'delist').
+CREATE TABLE IF NOT EXISTS piracy_web_finds (
+  url            TEXT PRIMARY KEY,
+  host           TEXT,
+  platform       TEXT,
+  title          TEXT,
+  kind           TEXT,
+  about          TEXT,
+  evidence       TEXT,
+  search_group   TEXT,
+  status         TEXT NOT NULL DEFAULT 'new',
+  seen_count     INT NOT NULL DEFAULT 1,
+  first_seen_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  reviewed_at    TIMESTAMPTZ,
+  delisted_at    TIMESTAMPTZ
+);
+ALTER TABLE piracy_web_finds ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON piracy_web_finds TO service_role;

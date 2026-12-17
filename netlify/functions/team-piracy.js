@@ -24,7 +24,8 @@ import { loadBrand, cleanBrand, mergeBrand, brandDefaults } from './lib/piracy-b
 import { checkCloudLinks } from './lib/piracy-cloud.js';
 import { tgPreview, tgGather, tgPost, guessVerdict, brandMatcher, officialOf } from './lib/piracy-preview.js';
 import { verifyPiracyLinks } from './lib/piracy-verify.js';
-import { loadHealth } from './lib/piracy-health.js';
+import { loadHealth, saveHealth } from './lib/piracy-health.js';
+import { WEB_TABLE } from './lib/piracy-web.js';
 
 const STATUSES = ['reported', 'up', 'removed', 'moved', 'unchecked'];
 
@@ -127,6 +128,12 @@ export async function handler(event, context) {
         }
       }
     } catch (e) { /* table not added yet */ }
+    // Elsewhere on the web (2026-12-17): finds from "Search the web" and links sent to Google for de-listing.
+    let web = [], webReady = false;
+    try {
+      const { data: wf, error: wfErr } = await supabase.from(WEB_TABLE).select('*').order('first_seen_at', { ascending: false }).limit(1000);
+      if (!wfErr) { web = wf || []; webReady = true; }
+    } catch (e) { /* table not added yet */ }
     // Search terms the scanner learned from confirmed pirate chats (2026-12-13).
     let learned = [], learnedReady = false;
     try {
@@ -151,7 +158,7 @@ export async function handler(event, context) {
         if (i !== undefined) famOf[x.link] = i;
       }
     } catch (e) { families = []; famOf = {}; }
-    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
+    return json(200, { rows: data || [], signature, terms, candidates, candidatesReady, runs, ingest, families, famOf, captures, clouds, cloudsReady, web, webReady, learned, learnedReady, brand, requests, requestsReady, notices, noticesReady, noticeTrackReady, health });
   }
 
   let body;
@@ -340,6 +347,35 @@ export async function handler(event, context) {
     return json(200, { videos, queries, errors });
   }
 
+  // Search the web (2026-12-17): starts piracy-web-background.js (Claude web
+  // search, 20 to 60 seconds) and returns at once; the page polls the GET for
+  // health.web. One run at a time: a run that started under 5 minutes ago and
+  // hasn't finished blocks a new one.
+  if (event.httpMethod === 'POST' && body.action === 'web_search') {
+    if (!process.env.ANTHROPIC_API_KEY) return json(400, { error: 'ANTHROPIC_API_KEY is not set in Netlify' });
+    const { health, ready } = await loadHealth(supabase);
+    if (!ready) return json(409, { error: 'Run the piracy_health SQL at the end of supabase/schema.sql first.' });
+    const { error: tErr } = await supabase.from(WEB_TABLE).select('url').limit(1);
+    if (tErr) return json(409, { error: 'Run the piracy_web_finds SQL at the end of supabase/schema.sql first.' });
+    const w = (health && health.web) || {};
+    if (w.running && Date.now() - Date.parse(w.at) < 5 * 60000) return json(409, { error: 'A web search is already running. It takes about a minute.' });
+    const at = new Date().toISOString();
+    await saveHealth(supabase, 'web', { at, running: true });
+    try {
+      const proto = (event.headers && (event.headers['x-forwarded-proto'] || event.headers['X-Forwarded-Proto'])) || 'http';
+      const host = event.headers && (event.headers.host || event.headers.Host);
+      const r = await fetch(proto + '://' + host + '/.netlify/functions/piracy-web-background', {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-internal-secret': process.env.SUPABASE_SERVICE_KEY || '' },
+        body: JSON.stringify({ actor: actorOf(auth) }),
+      });
+      if (r.status >= 400) throw new Error('could not start the search (HTTP ' + r.status + ')');
+    } catch (e) {
+      await saveHealth(supabase, 'web', { at, ok: false, why: e.message });
+      return json(500, { error: e.message });
+    }
+    return json(200, { ok: true, at });
+  }
+
   if (event.httpMethod === 'POST' && body.action === 'check_clouds') {
     try {
       const urls = Array.isArray(body.urls) ? body.urls.filter(u => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, 40) : null;
@@ -407,6 +443,30 @@ export async function handler(event, context) {
       .update({ status: body.status, reviewed_at: body.status === 'new' ? null : new Date().toISOString() }).eq('url', body.url);
     if (error) return json(500, { error: error.message });
     await piracyAudit(supabase, actorOf(auth), 'cloud_link_reviewed', body.url, { from: before ? before.status : null, to: body.status });
+    return json(200, { ok: true });
+  }
+
+  // Web finds (2026-12-17): status (reported / not / ours / new), or
+  // delist: links sent to Google Search for de-listing (rows are added for
+  // links that aren't web finds, such as Telegram links, kind 'delist').
+  if (event.httpMethod === 'PATCH' && body.web) {
+    const now = new Date().toISOString();
+    if (Array.isArray(body.delist)) {
+      const urls = [...new Set(body.delist.filter(u => typeof u === 'string' && /^https?:\/\//.test(u)).map(u => u.slice(0, 1000)))].slice(0, 1000);
+      if (!urls.length) return json(400, { error: 'no links' });
+      const { data: old } = await supabase.from(WEB_TABLE).select('url').in('url', urls);
+      const have = new Set((old || []).map(o => o.url));
+      const fresh = urls.filter(u => !have.has(u)).map(u => { let h = ''; try { h = new URL(u).hostname.replace(/^www\./, ''); } catch (e) { /* keep empty */ } return { url: u, host: h, platform: /^(t\.me|telegram\.me)$/.test(h) ? 'telegram' : 'web', kind: 'delist', status: 'reported', delisted_at: now }; });
+      if (fresh.length) { const { error } = await supabase.from(WEB_TABLE).insert(fresh); if (error) return json(500, { error: error.message }); }
+      if (have.size) { const { error } = await supabase.from(WEB_TABLE).update({ delisted_at: now }).in('url', [...have]); if (error) return json(500, { error: error.message }); }
+      await piracyAudit(supabase, actorOf(auth), 'search_delisting_sent', urls.length + ' links sent to Google Search', { links: urls.slice(0, 300), to: clip(body.to, 120) || 'Google Search' });
+      return json(200, { ok: true, count: urls.length, at: now });
+    }
+    if (!body.url || !['new', 'reported', 'not', 'ours'].includes(body.status)) return json(400, { error: 'url and a valid status required' });
+    const { data: before } = await supabase.from(WEB_TABLE).select('status').eq('url', body.url).maybeSingle();
+    const { error } = await supabase.from(WEB_TABLE).update({ status: body.status, reviewed_at: body.status === 'new' ? null : now }).eq('url', body.url);
+    if (error) return json(500, { error: error.message });
+    await piracyAudit(supabase, actorOf(auth), 'web_find_reviewed', body.url, { from: before ? before.status : null, to: body.status });
     return json(200, { ok: true });
   }
 
