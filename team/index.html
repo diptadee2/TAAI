@@ -1406,6 +1406,31 @@
   .pool-suggest-chans { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .pool-suggest-chan { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; max-width: 100%; overflow-wrap: anywhere; text-decoration: none; }
   .pool-suggest-chan i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  /* Pirate groups (2026-12-17 redesign) */
+  .pg-ask { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 18px; background: rgba(255,255,255,0.02); }
+  .pg-ask-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 16px; margin-bottom: 8px; }
+  .pg-ask-done { font-size: 14px; }
+  .pg-chans { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; }
+  .pg-ch { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+  .pg-ch:first-child { border-top: 0; }
+  .pg-ch > i { width: 9px; height: 9px; border-radius: 50%; flex: none; margin-top: 6px; }
+  .pg-ch-main { display: grid; min-width: 0; gap: 1px; }
+  .pg-ch-main a, .pg-ch-main b { overflow-wrap: anywhere; font-weight: 500; }
+  .pg-why { font-size: 14px; margin: 10px 0 6px; }
+  .pg-why ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+  .pg-ask-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .pg-sec-h { font-size: 15px; margin: 6px 0 10px; }
+  .pg-empty { border: 1px dashed var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 4px; }
+  .pg-card { border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; }
+  .pg-card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 15px; margin-bottom: 2px; }
+  .pg-next { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.04); font-size: 14px; }
+  .pg-next.is-held { background: rgba(124,58,237,0.12); }
+  .pg-next-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pg-more-box { margin-top: 8px; }
+  .pg-more-box > summary { cursor: pointer; font-size: 13px; color: var(--muted, #a1a1aa); padding: 6px 0; }
+  .pg-more-body { padding-top: 6px; }
+  .pg-state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  @media (max-width: 600px) { .pg-ask-btns .btn { flex: 1 1 100%; } .pg-next-btns, .pg-next-btns .btn { width: 100%; } }
   .nl-payment { stroke: rgba(52,211,153,0.8); stroke-width: 1.6; }
   @media (max-width: 760px) { .radar-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 

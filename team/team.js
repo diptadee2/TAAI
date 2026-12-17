@@ -7906,31 +7906,62 @@
     });
   }
   // Cases: pirate networks made in /team, then the imported case records.
+  // Pirate groups (redesigned 2026-12-17, "can be more intuitive and better
+  // UI"): suggestions one at a time as a yes/no question, with each channel's
+  // status and the reason in plain words; every confirmed group shows its
+  // channels and one next step; notes, members and the rest are folded.
+  function pirChanStatus(link, netState) {
+    var r = null, k = link ? pirKey(link) : null;
+    if (k) state.piracy.rows.some(function (x) { if (pirKey(x.link) === k) { r = x; return true; } return false; });
+    if (r) return r.status === 'up' ? ['Reported, still up', '#ef4444', 'up'] : r.status === 'removed' ? ['Removed', '#6b7280', 'removed'] : r.status === 'moved' ? ['Gone (name reused)', '#6b7280', 'removed'] : r.status === 'unchecked' ? ['Reported (private)', '#d97706', 'reported'] : ['Reported, not checked yet', '#d97706', 'reported'];
+    if (netState === 'removed') return ['Removed', '#6b7280', 'removed'];
+    if (netState === 'suspect') return ['Suspect, not reported', '#d97706', 'new'];
+    if (netState === 'cleared') return ['Marked not piracy', '#94a3b8', 'cleared'];
+    return ['Not reported yet', '#ef4444', 'new'];
+  }
+  // The scanner's reasons, said plainly.
+  function pirWhyPlain(t) {
+    var m;
+    if ((m = t.match(/^(Person|Bot|Payment detail|Ripper credit) (.+) \((.+)\) in (\d+) channels$/))) {
+      var what = m[1] === 'Person' ? 'The same person, ' + m[2] + ',' : m[1] === 'Bot' ? 'The same bot, ' + m[2] + ',' : m[1] === 'Payment detail' ? 'The same payment detail, ' + m[2] + ',' : 'The same ripper credit, ' + m[2] + ',';
+      return what + ' shows up in ' + (m[4] === '2' ? 'both channels' : m[4] + ' of them') + ' (' + m[3].replace(/runs it/, 'runs them') + ').';
+    }
+    if ((m = t.match(/^Look like the same pirate: (.+) and (.+?)(?: \((.+)\))?$/))) return m[1] + ' and ' + m[2] + ' look like the same pirate' + (m[3] ? ': ' + m[3].replace(/^run by /, 'both run by ').replace(/^same name$/, 'same name') : '') + '.';
+    return t;
+  }
+  function pirChanRow(link, title, netState, subs) {
+    var st = pirChanStatus(link, netState);
+    return '<li class="pg-ch"><i style="background:' + st[1] + '"></i><span class="pg-ch-main">' + (link ? '<a href="' + escapeHtml(link) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(title || link.replace('https://', '')) + '</a>' : '<b>' + escapeHtml(title) + '</b>') +
+      '<span class="field-hint">' + st[0] + (subs ? ' · ' + Number(subs).toLocaleString('en-IN') + ' members' : '') + '</span></span></li>';
+  }
+  function renderPirSuggestion() {
+    var c = state.piracy.pool, skip = c.sugSkip || (c.sugSkip = {});
+    var all = c.suggestions || [], left = all.filter(function (g) { return !skip[g.sig]; });
+    if (!all.length) return '';
+    if (!left.length) return '<div class="pg-ask pg-ask-done"><b>Suggested groups</b><div class="field-hint">You skipped the ' + all.length + ' suggestion' + (all.length === 1 ? '' : 's') + ' for now. <button type="button" class="linklike" id="pg-sug-reset">Show them again</button></div></div>';
+    var g = left[0], i = all.indexOf(g);
+    return '<div class="pg-ask"><div class="pg-ask-top"><b>Are these the same pirate?</b><span class="field-hint">' + (all.length - left.length + 1) + ' of ' + all.length + ' suggestions</span></div>' +
+      '<ul class="pg-chans">' + g.channels.map(function (x) { return pirChanRow(x.link, x.title, x.state, x.subs); }).join('') + '</ul>' +
+      '<div class="pg-why"><b>Why the scanner thinks so</b><ul>' + g.why.map(function (t) { return '<li>' + escapeHtml(pirWhyPlain(t)) + '</li>'; }).join('') + '</ul></div>' +
+      (g.inNetworks.length ? '<div class="field-hint">Some of them are already in ' + escapeHtml(g.inNetworks.map(function (n) { return '"' + n.name + '"'; }).join(', ')) + '.</div>' : '') +
+      '<div class="pg-ask-btns"><button type="button" class="btn btn-primary js-sug-accept" data-i="' + i + '">Yes, make them one group</button>' +
+        (g.inNetworks.length ? '<button type="button" class="btn js-sug-add" data-i="' + i + '">Add to ' + (g.inNetworks.length === 1 ? '"' + escapeHtml(g.inNetworks[0].name) + '"' : 'a group') + '</button>' : '') +
+        '<button type="button" class="btn js-sug-dismiss" data-i="' + i + '">No, not related</button>' +
+        '<button type="button" class="linklike js-sug-skip" data-i="' + i + '">Not sure, skip</button></div>' +
+      '<div class="field-hint" style="margin-top:8px;">Yes makes a group, so you can report all its channels in one notice and send one legal notice to whoever runs them.</div></div>';
+  }
   function renderPiracyCases() {
-    var p = state.piracy, c = p.pool;
-    var nSug = (c.suggestions || []).length;
-    var html = pirHead('Pirate groups', c.networks.length + ' network' + (c.networks.length === 1 ? '' : 's') + ' of channels run by the same people' + (nSug ? ', and ' + nSug + ' more the scanner thinks belong together' : '') + '. Act on a whole network at once: one notice, one legal notice, one case pack.',
-      '<button type="button" class="btn btn-primary" id="pool-new-net"' + (c.ready ? '' : ' disabled') + '>+ New network</button>');
+    var p = state.piracy, c = p.pool, nG = c.networks.length;
+    var html = pirHead('Pirate groups', 'Channels run by the same people. Put them in one group once, then report all of them together' + (nG ? '. ' + nG + ' group' + (nG === 1 ? '' : 's') + ' so far.' : '.'),
+      '', '<button type="button" class="linklike" id="pool-new-net"' + (c.ready ? '' : ' disabled') + '>+ New group by hand</button>');
     if (!c.loaded) html += '<div class="field-hint">Loading…</div>';
-    else if (!c.ready) html += '<div class="msg msg-error">Networks need the piracy_networks SQL at the end of supabase/schema.sql.</div>';
+    else if (!c.ready) html += '<div class="msg msg-error">Groups need the piracy_networks SQL at the end of supabase/schema.sql.</div>';
     if (c.creating) html += '<div class="ev-upload"><label>Name<input id="pool-net-name" placeholder="e.g. Batman / Educator679 ring"></label><label>Notes<textarea id="pool-net-notes" rows="2" placeholder="Who they are, how they operate, what we know"></textarea></label>' +
       '<label class="ev-check"><input type="checkbox" id="pool-net-hold"> Investigation going on: put on hold</label>' +
       '<div class="ev-actions"><button type="button" class="btn btn-primary" id="pool-net-create">Create</button><button type="button" class="btn" id="pool-net-cancel">Cancel</button></div></div>';
-    if (c.loaded) html += c.networks.length ? c.networks.map(renderPoolNetwork).join('') : '<div class="field-hint">No pirate groups yet. Use "Add to network" on a find, on Connections, or "+ New network".</div>';
-    if (c.loaded && (c.suggestions || []).length) {
-      html += '<h3 class="cmp-h" style="margin:26px 0 4px;">Suggested networks <span class="field-hint">' + c.suggestions.length + '</span></h3>' +
-        '<div class="field-hint" style="margin:0 0 10px;">Pirate and suspect channels that share an admin, an uploader, a ripper credit, a payment detail or a bot, or look like the same pirate. Check them on Connections before accepting.</div>' +
-        c.suggestions.map(function (g, i) {
-          return '<div class="pool-suggest"><div class="pool-suggest-chans">' + g.channels.map(function (x) {
-            return '<a href="' + escapeHtml(x.link || '#') + '" target="_blank" rel="noopener noreferrer" class="pool-suggest-chan"><i style="background:' + (NET_STATE[x.state] || ['', '#888'])[1] + '"></i>' + escapeHtml(x.title) + '</a>';
-          }).join('') + '</div>' +
-            '<ul class="pir-reasons">' + g.why.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join('') + '</ul>' +
-            (g.inNetworks.length ? '<div class="field-hint">Some are already in: ' + escapeHtml(g.inNetworks.map(function (n) { return n.name; }).join(', ')) + '</div>' : '') +
-            '<div class="pool-net-foot"><button type="button" class="btn btn-small btn-primary js-sug-accept" data-i="' + i + '">Create network</button>' +
-            (g.inNetworks.length ? '<button type="button" class="btn btn-small js-sug-add" data-i="' + i + '">Add to a network…</button>' : '') +
-            '<button type="button" class="linklike js-sug-dismiss" data-i="' + i + '">Not related</button></div></div>';
-        }).join('');
-    }
+    if (c.loaded) html += renderPirSuggestion();
+    if (c.loaded) html += nG ? '<h3 class="pg-sec-h">Your groups</h3>' + c.networks.map(renderPoolNetwork).join('')
+      : (c.suggestions || []).length ? '' : '<div class="pg-empty"><b>No pirate groups yet</b><div class="field-hint">The scanner suggests groups here when channels share an admin, an uploader, a payment detail or a bot. You can also add a find to a group from Review, or from Connections.</div></div>';
     html += '<details class="pir-sig" style="margin-top:22px;"' + (state.piracy.recOpen ? ' open' : '') + ' id="pir-rec-fold"><summary>Imported case records</summary><div style="margin-top:10px;">' + renderPiracyRecords() + '</div></details>';
     return html;
   }
@@ -8312,12 +8343,26 @@
   function renderPoolNetwork(n) {
     var p = state.piracy, c = p.pool, st = NET_STATES[n.state] || [n.state, '#888'];
     var sim = c.sim[n.id], held = n.state === 'investigating';
-    var chans = n.members.filter(function (m) { return ['channel', 'group', 'invite'].indexOf(m.kind) !== -1 && m.link; }).length;
+    var chanM = n.members.filter(function (m) { return ['channel', 'group', 'invite'].indexOf(m.kind) !== -1 && m.link; });
+    var chans = chanM.length;
     var byLog = {}; p.rows.forEach(function (r) { byLog[pirKey(r.link)] = r; });
-    return '<details class="ev-group ev-report pool-net" data-poolnet="' + n.id + '"' + (c.open['n' + n.id] ? ' open' : '') + '>' +
-      '<summary><span>' + escapeHtml(n.name) + '<span class="ev-rep-req"><span class="ev-live" style="--c:' + st[1] + '">' + st[0] + '</span> · ' + n.members.length + ' member' + (n.members.length === 1 ? '' : 's') + ' · updated ' + escapeHtml(fmtIstDateTime(n.updated_at)) + '</span></span></summary>' +
-      '<div class="ev-rep-body">' +
-        (held ? '<div class="pool-hold">On hold for an investigation' + (n.hold_reason ? ': ' + escapeHtml(n.hold_reason) : '') + '. Nothing in this network can go into a notice or the log until the hold is released.</div>' : '') +
+    var cnt = { new: 0, up: 0, removed: 0, reported: 0 };
+    chanM.forEach(function (m) { var k = pirChanStatus(m.link, 'pirate')[2]; cnt[k] = (cnt[k] || 0) + 1; });
+    var others = n.members.length - chans;
+    // One next step for the group.
+    var next = held ? ['On hold for an investigation' + (n.hold_reason ? ': ' + escapeHtml(n.hold_reason) : '') + '. Nothing in it can be reported until the hold is released.', '<button type="button" class="btn btn-small js-pool-release" data-id="' + n.id + '">Release the hold</button>']
+      : n.state === 'closed' ? ['Closed.', '']
+      : !chans ? ['No channels in this group yet. Add them under "Members and notes".', '']
+      : cnt.new ? [cnt.new + ' channel' + (cnt.new === 1 ? ' is' : 's are') + ' not reported yet.', '<button type="button" class="btn btn-small btn-primary js-pool-takedown" data-id="' + n.id + '" data-only="new">Report ' + (cnt.new === 1 ? 'it' : 'all ' + cnt.new) + ' to Telegram</button>']
+      : cnt.up ? [cnt.up + ' still up after reporting. Telegram isn\'t acting on ' + (cnt.up === 1 ? 'it' : 'them') + ': send whoever runs the group a legal notice.', '<button type="button" class="btn btn-small btn-primary js-pool-legal" data-id="' + n.id + '">Draft a legal notice</button><button type="button" class="btn btn-small js-pool-takedown" data-id="' + n.id + '">Report again</button>']
+      : cnt.reported ? ['Reported. Waiting for Telegram; Follow up checks whether they come down.', '']
+      : ['Everything in this group is down.', '<button type="button" class="btn btn-small js-pool-close" data-id="' + n.id + '">Close the group</button>'];
+    return '<section class="pg-card" style="--c:' + st[1] + '">' +
+      '<div class="pg-card-h"><b>' + escapeHtml(n.name) + '</b><span class="ev-live" style="--c:' + st[1] + '">' + st[0] + '</span></div>' +
+      '<div class="field-hint">' + chans + ' channel' + (chans === 1 ? '' : 's') + (cnt.up ? ' · ' + cnt.up + ' still up' : '') + (cnt.removed ? ' · ' + cnt.removed + ' removed' : '') + (others ? ' · ' + others + ' ' + (others === 1 ? 'person, bot or payment detail' : 'people, bots or payment details') : '') + '</div>' +
+      (chans ? '<ul class="pg-chans">' + chanM.map(function (m) { return pirChanRow(m.link, m.label, 'pirate'); }).join('') + '</ul>' : '') +
+      '<div class="pg-next' + (held ? ' is-held' : '') + '"><span>' + next[0] + '</span>' + (next[1] ? '<span class="pg-next-btns">' + next[1] + '</span>' : '') + '</div>' +
+      '<details class="pg-more-box" data-poolnet="' + n.id + '"' + (c.open['n' + n.id] ? ' open' : '') + '><summary>Members and notes</summary><div class="pg-more-body">' +
         '<textarea class="pool-notes-box js-pool-notes" data-id="' + n.id + '" rows="2" aria-label="Notes" placeholder="Notes: who they are, how they operate, what we know">' + escapeHtml(n.notes || '') + '</textarea>' +
         (n.members.length ? '<ul class="pool-members">' + n.members.map(function (m) {
           var r = m.link ? byLog[pirKey(m.link)] : null;
@@ -8339,13 +8384,12 @@
               ' <span class="field-hint">· ' + escapeHtml((stt ? stt + ' · ' : '') + o.why.slice(0, 2).join('; ')) + '</span> <button type="button" class="linklike js-pool-sim-add" data-id="' + n.id + '" data-i="' + i + '">+ add</button></li>';
           }).join('') + '</ul><button type="button" class="btn btn-small js-pool-sim-all" data-id="' + n.id + '" style="margin-top:6px;">Add all ' + sim.length + '</button>' : '<div class="field-hint">Nothing linked to these members yet. The scanner adds links as it reads more chats.</div>') : '') +
         '<div class="pool-net-foot">' +
-          '<button type="button" class="btn btn-small btn-primary js-pool-takedown" data-id="' + n.id + '"' + (held || !chans ? ' disabled' : '') + '>Draft takedown' + (chans ? ' (' + chans + ')' : '') + '</button>' +
-          '<button type="button" class="btn btn-small js-pool-legal" data-id="' + n.id + '"' + (held ? ' disabled' : '') + '>Draft legal notice</button>' +
           (Array.isArray(sim) || sim === 'loading' ? '' : '<button type="button" class="btn btn-small js-pool-sim" data-id="' + n.id + '">Find similar pirates</button>') +
-          '<select class="pool-state js-pool-state" data-id="' + n.id + '" aria-label="Network status">' + Object.keys(NET_STATES).map(function (k) { return '<option value="' + k + '"' + (k === n.state ? ' selected' : '') + '>' + NET_STATES[k][0] + '</option>'; }).join('') + '</select>' +
+          (!held && chans && !/js-pool-legal/.test(next[1]) ? '<button type="button" class="btn btn-small js-pool-legal" data-id="' + n.id + '">Draft a legal notice</button>' : '') +
+          '<label class="pg-state">Status <select class="pool-state js-pool-state" data-id="' + n.id + '" aria-label="Group status">' + Object.keys(NET_STATES).map(function (k) { return '<option value="' + k + '"' + (k === n.state ? ' selected' : '') + '>' + NET_STATES[k][0] + '</option>'; }).join('') + '</select></label>' +
           '<span class="pool-net-more"><button type="button" class="linklike js-pool-rename" data-id="' + n.id + '">rename</button><button type="button" class="linklike js-pool-del" data-id="' + n.id + '">delete</button></span>' +
         '</div>' +
-      '</div></details>';
+      '</div></details></section>';
   }
   // Bar shown when finds are ticked (Found and Act later share the selection).
   function renderPirSelBar() {
@@ -8458,13 +8502,24 @@
     var nn = document.getElementById('pool-new-net');
     if (nn) nn.addEventListener('click', function () { c.creating = true; render(); });
     var sug = function (b) { return (c.suggestions || [])[Number(b.getAttribute('data-i'))]; };
+    each('.js-sug-skip', function (b) { var g = sug(b); if (!g) return; (c.sugSkip = c.sugSkip || {})[g.sig] = 1; render(); });
+    var rs = document.getElementById('pg-sug-reset'); if (rs) rs.addEventListener('click', function () { c.sugSkip = {}; render(); });
+    each('.js-pool-release', function (b) {
+      var n = net(b.getAttribute('data-id')); if (!n || !window.confirm('Release the hold on "' + n.name + '"? Notices can then be drafted for it.')) return;
+      casesApi({ action: 'update_network', id: n.id, state: 'pending' }).then(function (r) { Object.assign(n, r.network); render(); }).catch(fail);
+    });
+    each('.js-pool-close', function (b) {
+      var n = net(b.getAttribute('data-id')); if (!n) return;
+      casesApi({ action: 'update_network', id: n.id, state: 'closed' }).then(function (r) { Object.assign(n, r.network); p.msg = '"' + n.name + '" closed.'; render(); }).catch(fail);
+    });
     each('.js-sug-accept', function (b) {
       var g = sug(b); if (!g) return;
-      var name = window.prompt('Name for this network', (g.channels[0] && g.channels[0].title ? g.channels[0].title : 'New') + ' ring');
-      if (name === null || !name.trim()) return;
+      // Named after its biggest channel; rename it any time.
+      var top = g.channels.slice().sort(function (x, y) { return (y.subs || 0) - (x.subs || 0); })[0];
+      var name = ((top && top.title) || 'New').replace(/\s*\((private|private group)\)$/i, '') + ' group';
       b.disabled = true;
       casesApi({ action: 'accept_suggestion', sig: g.sig, name: name.trim(), notes: 'From a suggestion: ' + g.why.join('; '), channels: g.channels, entities: g.entities })
-        .then(function (r) { c.networks.unshift(r.network); c.suggestions = c.suggestions.filter(function (x) { return x !== g; }); c.open['n' + r.network.id] = true; p.msg = 'Network "' + r.network.name + '" made with ' + r.network.members.length + ' members.'; render(); }).catch(fail);
+        .then(function (r) { c.networks.unshift(r.network); c.suggestions = c.suggestions.filter(function (x) { return x !== g; }); p.msg = 'Group "' + r.network.name + '" made with ' + r.network.members.length + ' members. It is under Your groups; rename it any time.'; render(); }).catch(fail);
     });
     each('.js-sug-add', function (b) {
       var g = sug(b); if (!g) return;
@@ -8473,8 +8528,8 @@
     });
     each('.js-sug-dismiss', function (b) {
       var g = sug(b); if (!g) return;
-      if (!window.confirm('Hide this suggestion? It comes back only if the group of channels changes.')) return;
-      casesApi({ action: 'dismiss_suggestion', sig: g.sig }).then(function () { c.suggestions = c.suggestions.filter(function (x) { return x !== g; }); render(); }).catch(fail);
+      b.disabled = true;
+      casesApi({ action: 'dismiss_suggestion', sig: g.sig }).then(function () { c.suggestions = c.suggestions.filter(function (x) { return x !== g; }); p.msg = 'Noted: not related. That suggestion won\'t come back unless the scanner finds new links between them.'; render(); }).catch(fail);
     });
     var nc = document.getElementById('pool-net-cancel');
     if (nc) nc.addEventListener('click', function () { c.creating = false; render(); });
@@ -8539,7 +8594,12 @@
     };
     each('.js-pool-sim-add', function (b) { var n = net(b.getAttribute('data-id')); addSim(n, [c.sim[n.id][+b.getAttribute('data-i')]]); });
     each('.js-pool-sim-all', function (b) { var n = net(b.getAttribute('data-id')); addSim(n, c.sim[n.id]); });
-    each('.js-pool-takedown', function (b) { var n = net(b.getAttribute('data-id')); pirStartTakedown(pirSectionsFor(n.members), 'Takedown: ' + n.name, n.id); });
+    each('.js-pool-takedown', function (b) {
+      var n = net(b.getAttribute('data-id'));
+      // "Report it": only the group's channels not reported yet (people and bots stay as associated accounts).
+      var mem = b.getAttribute('data-only') === 'new' ? n.members.filter(function (m) { return ['channel', 'group', 'invite'].indexOf(m.kind) === -1 || !m.link || pirChanStatus(m.link, 'pirate')[2] === 'new'; }) : n.members;
+      pirStartTakedown(pirSectionsFor(mem), 'Takedown: ' + n.name, n.id);
+    });
     each('.js-pool-legal', function (b) {
       var n = net(b.getAttribute('data-id')), l = pirLegalFromNetwork(n);
       casesApi({ action: 'save_draft', kind: 'legal', title: l.title, network_id: n.id, body: l }).then(function (r) { c.drafts.unshift(r.draft); pirOpenDraft(r.draft); }).catch(fail);
