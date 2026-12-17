@@ -75,6 +75,7 @@
   "taai.live",
   "play.google.com/store/apps/details?id=live.taai.www",
   "youtube.com/@Manojkumar_TAAI",
+  "youtube.com/@Manojkumar_GateDA",
   "github.com/taai2025",
   "github.com/diptadee2"
  ],
@@ -183,7 +184,9 @@
    "Test Series"
   ]
  ],
- "own_youtube": [],
+ "own_youtube": [
+  "UCqvokBUp6g-0NEt9TIsO2_A"
+ ],
  "auto": {
   "recheck": true
  }
