@@ -13,7 +13,9 @@
 // its own; ?dawat-preview shows it anyway (button not clickable).
 (function () {
   'use strict';
-  var DAWAT_URL = '';
+  var DAWAT_URL = 'https://learn.taai.live/learn/DAwat-1';
+  // WhatsApp community, shown as a small link under the button.
+  var COMMUNITY_URL = 'https://chat.whatsapp.com/EQi4Wpo83Xf8GpFMQYim5z';
   var DATES = ['2026-12-27', '2027-01-03', '2027-01-17', '2027-01-24', '2027-01-31'];
   var CLOSE_HOUR_IST = 18; // open 9 AM to 6 PM IST
   var HIDE_MS = 24 * 60 * 60 * 1000;
@@ -67,9 +69,11 @@
     '.dwp-btn{margin-top:18px;background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;padding:12px 18px;box-shadow:5px 5px 0 #FDE047;font:800 18px Poppins,Arial,sans-serif;transition:transform .12s,box-shadow .12s}' +
     '.dwp-btn:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #FDE047}' +
     '.dwp-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}' +
+    '.dwp-wa{display:block;text-align:center;margin-top:14px;font:600 14px Poppins,Arial,sans-serif;color:#111 !important;text-decoration:underline;text-underline-offset:3px;padding:6px 0}' +
+    '.dwp-wa:hover{background:#FDE047}' +
     '.dwp-x{position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111}' +
     '.dwp-x:hover{background:#FDE047}' +
-    '.dwp-btn:focus-visible,.dwp-x:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
+    '.dwp-btn:focus-visible,.dwp-x:focus-visible,.dwp-wa:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
     '@media (max-width:420px){.dwp{padding:22px 18px 20px}.dwp-h{font-size:28px}.dwp-sub{font-size:15px}.dwp-st b{font-size:22px}.dwp-st{padding:7px 8px}.dwp-next{font-size:16px}.dwp-dates{gap:6px}.dwp-dates li{font-size:12px;padding:4px 6px}}' +
     '.dwp-in .dwp-h,.dwp-in .dwp-sub,.dwp-in .dwp-stats,.dwp-in .dwp-next,.dwp-in .dwp-dates,.dwp-in .dwp-btn{animation:dwp-rise .42s cubic-bezier(.22,1,.36,1) both}' +
     '.dwp-in .dwp-h{animation-delay:.1s}.dwp-in .dwp-sub{animation-delay:.16s}.dwp-in .dwp-stats{animation-delay:.22s}.dwp-in .dwp-next{animation-delay:.28s}.dwp-in .dwp-dates{animation-delay:.34s}.dwp-in .dwp-btn{animation-delay:.42s}' +
@@ -120,6 +124,7 @@
         '<ul class="dwp-dates">' + dates + '</ul>' +
         '<p class="dwp-small">Open 9 AM to 6 PM IST. Start by 3 PM to get the full 3 hours.</p>' +
         link +
+        (COMMUNITY_URL ? '<a class="dwp-wa" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener">Join the DAwat WhatsApp community <span aria-hidden="true">→</span></a>' : '') +
       '</div>';
     document.body.appendChild(el);
     prevOverflow = document.documentElement.style.overflow;
