@@ -77,7 +77,7 @@
     '.dwp-env-front{z-index:4}' +
     '.dwp-env-flap{z-index:5;height:60% !important;transform-origin:50% 1.5px}' +
     '.dwp-play .dwp-env-flap{animation:dwp-flap .55s cubic-bezier(.5,0,.2,1) 1.2s both}' +
-    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(64) + ';height:' + u(64) + ';margin:' + u(-32) + ' 0 0 ' + u(-32) + ';border-radius:50%;background:radial-gradient(circle at 35% 30%,#F87171,#DC2626 55%,#991B1B);border:3px solid #111;box-shadow:0 0 0 ' + u(4) + ' #DC2626 inset,3px 3px 0 #111;display:flex;align-items:center;justify-content:center;font:900 ' + u(20) + ' Poppins,Arial,sans-serif;color:#fff;letter-spacing:-.02em}' +
+    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(72) + ';height:' + u(72) + ';margin:' + u(-36) + ' 0 0 ' + u(-36) + ';border-radius:50%;background:#fff url(/logo.webp) 50% 52%/200% auto no-repeat;border:3px solid #111;box-shadow:0 0 0 ' + u(5) + ' #DC2626 inset,3px 3px 0 #111}' +
     '.dwp-play .dwp-env-seal{animation:dwp-seal .42s ' + EASE_OUT + ' .98s both}' +
     '.dwp-env-letter{position:absolute;z-index:2;left:6%;right:6%;top:8%;height:86%;background:#FFF4D6;border:3px solid #111;padding:' + u(16) + ';font-family:Poppins,Arial,sans-serif;color:#111;text-align:center}' +
     '.dwp-env-letter::before{content:"";position:absolute;inset:' + u(6) + ';border:1.5px dashed rgba(17,17,17,.4);pointer-events:none}' +
@@ -211,7 +211,7 @@
           '<div class="dwp-env-back"></div>' +
           '<div class="dwp-env-letter"><small>You\u2019re invited to a</small><b>DAwat</b><span>' + when() + '</span></div>' +
           confetti() + FRONT_SVG + FLAP_SVG +
-          '<div class="dwp-env-seal">DA</div>' +
+          '<div class="dwp-env-seal" role="img" aria-label="TAAI"></div>' +
         '</div><div class="dwp-env-hint">Tap to open</div></div>' +
         '<div class="dwp" tabindex="-1">' +
           '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · free</span>' +
