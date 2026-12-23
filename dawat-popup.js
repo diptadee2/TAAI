@@ -100,53 +100,44 @@
     '@keyframes dwp-hint{0%,100%{opacity:0}25%,75%{opacity:.85}}' +
     '@keyframes dwp-away{to{opacity:0;transform:translateY(90px) scale(.92) rotate(3deg)}}' +
     // ---- The card ----
-    '.dwp{position:relative;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#FFF4D6;border:3px solid #111;box-shadow:9px 9px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:26px 26px 20px;-webkit-text-size-adjust:100%;text-size-adjust:100%;visibility:hidden;opacity:0;transform-origin:50% 50%}' +
-    '.dwp::before{content:"";position:absolute;inset:7px;border:1.5px dashed rgba(17,17,17,.35);pointer-events:none}' +
+    '.dwp{position:relative;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;background:#FFFBF0;border:2.5px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:center;box-sizing:border-box;padding:26px 28px 24px;-webkit-text-size-adjust:100%;text-size-adjust:100%;visibility:hidden;opacity:0;transform-origin:50% 50%}' +
+    '.dwp::before{content:"";position:absolute;inset:7px;border:1px solid rgba(17,17,17,.16);pointer-events:none}' +
     '.dwp-open .dwp{visibility:visible;opacity:1}' +
     '.dwp-fade .dwp{animation:dwp-pop .45s ' + SPRING + ' both}' +
     '@keyframes dwp-pop{from{opacity:0;transform:translateY(24px) scale(.9)}to{opacity:1;transform:none}}' +
     '.dwp *{box-sizing:border-box}.dwp:focus{outline:none}' +
-    '.dwp-top{display:flex;align-items:center;justify-content:space-between;gap:12px}' +
-    '.dwp-label{font:500 13px "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;background:#111;color:#FDE047;padding:6px 10px}' +
-    '.dwp-x{flex:none;width:40px;height:40px;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111;transition:transform .12s,box-shadow .12s,background .12s}' +
-    '.dwp-x:hover{background:#FDE047;transform:translate(1px,1px);box-shadow:1px 1px 0 #111}' +
-    '.dwp-h{font:900 33px/1.1 Poppins,Arial,sans-serif;letter-spacing:-.02em;margin:16px 0 0;color:#111}' +
-    '.dwp-h .dwp-hl{background:#FDE047;border:3px solid #111;padding:0 8px;box-shadow:4px 4px 0 #111;display:inline-block;transform:rotate(-1.5deg);margin-top:4px}' +
-    '.dwp-sub{font:600 16.5px/1.35 Poppins,Arial,sans-serif;margin:12px 0 0;color:#111}' +
-    '.dwp-when{display:flex;gap:14px;align-items:center;margin-top:18px;background:#FDE047;border:2.5px solid #111;box-shadow:4px 4px 0 #111;padding:12px}' +
-    '.dwp-cal{flex:none;width:72px;background:#fff;border:2.5px solid #111;text-align:center;overflow:hidden}' +
-    '.dwp-cal i{display:block;background:#E5372C;color:#fff;font:600 11px/1 "DM Mono",ui-monospace,Menlo,monospace;font-style:normal;letter-spacing:.12em;padding:5px 0;text-transform:uppercase;border-bottom:2.5px solid #111}' +
-    '.dwp-cal b{display:block;font:900 32px/1 Poppins,Arial,sans-serif;padding:6px 0 0}' +
-    '.dwp-cal span{display:block;font:700 11px/1 Poppins,Arial,sans-serif;padding:3px 0 7px;text-transform:uppercase;letter-spacing:.06em}' +
-    '.dwp-when-t b{display:block;font:900 19px/1.2 Poppins,Arial,sans-serif}' +
-    '.dwp-when-t span{display:block;margin-top:4px;font:500 13.5px/1.4 Poppins,Arial,sans-serif;color:#222}' +
-    '.dwp-stats{display:flex;gap:10px;margin-top:16px}' +
-    '.dwp-st{flex:1;border:2.5px solid #111;box-shadow:3px 3px 0 #111;padding:8px 10px}' +
-    '.dwp-st b{display:block;font:900 26px/1 Poppins,Arial,sans-serif}' +
-    '.dwp-st span{font:600 13px Poppins,Arial,sans-serif;color:#333}' +
-    '.dwp-st:nth-child(1){background:#C4B5FD}.dwp-st:nth-child(2){background:#F9A8D4}.dwp-st:nth-child(3){background:#7DD3FC}' +
-    '.dwp-small{font:600 13.5px/1.45 Poppins,Arial,sans-serif;color:#111;margin:16px 0 0;padding:2px 0 2px 10px;border-left:3px solid #EC4899}' +
-    '.dwp-btn{position:relative;margin-top:18px;background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:8px;min-height:50px;padding:12px 18px;box-shadow:5px 5px 0 #FDE047;font:800 18px Poppins,Arial,sans-serif;overflow:hidden;transition:transform .12s,box-shadow .12s}' +
-    '.dwp-btn::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:translateX(-150%)}' +
-    '.dwp-open .dwp-btn::after{animation:dwp-sheen 3.6s ease-in-out 1.2s infinite}' +
-    '@keyframes dwp-sheen{0%,70%{transform:translateX(-150%)}100%{transform:translateX(350%)}}' +
-    '.dwp-btn:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #FDE047}' +
+    '.dwp-top{position:relative;display:flex;justify-content:center;align-items:center;min-height:24px}' +
+    '.dwp-label{font:500 12px \"DM Mono\",ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#6B6B6B}' +
+    '.dwp-x{position:absolute;right:-14px;top:-12px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background .15s}' +
+    '.dwp-x:hover{background:rgba(17,17,17,.07)}' +
+    '.dwp-h{margin:14px 0 0;color:#111}' +
+    '.dwp-h .dwp-pre{display:block;font:500 17px/1.3 Poppins,Arial,sans-serif;color:#444}' +
+    '.dwp-h .dwp-hl{display:inline-block;margin-top:2px;padding:0 6px;font:900 54px/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
+    '.dwp-sub{font:500 15px/1.4 Poppins,Arial,sans-serif;margin:8px 0 0;color:#333}' +
+    '.dwp-list{margin:20px 0 0;padding:0;border-top:2px solid #111;border-bottom:2px solid #111;text-align:left}' +
+    '.dwp-row{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:baseline;padding:11px 2px}' +
+    '.dwp-row+.dwp-row{border-top:1px solid rgba(17,17,17,.14)}' +
+    '.dwp-row dt{font:500 11.5px \"DM Mono\",ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#777}' +
+    '.dwp-row dd{margin:0;font:700 15.5px/1.35 Poppins,Arial,sans-serif}' +
+    '.dwp-row dd small{display:block;margin-top:2px;font:500 13px/1.4 Poppins,Arial,sans-serif;color:#555}' +
+    '.dwp-small{font:500 13px/1.45 Poppins,Arial,sans-serif;color:#555;margin:14px 0 0}' +
+    '.dwp-btn{margin-top:18px;background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:8px;min-height:52px;padding:12px 18px;border:2.5px solid #111;box-shadow:4px 4px 0 #FDE047;font:800 17px Poppins,Arial,sans-serif;transition:transform .12s,box-shadow .12s}' +
+    '.dwp-btn:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 #FDE047}' +
     '.dwp-btn .dwp-arr{display:inline-block;transition:transform .15s}.dwp-btn:hover .dwp-arr{transform:translateX(4px)}' +
-    '.dwp-wa{margin-top:14px;background:#25D366;color:#111 !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:3px solid #111;box-shadow:5px 5px 0 #111;font:800 15.5px/1.25 Poppins,Arial,sans-serif;text-align:center;transition:transform .12s,box-shadow .12s}' +
+    '.dwp-wa{margin-top:12px;background:#25D366;color:#111 !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:52px;padding:10px 16px;border:2.5px solid #111;box-shadow:4px 4px 0 #111;font:700 15px/1.25 Poppins,Arial,sans-serif;text-align:center;transition:transform .12s,box-shadow .12s}' +
     '.dwp-wa svg{flex:none}' +
-    '.dwp-wa:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #111}' +
-    '@media (max-width:420px){.dwp-wa{font-size:14px;gap:8px;padding:9px 12px}}' +
+    '.dwp-wa:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 #111}' +
     '.dwp-btn:focus-visible,.dwp-x:focus-visible,.dwp-wa:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
-    '@media (max-width:420px){.dwp{padding:20px 18px 16px}.dwp-h{font-size:27px;margin-top:14px}.dwp-sub{font-size:15px}.dwp-when{gap:11px;padding:10px}.dwp-cal{width:62px}.dwp-cal b{font-size:28px}.dwp-when-t b{font-size:16.5px}.dwp-when-t span{font-size:12.5px}.dwp-st b{font-size:22px}.dwp-st{padding:7px 8px}.dwp-st span{font-size:12px}.dwp-small{font-size:12.5px}}' +
+    '@media (max-width:420px){.dwp{padding:22px 20px 20px}.dwp-x{right:-8px;top:-10px}.dwp-h .dwp-pre{font-size:15.5px}.dwp-h .dwp-hl{font-size:44px}.dwp-sub{font-size:14px}.dwp-list{margin-top:16px}.dwp-row{grid-template-columns:52px 1fr;gap:10px;padding:10px 0}.dwp-row dd{font-size:14.5px}.dwp-row dd small{font-size:12.5px}.dwp-small{font-size:12.5px}.dwp-btn{font-size:16px}.dwp-wa{font-size:14px;gap:8px;padding:9px 12px}}' +
     // Parts rise in one after another once the card is open
     '.dwp-open .dwp-r{animation:dwp-rise .4s ' + EASE_OUT + ' .26s both}' +
     '.dwp-open .dwp-r:nth-child(2){animation-delay:.3s}.dwp-open .dwp-r:nth-child(3){animation-delay:.34s}.dwp-open .dwp-r:nth-child(4){animation-delay:.38s}.dwp-open .dwp-r:nth-child(5){animation-delay:.42s}.dwp-open .dwp-r:nth-child(6){animation-delay:.46s}.dwp-open .dwp-r:nth-child(7){animation-delay:.5s}.dwp-open .dwp-r:nth-child(8){animation-delay:.54s}' +
     // After a tap (no morph) the parts come in sooner
     '.dwp-fade .dwp-r{animation-delay:.08s !important}' +
-    '.dwp-open .dwp-hl{animation:dwp-stamp .5s ' + SPRING + ' .55s both}' +
+    '.dwp-open .dwp-hl{animation:dwp-swipe .55s ' + EASE_OUT + ' .6s both}' +
     '.dwp-fade .dwp-hl{animation-delay:.2s}' +
     '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
-    '@keyframes dwp-stamp{from{opacity:0;scale:1.6;rotate:-10deg}to{opacity:1;scale:1;rotate:0deg}}' +
+    '@keyframes dwp-swipe{from{background-size:0% 40%}to{background-size:100% 40%}}' +
     '@media (prefers-reduced-motion:reduce){.dwp-backdrop{transition:none}.dwp-backdrop *,.dwp-backdrop *::after{animation:none !important;transition:none !important}}';
 
   var FRONT_SVG = '<svg class="dwp-env-front" viewBox="0 0 340 218" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L170 124 L338.5 1.5 L338.5 216.5 L1.5 216.5 Z" fill="#F9A8D4" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M1.5 216.5 L136 101 M338.5 216.5 L204 101" stroke="#111" stroke-width="3" fill="none"/></svg>';
@@ -201,7 +192,6 @@
     if (!document.getElementById('dwp-css')) {
       var st = document.createElement('style'); st.id = 'dwp-css'; st.textContent = CSS; document.head.appendChild(st);
     }
-    var p = STAGE.date.split('-'), mon = MONTHS[+p[1] - 1].slice(0, 3);
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'dwp-backdrop';
@@ -214,16 +204,18 @@
           '<div class="dwp-env-seal" role="img" aria-label="TAAI"></div>' +
         '</div><div class="dwp-env-hint">Tap to open</div></div>' +
         '<div class="dwp" tabindex="-1">' +
-          '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · free</span>' +
-            '<button type="button" class="dwp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>' +
-          '<h2 class="dwp-h dwp-r" id="dwp-title">You\u2019re invited to a <span class="dwp-hl">DAwat</span></h2>' +
+          '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · Free</span>' +
+            '<button type="button" class="dwp-x" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
+          '<h2 class="dwp-h dwp-r" id="dwp-title"><span class="dwp-pre">You\u2019re invited to a</span><span class="dwp-hl">DAwat</span></h2>' +
           '<p class="dwp-sub dwp-r">Free All India Mock Test for GATE DA 2027</p>' +
-          '<div class="dwp-when dwp-r"><div class="dwp-cal" aria-hidden="true"><i>' + STAGE.weekday.slice(0, 3) + '</i><b>' + (+p[2]) + '</b><span>' + mon + '</span></div>' +
-            '<div class="dwp-when-t"><b>' + (isToday() ? 'Today, ' : '') + when() + '</b><span>Open 9 AM to 6 PM IST. Start by 3 PM to get the full 3 hours.</span></div></div>' +
-          '<div class="dwp-stats dwp-r" aria-label="65 questions, 100 marks, 3 hours"><div class="dwp-st"><b>65</b><span>questions</span></div><div class="dwp-st"><b>100</b><span>marks</span></div><div class="dwp-st"><b>3</b><span>hours</span></div></div>' +
-          '<p class="dwp-small dwp-r">You can join now, but the test can only be taken on ' + when() + ', 9 AM to 6 PM IST.</p>' +
+          '<dl class="dwp-list dwp-r">' +
+            '<div class="dwp-row"><dt>When</dt><dd>' + (isToday() ? 'Today, ' : '') + when() + '</dd></div>' +
+            '<div class="dwp-row"><dt>Time</dt><dd>9 AM to 6 PM IST<small>Start by 3 PM to get the full 3 hours.</small></dd></div>' +
+            '<div class="dwp-row"><dt>Paper</dt><dd>65 questions · 100 marks · 3 hours</dd></div>' +
+          '</dl>' +
+          '<p class="dwp-small dwp-r">You can join now, but the test can only be taken on the day, 9 AM to 6 PM IST.</p>' +
           '<a class="dwp-btn dwp-r" href="' + STAGE.url + '" target="_blank" rel="noopener">Join the DAwat <span class="dwp-arr" aria-hidden="true">→</span></a>' +
-          (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community for discussion</span></a>' : '') +
+          (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community</span></a>' : '') +
         '</div>' +
       '</div>';
     document.body.appendChild(el);
