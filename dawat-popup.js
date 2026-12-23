@@ -132,8 +132,10 @@
     '@keyframes dwp-sheen{0%,70%{transform:translateX(-150%)}100%{transform:translateX(350%)}}' +
     '.dwp-btn:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #FDE047}' +
     '.dwp-btn .dwp-arr{display:inline-block;transition:transform .15s}.dwp-btn:hover .dwp-arr{transform:translateX(4px)}' +
-    '.dwp-wa{display:block;text-align:center;margin-top:12px;font:600 14px/1.4 Poppins,Arial,sans-serif;color:#111 !important;text-decoration:underline;text-underline-offset:3px;padding:6px 0}' +
-    '.dwp-wa:hover{background:#FDE047}' +
+    '.dwp-wa{margin-top:14px;background:#25D366;color:#111 !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:10px;min-height:48px;padding:10px 16px;border:3px solid #111;box-shadow:5px 5px 0 #111;font:800 15.5px/1.25 Poppins,Arial,sans-serif;text-align:center;transition:transform .12s,box-shadow .12s}' +
+    '.dwp-wa svg{flex:none}' +
+    '.dwp-wa:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #111}' +
+    '@media (max-width:420px){.dwp-wa{font-size:14px;gap:8px;padding:9px 12px}}' +
     '.dwp-btn:focus-visible,.dwp-x:focus-visible,.dwp-wa:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
     '@media (max-width:420px){.dwp{padding:20px 18px 16px}.dwp-h{font-size:27px;margin-top:14px}.dwp-sub{font-size:15px}.dwp-when{gap:11px;padding:10px}.dwp-cal{width:62px}.dwp-cal b{font-size:28px}.dwp-when-t b{font-size:16.5px}.dwp-when-t span{font-size:12.5px}.dwp-st b{font-size:22px}.dwp-st{padding:7px 8px}.dwp-st span{font-size:12px}.dwp-small{font-size:12.5px}}' +
     // Parts rise in one after another once the card is open
@@ -221,7 +223,7 @@
           '<div class="dwp-stats dwp-r" aria-label="65 questions, 100 marks, 3 hours"><div class="dwp-st"><b>65</b><span>questions</span></div><div class="dwp-st"><b>100</b><span>marks</span></div><div class="dwp-st"><b>3</b><span>hours</span></div></div>' +
           '<p class="dwp-small dwp-r">You can join now, but the test can only be taken on ' + when() + ', 9 AM to 6 PM IST.</p>' +
           '<a class="dwp-btn dwp-r" href="' + STAGE.url + '" target="_blank" rel="noopener">Join the DAwat <span class="dwp-arr" aria-hidden="true">→</span></a>' +
-          (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener">Join the WhatsApp community for discussion <span aria-hidden="true">→</span></a>' : '') +
+          (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community for discussion</span></a>' : '') +
         '</div>' +
       '</div>';
     document.body.appendChild(el);
