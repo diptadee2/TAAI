@@ -91,8 +91,6 @@
     '.dwp-env-letter b{display:inline-block;padding:0 ' + u(4) + ';font:900 ' + u(36) + '/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
     '.dwp-cf{position:absolute;z-index:1;left:50%;top:38%;width:' + u(10) + ';height:' + u(14) + ';margin-left:' + u(-5) + ';background:var(--c);border:1.5px solid #111;opacity:0}' +
     '.dwp-play .dwp-cf{animation:dwp-cf 1.1s ' + EASE_OUT + ' calc(1.72s + var(--d)) both}' +
-    '.dwp-env-hint{position:absolute;left:0;right:0;bottom:-44px;text-align:center;color:#fff;font:600 13px Poppins,Arial,sans-serif;opacity:0}' +
-    '.dwp-play .dwp-env-hint{animation:dwp-hint 1.3s ease .5s both}' +
     '.dwp-out .dwp-env{animation:dwp-away .4s ease-in both;pointer-events:none}' +
     '.dwp-out .dwp-env-letter{visibility:hidden}' +
     '@keyframes dwp-drop{0%{opacity:0;transform:translateY(-140px) rotate(-10deg) scale(.9)}55%{opacity:1;transform:translateY(10px) rotate(2deg) scale(1)}78%{transform:translateY(-5px) rotate(-1deg)}100%{opacity:1;transform:none}}' +
@@ -101,7 +99,6 @@
     '@keyframes dwp-flap{0%{transform:rotateX(0);z-index:5}49%{z-index:5}50%{z-index:1}100%{transform:rotateX(180deg);z-index:1}}' +
     '@keyframes dwp-letter{0%{transform:none}100%{transform:translateY(-58%) rotate(-1.5deg)}}' +
     '@keyframes dwp-cf{0%{opacity:0;transform:none}12%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}' +
-    '@keyframes dwp-hint{0%,100%{opacity:0}25%,75%{opacity:.85}}' +
     '@keyframes dwp-away{to{opacity:0;transform:translateY(90px) scale(.92) rotate(3deg)}}' +
     // ---- The card ----
     '.dwp{position:relative;width:100%;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto;background:#FFFBF0;border:2.5px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:center;box-sizing:border-box;padding:26px 28px 24px;-webkit-text-size-adjust:100%;text-size-adjust:100%;visibility:hidden;opacity:0;transform-origin:50% 50%}' +
@@ -156,7 +153,7 @@
     '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
     '@keyframes dwp-swipe{from{background-size:0% 40%}to{background-size:100% 40%}}' +
     '.dwp-backdrop.dwp-inpage{position:relative;inset:auto;z-index:auto;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;opacity:1}' +
-    '.dwp-inpage .dwp-env-hint{color:#555}.dwp-inpage .dwp-x{display:none}.dwp-inpage .dwp{max-height:none;overflow:visible}' +
+    '.dwp-inpage .dwp-x{display:none}.dwp-inpage .dwp{max-height:none;overflow:visible}' +
     '.dwp.dwp-idle{visibility:visible;opacity:1;max-width:440px;margin:0 auto}.dwp-idle .dwp-h{margin-top:14px}.dwp-idle .dwp-wa{margin-top:22px}' +
     '@media (prefers-reduced-motion:reduce){.dwp-backdrop{transition:none}.dwp-backdrop *,.dwp-backdrop *::after{animation:none !important;transition:none !important}}';
 
@@ -251,7 +248,7 @@
           '<div class="dwp-env-letter"><small>GATE DA 2027</small><em>You\u2019re invited to a</em><b>DAwat</b></div>' +
           confetti() + FRONT_SVG + FLAP_SVG +
           '<div class="dwp-env-seal" role="img" aria-label="TAAI">' + SEAL_SVG + '<i class="dwp-env-logo"></i></div>' +
-        '</div><div class="dwp-env-hint">Tap to open</div></div>' +
+        '</div></div>' +
         '<div class="dwp" tabindex="-1">' +
           '<div class="dwp-top dwp-r"><span class="dwp-label">GATE DA 2027</span>' +
             '<button type="button" class="dwp-x" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +

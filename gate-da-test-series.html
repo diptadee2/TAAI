@@ -4056,8 +4056,8 @@ function DawatBanner() {
     if (!on || !ref.current || !window.IntersectionObserver || window.__TAAI_PRERENDER) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     setAnim(true);
-    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.45 });
-    io.observe(ref.current);
+    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.6 });
+    io.observe(ref.current.querySelector('.dwc-list') || ref.current);
     return () => io.disconnect();
   }, [on]);
   if (!on) return null;

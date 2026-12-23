@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- /dawat (2026-12-24): one link for every DAwat. Shows the current stage
+<!-- /DAwat (2026-12-24): one link for every DAwat. Shows the current stage
      from /dawat-popup.js (STAGE there) as the envelope and invitation card,
      inside the page. While DAWAT_ON is false it sends visitors home
-     (?dawat-preview shows it). Served at /dawat by a rewrite in netlify.toml. -->
+     (?dawat-preview shows it). Served at /DAwat (and /dawat) by a rewrite in netlify.toml. -->
 <title>You're invited to a DAwat | TAAI</title>
 <meta name="description" content="DAwat by TAAI: a free All India Mock Test for GATE DA 2027.">
 <meta property="og:title" content="You're invited to a DAwat">
 <meta property="og:description" content="A free All India Mock Test for GATE DA 2027 by TAAI.">
-<meta property="og:url" content="https://taai.live/dawat">
+<meta property="og:url" content="https://taai.live/DAwat">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://taai.live/og-banner.webp">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://taai.live/dawat">
+<link rel="canonical" href="https://taai.live/DAwat">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" href="/favicon.ico?v=6" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,14 +45,14 @@
 </header>
 <main>
   <div id="dawat-host"></div>
-  <p class="share">taai.live/dawat · <button type="button" id="copy">Copy link</button></p>
+  <p class="share">taai.live/DAwat · <button type="button" id="copy">Copy link</button></p>
   <p class="help">Questions? <a href="mailto:support@taai.live">support@taai.live</a></p>
 </main>
 <script src="/dawat-popup.js" data-page defer></script>
 <script src="/clarity.js" defer></script>
 <script>
   (function () {
-    var b = document.getElementById('copy'), url = 'https://taai.live/dawat';
+    var b = document.getElementById('copy'), url = 'https://taai.live/DAwat';
     b.addEventListener('click', function () {
       function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1800); }
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ title: "You're invited to a DAwat", url: url }).catch(function () {}); return; }
