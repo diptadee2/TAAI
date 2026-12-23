@@ -2041,6 +2041,22 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 }
 @media (prefers-reduced-motion:reduce){.mflt-tag i{animation:none}.mflt .mflt-btn:not(#_){transition:none}}
 </style>
+<style>
+/* DAwat card (2026-12-23): the Mini AIMT card's look for the current DAwat.
+   "DAwat" is never uppercased, so its tag drops the tag's capitals. Shown
+   as the big card on phones too (the Mini AIMT used a square there). */
+.mflt-tag.mflt-tag-dw{text-transform:none}
+.mflt .mflt-dw-open:not(#_){font-size:14px;font-weight:700;color:#111;text-decoration:underline;text-underline-offset:3px}
+.mflt .mflt-dw-note:not(#_){margin:18px 0 0;font-size:13.5px;line-height:1.45;font-weight:600;color:#111;padding-left:10px;border-left:3px solid #111;max-width:52ch}
+.mflt .mflt-dw-wa:not(#_){display:inline-block;margin-top:12px;font-size:14px;font-weight:700;color:#111;text-decoration:underline;text-underline-offset:3px}
+.mflt .mflt-dw-open:hover,.mflt .mflt-dw-wa:hover{background:#fff}
+.mflt .mflt-dw-open:focus-visible,.mflt .mflt-dw-wa:focus-visible{outline:3px solid #FF9EC7;outline-offset:3px}
+.mflt-dw .mflt-cd ~ .mflt-cta .mflt-sub{display:inline}
+@media (max-width:600px){
+  .mflt-section .mflt.mflt-dw:not(#_){display:grid}
+  .mflt-dw .mflt-dw-open{width:100%;text-align:center}
+}
+</style>
 <!-- Mini FLT card script (2026-11-23): only opened by a tap on the top strip here; the automatic popup was removed from this page at direct request (the card is already on the page). -->
 <script src="/mini-flt-popup.js" defer></script>
 <script src="/dawat-popup.js" data-no-auto defer></script>
@@ -3954,6 +3970,86 @@ function MiniFltBanner() {
   );
 }
 
+// DAwat card (2026-12-23): the permanent card for the current DAwat in the
+// Mini AIMT card's place and style. Shown while /dawat-popup.js says the
+// DAwat is on (DAWAT_ON, or ?dawat-preview); that script loads deferred, so
+// this checks again once the page has loaded.
+const dawatOn = () => !!(window.TAAIDawat && window.TAAIDawat.active());
+// Counts to 9 AM IST on the day ("Opens in"), then to 6 PM ("Closes in").
+function DawatCountdown({ date, when }) {
+  const start = Date.parse(date + 'T09:00:00+05:30'), end = Date.parse(date + 'T18:00:00+05:30');
+  const [now, setNow] = React.useState(() => Date.now());
+  React.useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  if (window.__TAAI_PRERENDER || now >= end) return null;
+  const open = now >= start;
+  const left = Math.max(0, Math.floor(((open ? end : start) - now) / 1000));
+  const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, mi = Math.floor(left / 60) % 60, se = left % 60;
+  const p2 = (x) => String(x).padStart(2, '0');
+  const parts = (d > 0 ? [[d, d === 1 ? 'day' : 'days']] : []).concat([[h, 'hrs'], [mi, 'min'], [se, 'sec']]);
+  return (
+    <div className={'mflt-cd' + (open ? ' mflt-cd-last' : '')} role="timer" aria-label={(open ? 'Closes in ' : 'Opens in ') + (d ? d + ' days ' : '') + h + ' hours ' + mi + ' minutes'}>
+      <div className="mflt-cd-top"><span className="mflt-cd-l">{open ? 'Open now, closes in' : 'Opens in'}</span><span className="mflt-cd-at">{open ? '6 PM IST today' : when + ', 9 AM IST'}</span></div>
+      <div className="mflt-cd-row" aria-hidden="true">
+        {parts.map(([v, u], i) => (
+          <React.Fragment key={u}>
+            {i > 0 && <i className="mflt-cd-sep">:</i>}
+            <span className="mflt-cd-u"><span className="mflt-cd-tile">{p2(v).split('').map((c, j) => <b key={j + c}>{c}</b>)}</span><small>{u}</small></span>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+function DawatBanner() {
+  const [on, setOn] = React.useState(dawatOn);
+  React.useEffect(() => {
+    if (on) return;
+    const f = () => setOn(dawatOn());
+    document.addEventListener('DOMContentLoaded', f);
+    window.addEventListener('load', f);
+    const t = setTimeout(f, 0);
+    return () => { document.removeEventListener('DOMContentLoaded', f); window.removeEventListener('load', f); clearTimeout(t); };
+  }, []);
+  if (!on) return null;
+  const D = window.TAAIDawat, st = D.stage, w = D.when();
+  const openDawat = (e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); D.show(); };
+  return (
+    <section className="mflt-section" id="dawat">
+      <div className="container">
+        <div className="mflt mflt-dw">
+          <div className="mflt-main">
+            <span className="mflt-tag mflt-tag-dw"><i aria-hidden="true"></i>DAwat {st.num} · All India · Free</span>
+            <h2 className="mflt-h">You&rsquo;re invited to a <span>DAwat</span></h2>
+            <p className="mflt-lede">Free All India Mock Test for GATE DA 2027, on {w}. Open 9 AM to 6 PM IST. Start by 3 PM to get the full 3 hours.</p>
+            <DawatCountdown date={st.date} when={w} />
+            <div className="mflt-cta">
+              <a className="mflt-btn" href={st.url} target="_blank" rel="noopener">Join the DAwat <span aria-hidden="true">→</span></a>
+              <a className="mflt-dw-open" href="#dawat" onClick={openDawat}>Open the invitation</a>
+            </div>
+            <p className="mflt-dw-note">You can join now, but the test can only be taken on {w}, 9 AM to 6 PM IST.</p>
+            {D.community && <a className="mflt-dw-wa" href={D.community} target="_blank" rel="noopener">Join the WhatsApp community for discussion <span aria-hidden="true">→</span></a>}
+          </div>
+          <div className="mflt-paper">
+            <div className="mflt-paper-head"><b>DAwat {st.num}</b><span>3 hrs</span></div>
+            <ul className="mflt-qs mflt-facts" aria-label={'DAwat ' + st.num + ' at a glance'}>
+              <li><b>65</b><span>questions</span></li>
+              <li><b>100</b><span>marks</span></li>
+              <li><b>3</b><span>hours</span></li>
+            </ul>
+            <p className="mflt-topics-h">When</p>
+            <ul className="mflt-topics">
+              <li><i className="mflt-yellow" aria-hidden="true"></i>{w}</li>
+              <li><i className="mflt-sky" aria-hidden="true"></i>9 AM to 6 PM IST</li>
+              <li><i className="mflt-pink" aria-hidden="true"></i>Start by 3 PM</li>
+            </ul>
+          </div>
+          <div className="mflt-free" aria-hidden="true"><span className="mflt-fs"></span><span className="mflt-fb"></span><span className="mflt-fi">FREE</span></div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function App() {
   const [pricingMap, setPricingMap] = React.useState({});
 
@@ -3996,6 +4092,7 @@ function App() {
       <Nav />
       <div className="nav-spacer" />
       <Hero />
+      <DawatBanner />
       <MiniFltBanner />
       <TSPricing pricingMap={pricingMap} />
       <Breakdown />

@@ -66,6 +66,7 @@
     '@media (max-width:600px){.dwp-backdrop{background:rgba(10,8,20,.74);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
     '.dwp-stage{position:relative;width:min(480px,100%);display:grid;place-items:center}' +
     '.dwp-stage>*{grid-area:1/1}' +
+    '.dwp-stage:focus,.dwp-stage:focus-visible{outline:none}' +
     // ---- The envelope ----
     '.dwp-env{--ew:min(340px,82vw);position:relative;width:var(--ew);height:calc(var(--ew) * .64);cursor:pointer;opacity:0}' +
     '.dwp-play .dwp-env{animation:dwp-drop .6s ' + SPRING + ' both}' +
@@ -247,7 +248,7 @@
   // The top strip (/mini-flt-ticker.js) shows the DAwat while this is true
   // and opens this popup on a tap, so the one switch above controls both.
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
-  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen };
+  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
 
   var me = document.currentScript;
   if ((me && me.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;
