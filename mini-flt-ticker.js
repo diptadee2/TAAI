@@ -12,7 +12,8 @@
 // switched off, the strip is removed and the scroll progress bar is back.
 // MINI_FLT_DEFAULT is a hand copy of netlify/functions/lib/mini-flt.js.
 // While the DAwat popup is on (/dawat-popup.js, loaded just before this), the
-// strip shows the current DAwat instead (2026-12-23).
+// strip shows the current DAwat instead (2026-12-23); a tap goes to the
+// /DAwat page (2026-12-24).
 (function () {
   'use strict';
   var MINI_FLT_DEFAULT = {
@@ -121,7 +122,7 @@
     if (D && D.active && D.active()) {
       var w = D.when();
       return {
-        custom: false, dawat: true, url: D.stage.url, label: D.name + ': free All India Mock Test for GATE DA 2027 on ' + w + '. Join ' + D.name,
+        custom: false, dawat: true, url: D.page || '/DAwat', label: D.name + ': free All India Mock Test for GATE DA 2027 on ' + w + '. Join ' + D.name,
         item: '<span class="mft-item"><b>' + D.name + '</b><span class="mft-sep">·</span>Free All India Mock Test for GATE DA 2027<span class="mft-sep">·</span><b>' + esc(w) + '</b><span class="mft-sep">·</span>65 questions<span class="mft-sep">·</span>100 marks<span class="mft-sep">·</span>3 hours<span class="mft-sep">·</span>Open 9 AM to 6 PM IST' +
           '<em>Join ' + D.name + ' →</em></span>'
       };
@@ -172,7 +173,7 @@
       bar.addEventListener('click', function (e) {
         if (!cur || cur.custom) return;
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        if (cur.dawat) { if (window.TAAIDawat && window.TAAIDawat.show) { e.preventDefault(); window.TAAIDawat.show(); } return; }
+        if (cur.dawat) return; // a plain link to the /DAwat page
         if (!window.TAAIMiniFlt || !window.TAAIMiniFlt.show) return;
         e.preventDefault();
         window.TAAIMiniFlt.show(lastMf);
@@ -181,7 +182,9 @@
     bar.className = 'mft' + (darkStyle ? ' mft-dark' : '');
     bar.href = c.url;
     bar.setAttribute('aria-label', c.label);
-    if ((c.custom || c.dawat) && /^https?:/.test(c.url) && c.url.indexOf(location.origin) !== 0) { bar.target = '_blank'; bar.rel = 'noopener'; }
+    // The DAwat page opens in a new tab on the tracker, so a tap never leaves
+    // a running Focus session.
+    if (((c.custom || c.dawat) && /^https?:/.test(c.url) && c.url.indexOf(location.origin) !== 0) || (c.dawat && darkStyle)) { bar.target = '_blank'; bar.rel = 'noopener'; }
     else { bar.removeAttribute('target'); bar.removeAttribute('rel'); }
     // "Live now" only for the Mini FLT; a custom message gets a plain dot.
     var lead;

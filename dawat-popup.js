@@ -55,6 +55,12 @@
     if (PREVIEW) return false;
     try { var t = +localStorage.getItem(KEY); return t > 0 && Date.now() - t < HIDE_MS; } catch (e) { return false; }
   }
+  // Home page (2026-12-24): opens by itself on the first 2 visits, not just
+  // once a day; the other pages keep the day rule.
+  var HOME = /^\/(index\.html)?$/.test(location.pathname), HOME_KEY = 'taai_dawat_home_shows:' + STAGE.num, HOME_MAX = 2;
+  function homeShows() { if (PREVIEW) return 0; try { return +localStorage.getItem(HOME_KEY) || 0; } catch (e) { return HOME_MAX; } }
+  function bumpHome() { if (PREVIEW) return; try { localStorage.setItem(HOME_KEY, String(homeShows() + 1)); } catch (e) { /* fine */ } }
+  function mayAuto() { return HOME ? homeShows() < HOME_MAX : !closedRecently(); }
   function markClosed() { if (PREVIEW) return; try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* fine */ } }
   // Once per place (the tracker's checklist / Focus mode), per stage.
   function isSeen(place) { if (PREVIEW) return false; try { return localStorage.getItem(SEEN + place) === '1'; } catch (e) { return false; } }
@@ -294,7 +300,7 @@
   // The top strip (/mini-flt-ticker.js) shows the DAwat while this is true
   // and opens this popup on a tap, so the one switch above controls both.
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
-  window.TAAIDawat = { name: NAME, show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
+  window.TAAIDawat = { name: NAME, page: '/DAwat' + (PREVIEW ? '?dawat-preview' : ''), show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
 
   if (PAGE) {
     // Switched off: the page isn't out yet, so send visitors home.
@@ -312,12 +318,12 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPage); else startPage();
     return;
   }
-  if ((ME && ME.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;
+  if ((ME && ME.hasAttribute('data-no-auto')) || !active() || !mayAuto()) return;
   var tries = 0;
   function attempt() {
     var busy = document.hidden || document.querySelector('.mobile-menu.open, [aria-modal="true"]');
     if (busy && tries++ < 120) { setTimeout(attempt, 1000); return; }
-    if (!busy && !closedRecently()) show();
+    if (!busy && mayAuto() && show() && HOME) bumpHome();
   }
   setTimeout(attempt, 1800);
 })();
