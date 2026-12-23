@@ -77,7 +77,9 @@
     '.dwp-env-front{z-index:4}' +
     '.dwp-env-flap{z-index:5;height:60% !important;transform-origin:50% 1.5px}' +
     '.dwp-play .dwp-env-flap{animation:dwp-flap .55s cubic-bezier(.5,0,.2,1) 1.2s both}' +
-    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(72) + ';height:' + u(72) + ';margin:' + u(-36) + ' 0 0 ' + u(-36) + ';border-radius:50%;background:#fff url(/logo.webp) 50% 52%/200% auto no-repeat;border:3px solid #111;box-shadow:0 0 0 ' + u(5) + ' #DC2626 inset,3px 3px 0 #111}' +
+    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(82) + ';height:' + u(82) + ';margin:' + u(-41) + ' 0 0 ' + u(-41) + ';filter:drop-shadow(3px 3px 0 #111)}' +
+    '.dwp-env-seal svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}' +
+    '.dwp-env-logo{position:absolute;left:19%;right:19%;top:28%;bottom:28%;background:url(/logo.webp) 50% 50%/218% auto no-repeat;filter:brightness(0) invert(1) drop-shadow(0 1px 0 rgba(90,0,0,.55))}' + u(72) + ';height:' + u(72) + ';margin:' + u(-36) + ' 0 0 ' + u(-36) + ';border-radius:50%;background:#fff url(/logo.webp) 50% 52%/200% auto no-repeat;border:3px solid #111;box-shadow:0 0 0 ' + u(5) + ' #DC2626 inset,3px 3px 0 #111}' +
     '.dwp-play .dwp-env-seal{animation:dwp-seal .42s ' + EASE_OUT + ' .98s both}' +
     '.dwp-env-letter{position:absolute;z-index:2;left:6%;right:6%;top:8%;height:86%;background:#FFF4D6;border:3px solid #111;padding:' + u(16) + ';font-family:Poppins,Arial,sans-serif;color:#111;text-align:center}' +
     '.dwp-env-letter::before{content:"";position:absolute;inset:' + u(6) + ';border:1.5px dashed rgba(17,17,17,.4);pointer-events:none}' +
@@ -187,6 +189,22 @@
     try { card.focus({ preventScroll: true }); } catch (e) { /* fine */ }
   }
 
+  // Wax seal: a wavy red disc with a raised inner ring; the TAAI logo sits
+  // on it in white (.dwp-env-logo).
+  var SEAL_SVG = (function () {
+    var pts = [], n = 120;
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2, r = 46 + 2.4 * Math.cos(a * 14) + 0.8 * Math.sin(a * 5);
+      pts.push((50 + r * Math.cos(a)).toFixed(2) + ' ' + (50 + r * Math.sin(a)).toFixed(2));
+    }
+    return '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="dwp-wax" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#F05252"/><stop offset=".55" stop-color="#C81E1E"/><stop offset="1" stop-color="#8B1010"/></radialGradient>' +
+      '<radialGradient id="dwp-wax-in" cx="62%" cy="68%" r="70%"><stop offset="0" stop-color="#E02424"/><stop offset="1" stop-color="#A51414"/></radialGradient></defs>' +
+      '<path d="M' + pts.join('L') + 'Z" fill="url(#dwp-wax)" stroke="#111" stroke-width="2.6" stroke-linejoin="round"/>' +
+      '<circle cx="50" cy="50" r="33" fill="url(#dwp-wax-in)"/>' +
+      '<circle cx="50" cy="50" r="33" fill="none" stroke="#6E0B0B" stroke-width="1.6" opacity=".7"/>' +
+      '<circle cx="50" cy="50" r="35.2" fill="none" stroke="#FCA5A5" stroke-width="1.1" opacity=".55"/></svg>';
+  })();
+
   function show() {
     if (!stageOpen() || el) return false;
     if (!document.getElementById('dwp-css')) {
@@ -201,7 +219,7 @@
           '<div class="dwp-env-back"></div>' +
           '<div class="dwp-env-letter"><small>You\u2019re invited to a</small><b>DAwat</b><span>' + when() + '</span></div>' +
           confetti() + FRONT_SVG + FLAP_SVG +
-          '<div class="dwp-env-seal" role="img" aria-label="TAAI"></div>' +
+          '<div class="dwp-env-seal" role="img" aria-label="TAAI">' + SEAL_SVG + '<i class="dwp-env-logo"></i></div>' +
         '</div><div class="dwp-env-hint">Tap to open</div></div>' +
         '<div class="dwp" tabindex="-1">' +
           '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · Free</span>' +
