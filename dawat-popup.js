@@ -79,14 +79,14 @@
     '.dwp-play .dwp-env-flap{animation:dwp-flap .55s cubic-bezier(.5,0,.2,1) 1.2s both}' +
     '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(82) + ';height:' + u(82) + ';margin:' + u(-41) + ' 0 0 ' + u(-41) + ';filter:drop-shadow(3px 3px 0 #111)}' +
     '.dwp-env-seal svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}' +
-    '.dwp-env-logo{position:absolute;left:19%;right:19%;top:28%;bottom:28%;background:url(/logo.webp) 50% 50%/218% auto no-repeat;filter:brightness(0) invert(1) drop-shadow(0 1px 0 rgba(90,0,0,.55))}' + u(72) + ';height:' + u(72) + ';margin:' + u(-36) + ' 0 0 ' + u(-36) + ';border-radius:50%;background:#fff url(/logo.webp) 50% 52%/200% auto no-repeat;border:3px solid #111;box-shadow:0 0 0 ' + u(5) + ' #DC2626 inset,3px 3px 0 #111}' +
+    '.dwp-env-logo{position:absolute;left:19%;right:19%;top:28%;bottom:28%;background:url(/logo.webp) 50% 50%/218% auto no-repeat;filter:brightness(0) invert(1) drop-shadow(0 1px 0 rgba(90,0,0,.55))}' +
     '.dwp-play .dwp-env-seal{animation:dwp-seal .42s ' + EASE_OUT + ' .98s both}' +
-    '.dwp-env-letter{position:absolute;z-index:2;left:6%;right:6%;top:8%;height:86%;background:#FFF4D6;border:3px solid #111;padding:' + u(16) + ';font-family:Poppins,Arial,sans-serif;color:#111;text-align:center}' +
-    '.dwp-env-letter::before{content:"";position:absolute;inset:' + u(6) + ';border:1.5px dashed rgba(17,17,17,.4);pointer-events:none}' +
+    '.dwp-env-letter{position:absolute;z-index:2;left:6%;right:6%;top:8%;height:86%;background:#FFFBF0;border:2.5px solid #111;padding:' + u(14) + ';font-family:Poppins,Arial,sans-serif;color:#111;text-align:center}' +
+    '.dwp-env-letter::before{content:"";position:absolute;inset:' + u(6) + ';border:1px solid rgba(17,17,17,.16);pointer-events:none}' +
     '.dwp-play .dwp-env-letter{animation:dwp-letter .7s ' + SPRING + ' 1.62s both}' +
-    '.dwp-env-letter small{display:block;font:500 ' + u(12) + ' "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;margin-top:' + u(6) + '}' +
-    '.dwp-env-letter b{display:inline-block;margin-top:' + u(8) + ';font:900 ' + u(30) + '/1.05 Poppins,Arial,sans-serif;background:#FDE047;border:2.5px solid #111;padding:0 ' + u(8) + ';box-shadow:' + u(3) + ' ' + u(3) + ' 0 #111;transform:rotate(-2deg)}' +
-    '.dwp-env-letter span{display:block;margin-top:' + u(10) + ';font:700 ' + u(13) + ' Poppins,Arial,sans-serif}' +
+    '.dwp-env-letter small{display:block;font:500 ' + u(8.5) + ' "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#6B6B6B;margin-top:' + u(4) + '}' +
+    '.dwp-env-letter em{display:block;font:500 ' + u(11.5) + '/1.3 Poppins,Arial,sans-serif;font-style:normal;color:#444;margin-top:' + u(9) + '}' +
+    '.dwp-env-letter b{display:inline-block;padding:0 ' + u(4) + ';font:900 ' + u(36) + '/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
     '.dwp-cf{position:absolute;z-index:1;left:50%;top:38%;width:' + u(10) + ';height:' + u(14) + ';margin-left:' + u(-5) + ';background:var(--c);border:1.5px solid #111;opacity:0}' +
     '.dwp-play .dwp-cf{animation:dwp-cf 1.1s ' + EASE_OUT + ' calc(1.72s + var(--d)) both}' +
     '.dwp-env-hint{position:absolute;left:0;right:0;bottom:-44px;text-align:center;color:#fff;font:600 13px Poppins,Arial,sans-serif;opacity:0}' +
@@ -136,6 +136,9 @@
     '.dwp-open .dwp-r:nth-child(2){animation-delay:.3s}.dwp-open .dwp-r:nth-child(3){animation-delay:.34s}.dwp-open .dwp-r:nth-child(4){animation-delay:.38s}.dwp-open .dwp-r:nth-child(5){animation-delay:.42s}.dwp-open .dwp-r:nth-child(6){animation-delay:.46s}.dwp-open .dwp-r:nth-child(7){animation-delay:.5s}.dwp-open .dwp-r:nth-child(8){animation-delay:.54s}' +
     // After a tap (no morph) the parts come in sooner
     '.dwp-fade .dwp-r{animation-delay:.08s !important}' +
+    '.dwp-morph .dwp-r:nth-child(-n+3){animation:none}' +
+    '.dwp-morph .dwp-r:nth-child(4){animation-delay:.42s}.dwp-morph .dwp-r:nth-child(5){animation-delay:.5s}.dwp-morph .dwp-r:nth-child(6){animation-delay:.58s}.dwp-morph .dwp-r:nth-child(7){animation-delay:.66s}.dwp-morph .dwp-r:nth-child(8){animation-delay:.72s}' +
+    '.dwp-open.dwp-morph .dwp-hl{animation:none}' +
     '.dwp-open .dwp-hl{animation:dwp-swipe .55s ' + EASE_OUT + ' .6s both}' +
     '.dwp-fade .dwp-hl{animation-delay:.2s}' +
     '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
@@ -175,14 +178,24 @@
     clearTimers();
     var node = el, card = node.querySelector('.dwp'), letter = node.querySelector('.dwp-env-letter');
     if (morph && card.animate) {
+      // The card starts exactly over the risen letter (same width, same
+      // proportions, only its top part showing, which looks like the
+      // letter), grows to full size, then unfolds downward. Uniform scale
+      // so the text never stretches.
       var lr = letter.getBoundingClientRect(), cr = card.getBoundingClientRect();
       if (lr.width && cr.width) {
-        var dx = (lr.left + lr.width / 2) - (cr.left + cr.width / 2), dy = (lr.top + lr.height / 2) - (cr.top + cr.height / 2);
-        node.classList.add('dwp-out', 'dwp-open');
-        card.animate([
-          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + lr.width / cr.width + ',' + lr.height / cr.height + ') rotate(-1.5deg)' },
-          { transform: 'none' }
-        ], { duration: 440, easing: 'cubic-bezier(.2,.9,.3,1.08)' });
+        var sc = lr.width / cr.width;
+        var dx = (lr.left + lr.width / 2) - (cr.left + cr.width / 2), dy = lr.top - cr.top;
+        var hide = Math.max(0, cr.height - lr.height / sc);
+        var from = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ') rotate(-1.5deg)';
+        node.classList.add('dwp-out', 'dwp-open', 'dwp-morph');
+        card.style.transformOrigin = '50% 0';
+        var anim = card.animate([
+          { transform: from, clipPath: 'inset(0px 0px ' + hide + 'px 0px)', offset: 0, easing: 'cubic-bezier(.3,.7,.2,1)' },
+          { transform: 'none', clipPath: 'inset(0px 0px ' + hide + 'px 0px)', offset: 0.42, easing: 'cubic-bezier(.25,.8,.25,1)' },
+          { transform: 'none', clipPath: 'inset(-24px -24px -24px -24px)', offset: 1 }
+        ], { duration: 900 });
+        anim.onfinish = anim.oncancel = function () { card.style.transformOrigin = ''; };
       } else morph = false;
     }
     if (!morph) node.classList.add('dwp-out', 'dwp-open', 'dwp-fade');
@@ -217,7 +230,7 @@
       '<div class="dwp-stage" role="dialog" aria-modal="true" aria-labelledby="dwp-title">' +
         '<div class="dwp-env" aria-hidden="true"><div class="dwp-env-in">' +
           '<div class="dwp-env-back"></div>' +
-          '<div class="dwp-env-letter"><small>You\u2019re invited to a</small><b>DAwat</b><span>' + when() + '</span></div>' +
+          '<div class="dwp-env-letter"><small>DAwat ' + STAGE.num + ' · Free</small><em>You\u2019re invited to a</em><b>DAwat</b></div>' +
           confetti() + FRONT_SVG + FLAP_SVG +
           '<div class="dwp-env-seal" role="img" aria-label="TAAI">' + SEAL_SVG + '<i class="dwp-env-logo"></i></div>' +
         '</div><div class="dwp-env-hint">Tap to open</div></div>' +
