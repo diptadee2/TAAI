@@ -25,7 +25,7 @@
 // popup nor the strip shows, even after a deploy; ?dawat-preview shows them.
 (function () {
   'use strict';
-  var DAWAT_ON = false;
+  var DAWAT_ON = true;
   // The current stage. Next stage: change num, date, weekday and url.
   var STAGE = { num: 1, date: '2026-12-27', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat-1' };
   // WhatsApp community for discussion, a small link under the button.
