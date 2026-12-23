@@ -32,6 +32,8 @@
   var COMMUNITY_URL = 'https://chat.whatsapp.com/EQi4Wpo83Xf8GpFMQYim5z';
   var CLOSE_HOUR_IST = 18; // open 9 AM to 6 PM IST
   var HIDE_MS = 24 * 60 * 60 * 1000;
+  // Always named with its number (DAwat-1, DAwat-2, ...) so stages never mix.
+  var NAME = 'DAwat-' + STAGE.num;
   var KEY = 'taai_dawat_closed_at:' + STAGE.num;
   var SEEN = 'taai_dawat_seen:' + STAGE.num + ':';
   var PREVIEW = /[?&]dawat-preview\b/.test(location.search);
@@ -115,7 +117,7 @@
     '.dwp-h{margin:14px 0 0;color:#111}' +
     '.dwp-h .dwp-pre{display:block;font:500 17px/1.3 Poppins,Arial,sans-serif;color:#444}' +
     '.dwp-h .dwp-hl{display:inline-block;margin-top:2px;padding:0 6px;font:900 54px/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
-    '.dwp-sub{font:500 15px/1.4 Poppins,Arial,sans-serif;margin:8px 0 0;color:#333}' +
+    '.dwp-sub{font:500 15px/1.4 Poppins,Arial,sans-serif;margin:8px 0 0;color:#333}.dwp-sub b{font-weight:800;color:#111}' +
     '.dwp-list{margin:20px 0 0;padding:0;border-top:2px solid #111;border-bottom:2px solid #111;text-align:left}' +
     '.dwp-row{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:baseline;padding:11px 2px}' +
     '.dwp-row+.dwp-row{border-top:1px solid rgba(17,17,17,.14)}' +
@@ -139,6 +141,16 @@
     '.dwp-morph .dwp-r:nth-child(-n+3){animation:none}' +
     '.dwp-morph .dwp-r:nth-child(4){animation-delay:.42s}.dwp-morph .dwp-r:nth-child(5){animation-delay:.5s}.dwp-morph .dwp-r:nth-child(6){animation-delay:.58s}.dwp-morph .dwp-r:nth-child(7){animation-delay:.66s}.dwp-morph .dwp-r:nth-child(8){animation-delay:.72s}' +
     '.dwp-open.dwp-morph .dwp-hl{animation:none}' +
+    // Day, date and time get a highlighter that swipes in one after another
+    // with a small bounce once their rows are in (full colour without motion).
+    '.dwp-mk{display:inline-block;line-height:1.2;padding:0 2px;margin:0 -1px;background:linear-gradient(var(--mc),var(--mc)) 0 82%/100% 52% no-repeat}' +
+    '.dwp-mk1{--mc:#F9A8D4}.dwp-mk2{--mc:#FDE047}.dwp-mk3{--mc:#7DD3FC}' +
+    '.dwp-open .dwp-mk{animation:dwp-mark .5s ' + EASE_OUT + ' .7s both,dwp-bump .42s ' + SPRING + ' .7s both}' +
+    '.dwp-open .dwp-mk2{animation-delay:.86s,.86s}.dwp-open .dwp-mk3{animation-delay:1.02s,1.02s}' +
+    '.dwp-open.dwp-morph .dwp-mk1{animation-delay:.92s,.92s}.dwp-open.dwp-morph .dwp-mk2{animation-delay:1.08s,1.08s}.dwp-open.dwp-morph .dwp-mk3{animation-delay:1.24s,1.24s}' +
+    '.dwp-fade .dwp-mk1{animation-delay:.4s,.4s}.dwp-fade .dwp-mk2{animation-delay:.56s,.56s}.dwp-fade .dwp-mk3{animation-delay:.72s,.72s}' +
+    '@keyframes dwp-mark{from{background-size:0% 52%}to{background-size:100% 52%}}' +
+    '@keyframes dwp-bump{0%{transform:none}45%{transform:translateY(-3px) scale(1.06)}100%{transform:none}}' +
     '.dwp-open .dwp-hl{animation:dwp-swipe .55s ' + EASE_OUT + ' .6s both}' +
     '.dwp-fade .dwp-hl{animation-delay:.2s}' +
     '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
@@ -230,22 +242,22 @@
       '<div class="dwp-stage" role="dialog" aria-modal="true" aria-labelledby="dwp-title">' +
         '<div class="dwp-env" aria-hidden="true"><div class="dwp-env-in">' +
           '<div class="dwp-env-back"></div>' +
-          '<div class="dwp-env-letter"><small>DAwat ' + STAGE.num + ' · Free</small><em>You\u2019re invited to a</em><b>DAwat</b></div>' +
+          '<div class="dwp-env-letter"><small>GATE DA 2027</small><em>You\u2019re invited to a</em><b>DAwat</b></div>' +
           confetti() + FRONT_SVG + FLAP_SVG +
           '<div class="dwp-env-seal" role="img" aria-label="TAAI">' + SEAL_SVG + '<i class="dwp-env-logo"></i></div>' +
         '</div><div class="dwp-env-hint">Tap to open</div></div>' +
         '<div class="dwp" tabindex="-1">' +
-          '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · Free</span>' +
+          '<div class="dwp-top dwp-r"><span class="dwp-label">GATE DA 2027</span>' +
             '<button type="button" class="dwp-x" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
           '<h2 class="dwp-h dwp-r" id="dwp-title"><span class="dwp-pre">You\u2019re invited to a</span><span class="dwp-hl">DAwat</span></h2>' +
-          '<p class="dwp-sub dwp-r">Free All India Mock Test for GATE DA 2027</p>' +
+          '<p class="dwp-sub dwp-r"><b>' + NAME + '</b>: a free All India Mock Test</p>' +
           '<dl class="dwp-list dwp-r">' +
-            '<div class="dwp-row"><dt>When</dt><dd>' + (isToday() ? 'Today, ' : '') + when() + '</dd></div>' +
-            '<div class="dwp-row"><dt>Time</dt><dd>9 AM to 6 PM IST<small>Start by 3 PM to get the full 3 hours.</small></dd></div>' +
+            '<div class="dwp-row"><dt>When</dt><dd>' + (isToday() ? 'Today, ' : '') + '<span class="dwp-mk dwp-mk1">' + STAGE.weekday + '</span>, <span class="dwp-mk dwp-mk2">' + dayMonth(STAGE.date) + '</span></dd></div>' +
+            '<div class="dwp-row"><dt>Time</dt><dd><span class="dwp-mk dwp-mk3">9 AM to 6 PM IST</span><small>Start by 3 PM to get the full 3 hours.</small></dd></div>' +
             '<div class="dwp-row"><dt>Paper</dt><dd>65 questions · 100 marks · 3 hours</dd></div>' +
           '</dl>' +
           '<p class="dwp-small dwp-r">You can join now, but the test can only be taken on the day, 9 AM to 6 PM IST.</p>' +
-          '<a class="dwp-btn dwp-r" href="' + STAGE.url + '" target="_blank" rel="noopener">Join the DAwat <span class="dwp-arr" aria-hidden="true">→</span></a>' +
+          '<a class="dwp-btn dwp-r" href="' + STAGE.url + '" target="_blank" rel="noopener">Join ' + NAME + ' <span class="dwp-arr" aria-hidden="true">→</span></a>' +
           (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community</span></a>' : '') +
         '</div>' +
       '</div>';
@@ -273,7 +285,7 @@
   // The top strip (/mini-flt-ticker.js) shows the DAwat while this is true
   // and opens this popup on a tap, so the one switch above controls both.
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
-  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
+  window.TAAIDawat = { name: NAME, show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
 
   var me = document.currentScript;
   if ((me && me.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;

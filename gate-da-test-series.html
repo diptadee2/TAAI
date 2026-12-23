@@ -2053,6 +2053,14 @@ html body #root .ts-included-note:not(#_), html body #root .ts-included-note:hov
 .dwc-pre{display:block;font:500 20px/1.3 Poppins,Arial,sans-serif;color:#444}
 .dwc-hl{display:inline-block;margin:2px 0 0 -6px;padding:0 6px;font:900 84px/1.05 Poppins,Arial,sans-serif;letter-spacing:-.035em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}
 .dwc-sub{margin:10px 0 0;font:500 17px/1.4 Poppins,Arial,sans-serif;color:#333}
+.dwc-sub b{font-weight:800;color:#111}
+.dwc-mk{display:inline-block;line-height:1.2;padding:0 2px;margin:0 -1px;background:linear-gradient(var(--mc),var(--mc)) 0 82%/100% 52% no-repeat}
+.dwc-mk1{--mc:#F9A8D4}.dwc-mk2{--mc:#FDE047}.dwc-mk3{--mc:#7DD3FC}
+.dwc-anim .dwc-mk{background-size:0% 52%}
+.dwc-anim.dwc-in .dwc-mk{animation:dwc-mark .5s cubic-bezier(.22,1,.36,1) .25s both,dwc-bump .42s cubic-bezier(.34,1.56,.64,1) .25s both}
+.dwc-anim.dwc-in .dwc-mk2{animation-delay:.42s,.42s}.dwc-anim.dwc-in .dwc-mk3{animation-delay:.59s,.59s}
+@keyframes dwc-mark{from{background-size:0% 52%}to{background-size:100% 52%}}
+@keyframes dwc-bump{0%{transform:none}45%{transform:translateY(-3px) scale(1.06)}100%{transform:none}}
 .dwc-cd{margin-top:26px}
 .dwc-cd-l{display:block;font:500 11.5px 'DM Mono',ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#777}
 .dwc-cd-last .dwc-cd-l{color:#D12E24}
@@ -4040,26 +4048,38 @@ function DawatBanner() {
     const t = setTimeout(f, 0);
     return () => { document.removeEventListener('DOMContentLoaded', f); window.removeEventListener('load', f); clearTimeout(t); };
   }, []);
+  // Day, date and time get a highlighter that swipes in once the card is on
+  // screen (shown in full without motion: prerender, reduced motion).
+  const ref = React.useRef(null);
+  const [anim, setAnim] = React.useState(false), [seen, setSeen] = React.useState(false);
+  React.useEffect(() => {
+    if (!on || !ref.current || !window.IntersectionObserver || window.__TAAI_PRERENDER) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    setAnim(true);
+    const io = new IntersectionObserver((es) => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.45 });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [on]);
   if (!on) return null;
   const D = window.TAAIDawat, st = D.stage, w = D.when();
   return (
     <section className="mflt-section" id="dawat">
       <div className="container">
-        <div className="dwc">
+        <div className={'dwc' + (anim ? ' dwc-anim' : '') + (seen ? ' dwc-in' : '')} ref={ref}>
           <div className="dwc-intro">
-            <span className="dwc-label">DAwat {st.num} · All India · Free</span>
+            <span className="dwc-label">GATE DA 2027</span>
             <h2 className="dwc-h"><span className="dwc-pre">You&rsquo;re invited to a</span><span className="dwc-hl">DAwat</span></h2>
-            <p className="dwc-sub">Free All India Mock Test for GATE DA 2027</p>
+            <p className="dwc-sub"><b>{D.name}</b>: a free All India Mock Test</p>
             <DawatCountdown date={st.date} when={w} />
           </div>
           <div className="dwc-side">
             <dl className="dwc-list">
-              <div className="dwc-row"><dt>When</dt><dd>{(D.isToday() ? 'Today, ' : '') + w}</dd></div>
-              <div className="dwc-row"><dt>Time</dt><dd>9 AM to 6 PM IST<small>Start by 3 PM to get the full 3 hours.</small></dd></div>
+              <div className="dwc-row"><dt>When</dt><dd>{D.isToday() ? 'Today, ' : ''}<span className="dwc-mk dwc-mk1">{st.weekday}</span>, <span className="dwc-mk dwc-mk2">{w.slice(st.weekday.length + 2)}</span></dd></div>
+              <div className="dwc-row"><dt>Time</dt><dd><span className="dwc-mk dwc-mk3">9 AM to 6 PM IST</span><small>Start by 3 PM to get the full 3 hours.</small></dd></div>
               <div className="dwc-row"><dt>Paper</dt><dd>65 questions · 100 marks · 3 hours</dd></div>
             </dl>
             <p className="dwc-note">You can join now, but the test can only be taken on the day, 9 AM to 6 PM IST.</p>
-            <a className="dwc-btn" href={st.url} target="_blank" rel="noopener">Join the DAwat <span aria-hidden="true">→</span></a>
+            <a className="dwc-btn" href={st.url} target="_blank" rel="noopener">Join {D.name} <span aria-hidden="true">→</span></a>
             {D.community && <a className="dwc-wa" href={D.community} target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" strokeWidth="1.8" strokeLinejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community</span></a>}
           </div>
         </div>

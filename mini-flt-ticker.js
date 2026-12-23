@@ -121,9 +121,9 @@
     if (D && D.active && D.active()) {
       var w = D.when();
       return {
-        custom: false, dawat: true, url: D.stage.url, label: 'DAwat ' + D.stage.num + ': free All India Mock Test for GATE DA 2027 on ' + w + '. Join the DAwat',
-        item: '<span class="mft-item"><b>DAwat ' + D.stage.num + '</b><span class="mft-sep">·</span>Free All India Mock Test for GATE DA 2027<span class="mft-sep">·</span><b>' + esc(w) + '</b><span class="mft-sep">·</span>65 questions<span class="mft-sep">·</span>100 marks<span class="mft-sep">·</span>3 hours<span class="mft-sep">·</span>Open 9 AM to 6 PM IST' +
-          '<em>Join the DAwat →</em></span>'
+        custom: false, dawat: true, url: D.stage.url, label: D.name + ': free All India Mock Test for GATE DA 2027 on ' + w + '. Join ' + D.name,
+        item: '<span class="mft-item"><b>' + D.name + '</b><span class="mft-sep">·</span>Free All India Mock Test for GATE DA 2027<span class="mft-sep">·</span><b>' + esc(w) + '</b><span class="mft-sep">·</span>65 questions<span class="mft-sep">·</span>100 marks<span class="mft-sep">·</span>3 hours<span class="mft-sep">·</span>Open 9 AM to 6 PM IST' +
+          '<em>Join ' + D.name + ' →</em></span>'
       };
     }
     if (!ts || !ts.enabled) return null;
