@@ -11,6 +11,8 @@
 // A tap opens the Mini FLT card (/mini-flt-popup.js, loaded on all six pages).
 // switched off, the strip is removed and the scroll progress bar is back.
 // MINI_FLT_DEFAULT is a hand copy of netlify/functions/lib/mini-flt.js.
+// While the DAwat popup is on (/dawat-popup.js, loaded just before this), the
+// strip shows the current DAwat instead (2026-12-23).
 (function () {
   'use strict';
   var MINI_FLT_DEFAULT = {
@@ -113,6 +115,17 @@
   //   topStrip.mode 'custom'   -> your message + button text, a tap goes to your link
   // Returns null when there's nothing to show.
   function content(mf, ts) {
+    // DAwat (2026-12-23): while /dawat-popup.js says it's on, the strip is
+    // about the current DAwat, whatever the /team setting; a tap opens its card.
+    var D = window.TAAIDawat;
+    if (D && D.active && D.active()) {
+      var w = D.when();
+      return {
+        custom: false, dawat: true, url: D.stage.url, label: 'DAwat ' + D.stage.num + ': free All India Mock Test for GATE DA 2027 on ' + w + '. Join the DAwat',
+        item: '<span class="mft-item"><b>DAwat ' + D.stage.num + '</b><span class="mft-sep">·</span>Free All India Mock Test for GATE DA 2027<span class="mft-sep">·</span><b>' + esc(w) + '</b><span class="mft-sep">·</span>65 questions<span class="mft-sep">·</span>100 marks<span class="mft-sep">·</span>3 hours<span class="mft-sep">·</span>Open 9 AM to 6 PM IST' +
+          '<em>Join the DAwat →</em></span>'
+      };
+    }
     if (!ts || !ts.enabled) return null;
     if (ts.mode === 'custom') {
       if (!ts.message || !ts.url) return null;
@@ -159,6 +172,7 @@
       bar.addEventListener('click', function (e) {
         if (!cur || cur.custom) return;
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (cur.dawat) { if (window.TAAIDawat && window.TAAIDawat.show) { e.preventDefault(); window.TAAIDawat.show(); } return; }
         if (!window.TAAIMiniFlt || !window.TAAIMiniFlt.show) return;
         e.preventDefault();
         window.TAAIMiniFlt.show(lastMf);
@@ -167,11 +181,17 @@
     bar.className = 'mft' + (darkStyle ? ' mft-dark' : '');
     bar.href = c.url;
     bar.setAttribute('aria-label', c.label);
-    if (c.custom && /^https?:/.test(c.url) && c.url.indexOf(location.origin) !== 0) { bar.target = '_blank'; bar.rel = 'noopener'; }
+    if ((c.custom || c.dawat) && /^https?:/.test(c.url) && c.url.indexOf(location.origin) !== 0) { bar.target = '_blank'; bar.rel = 'noopener'; }
     else { bar.removeAttribute('target'); bar.removeAttribute('rel'); }
     // "Live now" only for the Mini FLT; a custom message gets a plain dot.
     var lead;
     if (c.custom) lead = '<span class="mft-live mft-live-dot"><i aria-hidden="true"></i></span>';
+    else if (c.dawat) {
+      var D = window.TAAIDawat, today = D.isToday();
+      var dd = Math.round((Date.parse(D.stage.date + 'T00:00:00Z') - Date.parse(mfltTodayIST() + 'T00:00:00Z')) / 864e5);
+      var dwhen = today ? '<b class="mft-n">Today</b>' : (dd >= 1 && dd <= 7 ? '<b class="mft-n">' + dd + '</b><span class="mft-u">' + (dd === 1 ? 'day' : 'days') + '<br>to go</span>' : '<i aria-hidden="true"></i>');
+      lead = '<span class="mft-live mft-lead' + (today ? ' mft-urgent' : '') + '">' + dwhen + '</span>';
+    }
     else {
       var dl = daysLeft(lastMf), urgent = dl === 1;
       var when = dl === 1 ? '<b class="mft-n">Last day</b>' : (dl > 1 && dl <= 7 ? '<b class="mft-n">' + dl + '</b><span class="mft-u">days<br>left</span>' : '<span class="mft-u1">Live now</span>');

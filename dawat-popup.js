@@ -177,7 +177,10 @@
     return true;
   }
 
-  window.TAAIDawat = { show: show, close: close };
+  // The top strip (/mini-flt-ticker.js) shows DAwat while this is true and
+  // opens this popup on a tap, so the one switch above controls both.
+  function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
+  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: function () { return STAGE.weekday + ', ' + dayMonth(STAGE.date); } };
 
   if ((!DAWAT_ON && !PREVIEW) || closedRecently() || !stageOpen()) return;
   var tries = 0;
