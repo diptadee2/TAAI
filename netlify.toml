@@ -169,6 +169,14 @@
   status = 200
   force = true
 
+# One link for every DAwat (dawat.html shows the current stage from
+# /dawat-popup.js).
+[[redirects]]
+  from = "/dawat"
+  to = "/dawat.html"
+  status = 200
+  force = true
+
 # Short link straight into Focus Mode (the Pomodoro view) for ads
 # (2026-11-19). progress.js opens Focus Mode on ?focus (desktop only).
 [[redirects]]

@@ -155,6 +155,9 @@
     '.dwp-fade .dwp-hl{animation-delay:.2s}' +
     '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
     '@keyframes dwp-swipe{from{background-size:0% 40%}to{background-size:100% 40%}}' +
+    '.dwp-backdrop.dwp-inpage{position:relative;inset:auto;z-index:auto;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;opacity:1}' +
+    '.dwp-inpage .dwp-env-hint{color:#555}.dwp-inpage .dwp-x{display:none}.dwp-inpage .dwp{max-height:none;overflow:visible}' +
+    '.dwp.dwp-idle{visibility:visible;opacity:1;max-width:440px;margin:0 auto}.dwp-idle .dwp-h{margin-top:14px}.dwp-idle .dwp-wa{margin-top:22px}' +
     '@media (prefers-reduced-motion:reduce){.dwp-backdrop{transition:none}.dwp-backdrop *,.dwp-backdrop *::after{animation:none !important;transition:none !important}}';
 
   var FRONT_SVG = '<svg class="dwp-env-front" viewBox="0 0 340 218" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L170 124 L338.5 1.5 L338.5 216.5 L1.5 216.5 Z" fill="#F9A8D4" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M1.5 216.5 L136 101 M338.5 216.5 L204 101" stroke="#111" stroke-width="3" fill="none"/></svg>';
@@ -169,6 +172,9 @@
     return out;
   }
 
+  // Page mode (/dawat, dawat.html loads this with data-page): the envelope
+  // plays inside the page and the card stays there (no backdrop, no close).
+  var ME = document.currentScript, PAGE = !!(ME && ME.hasAttribute('data-page'));
   var el = null, lastFocus = null, prevOverflow = '', timers = [];
   function onKey(e) { if (e.key === 'Escape') close(); }
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
@@ -211,7 +217,7 @@
       } else morph = false;
     }
     if (!morph) node.classList.add('dwp-out', 'dwp-open', 'dwp-fade');
-    try { card.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+    if (!PAGE) { try { card.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
   }
 
   // Wax seal: a wavy red disc with a raised inner ring; the TAAI logo sits
@@ -261,14 +267,20 @@
           (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 7.6c.3-.3.8-.3 1 .1l.9 1.7c.1.3.1.6-.1.8l-.5.6c.5 1.1 1.4 2 2.5 2.6l.6-.5c.2-.2.5-.2.8-.1l1.7.9c.4.2.4.7.1 1-.7.8-1.7 1.1-2.7.7-2.2-.9-3.9-2.6-4.8-4.8-.4-1 0-2 .5-2.6z" fill="#111"/></svg><span>Join the WhatsApp community</span></a>' : '') +
         '</div>' +
       '</div>';
-    document.body.appendChild(el);
-    prevOverflow = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    el.addEventListener('mousedown', function (e) { if (e.target === el || e.target.classList.contains('dwp-stage')) close(); });
     el.querySelector('.dwp-env').addEventListener('click', function () { reveal(false); });
-    el.querySelector('.dwp-x').addEventListener('click', close);
-    el.querySelector('.dwp-btn').addEventListener('click', function () { setTimeout(close, 0); });
-    document.addEventListener('keydown', onKey);
+    if (PAGE) {
+      el.classList.add('dwp-inpage');
+      var st = el.querySelector('.dwp-stage'); st.removeAttribute('role'); st.removeAttribute('aria-modal');
+      (document.getElementById('dawat-host') || document.body).appendChild(el);
+    } else {
+      document.body.appendChild(el);
+      prevOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+      el.addEventListener('mousedown', function (e) { if (e.target === el || e.target.classList.contains('dwp-stage')) close(); });
+      el.querySelector('.dwp-x').addEventListener('click', close);
+      el.querySelector('.dwp-btn').addEventListener('click', function () { setTimeout(close, 0); });
+      document.addEventListener('keydown', onKey);
+    }
     var node = el;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(function () { requestAnimationFrame(function () {
@@ -278,7 +290,7 @@
       timers.push(setTimeout(function () { reveal(true); }, 2350));
     }); });
     node.querySelector('.dwp-stage').setAttribute('tabindex', '-1');
-    try { node.querySelector('.dwp-stage').focus({ preventScroll: true }); } catch (e) { /* fine */ }
+    if (!PAGE) { try { node.querySelector('.dwp-stage').focus({ preventScroll: true }); } catch (e) { /* fine */ } }
     return true;
   }
 
@@ -287,8 +299,23 @@
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
   window.TAAIDawat = { name: NAME, show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
 
-  var me = document.currentScript;
-  if ((me && me.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;
+  if (PAGE) {
+    // Switched off: the page isn't out yet, so send visitors home.
+    if (!DAWAT_ON && !PREVIEW) { location.replace('/'); return; }
+    var startPage = function () {
+      if (active()) { show(); return; }
+      // Between DAwats (this one is over): say so, with the community link.
+      var host = document.getElementById('dawat-host');
+      if (!document.getElementById('dwp-css')) { var c = document.createElement('style'); c.id = 'dwp-css'; c.textContent = CSS; document.head.appendChild(c); }
+      if (host) host.innerHTML = '<div class="dwp dwp-idle"><span class="dwp-label">GATE DA 2027</span>' +
+        '<h1 class="dwp-h"><span class="dwp-pre">The next</span><span class="dwp-hl">DAwat</span></h1>' +
+        '<p class="dwp-sub">will be announced soon. Join the WhatsApp community to hear first.</p>' +
+        (COMMUNITY_URL ? '<a class="dwp-wa" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener"><span>Join the WhatsApp community</span></a>' : '') + '</div>';
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPage); else startPage();
+    return;
+  }
+  if ((ME && ME.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;
   var tries = 0;
   function attempt() {
     var busy = document.hidden || document.querySelector('.mobile-menu.open, [aria-modal="true"]');

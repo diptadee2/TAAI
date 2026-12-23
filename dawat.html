@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- /dawat (2026-12-24): one link for every DAwat. Shows the current stage
+     from /dawat-popup.js (STAGE there) as the envelope and invitation card,
+     inside the page. While DAWAT_ON is false it sends visitors home
+     (?dawat-preview shows it). Served at /dawat by a rewrite in netlify.toml. -->
+<title>You're invited to a DAwat | TAAI</title>
+<meta name="description" content="DAwat by TAAI: a free All India Mock Test for GATE DA 2027.">
+<meta property="og:title" content="You're invited to a DAwat">
+<meta property="og:description" content="A free All India Mock Test for GATE DA 2027 by TAAI.">
+<meta property="og:url" content="https://taai.live/dawat">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://taai.live/og-banner.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://taai.live/dawat">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico?v=6" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Poppins:wght@500;600;700;800;900&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #FFF6DE; color: #111; font-family: Poppins, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+  body { min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; }
+  .top { display: flex; align-items: center; justify-content: space-between; max-width: 1000px; width: 100%; margin: 0 auto; padding: 14px 20px; }
+  .top .logo { display: block; width: 84px; height: 44px; background: url(/logo.webp) 50% 50% / 212px auto no-repeat; }
+  .top a.home { font-size: 14px; font-weight: 600; color: #4A4270; text-decoration: none; }
+  .top a.home:hover { color: #111; }
+  main { flex: 1; overflow-x: clip; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px 16px 28px; }
+  #dawat-host { width: min(480px, 100%); display: flex; justify-content: center; }
+  .share { margin: 26px 0 0; font-size: 13.5px; color: #555; text-align: center; }
+  .share button { font: inherit; font-weight: 700; color: #111; background: none; border: 0; padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .help { margin: 6px 0 0; font-size: 13px; color: #777; text-align: center; }
+  .help a { color: #111; font-weight: 600; }
+  @media (max-width: 420px) { .top { padding: 10px 14px; } .top .logo { width: 72px; height: 38px; background-size: 182px auto; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="/" aria-label="TAAI home"></a>
+  <a class="home" href="/">taai.live</a>
+</header>
+<main>
+  <div id="dawat-host"></div>
+  <p class="share">taai.live/dawat · <button type="button" id="copy">Copy link</button></p>
+  <p class="help">Questions? <a href="mailto:support@taai.live">support@taai.live</a></p>
+</main>
+<script src="/dawat-popup.js" data-page defer></script>
+<script src="/clarity.js" defer></script>
+<script>
+  (function () {
+    var b = document.getElementById('copy'), url = 'https://taai.live/dawat';
+    b.addEventListener('click', function () {
+      function done() { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy link'; }, 1800); }
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { navigator.share({ title: "You're invited to a DAwat", url: url }).catch(function () {}); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () {});
+      else { var a = document.createElement('textarea'); a.value = url; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) {} a.remove(); }
+    });
+  })();
+</script>
+</body>
+</html>
