@@ -1,20 +1,28 @@
 // DAwat popup (2026-12-23): TAAI's free All India Mock Tests for GATE DA 2027.
 // The spelling is always "DAwat" (never uppercased by CSS).
 //
-//   <script src="/dawat-popup.js" defer></script>
+//   <script src="/dawat-popup.js" defer></script>            opens by itself
+//   <script src="/dawat-popup.js" data-no-auto defer></script> never opens by
+//     itself (the test series page: the top strip opens it; the tracker:
+//     progress.js shows it once on the checklist and once in Focus mode,
+//     after the 2 AM Club winners, with isSeen/markSeen). Same rules as the
+//     free test popup had.
 //
 // DAwats are announced in stages: the popup is about ONE DAwat at a time
-// (STAGE below). It opens as an envelope: the envelope drops in, the flap
-// opens, an invitation slides out and becomes the full card (a tap skips
-// ahead; reduced motion shows the card straight away).
+// (STAGE below). It opens as an envelope: it drops in and wiggles, the seal
+// pops, the flap swings open, the invitation rises out with confetti and
+// grows into the full card from where it sits (a tap skips ahead; reduced
+// motion shows the card straight away).
 //
-// Shows 1.8s after a page opens, waiting while the phone menu or another
-// dialog is open. Closing it (X, Esc, a tap outside or the button) hides it
-// for a day in this browser (per stage, so the next stage shows fresh). It
-// stops showing once its DAwat closes (6 PM IST on the date).
+// Opening by itself: 1.8s after the page opens, waiting while the phone menu
+// or another dialog is open. The whole stage is the dialog from the first
+// frame, so the 2 AM Club winners popup (club-winner.js) waits its turn. Closing it (X, Esc, a tap outside or the button)
+// hides it for a day in this browser (per stage). It stops showing, and the
+// top strip (/mini-flt-ticker.js) stops showing the DAwat, at 6 PM IST on
+// the date.
 //
-// DAWAT_ON: off until the user says to make it live. While false the popup
-// never shows on its own, even after a deploy; ?dawat-preview shows it.
+// DAWAT_ON: off until the user says to make it live. While false neither the
+// popup nor the strip shows, even after a deploy; ?dawat-preview shows them.
 (function () {
   'use strict';
   var DAWAT_ON = false;
@@ -25,6 +33,7 @@
   var CLOSE_HOUR_IST = 18; // open 9 AM to 6 PM IST
   var HIDE_MS = 24 * 60 * 60 * 1000;
   var KEY = 'taai_dawat_closed_at:' + STAGE.num;
+  var SEEN = 'taai_dawat_seen:' + STAGE.num + ':';
   var PREVIEW = /[?&]dawat-preview\b/.test(location.search);
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -39,68 +48,115 @@
   }
   function isToday() { return STAGE.date === nowIST().date; }
   function dayMonth(iso) { var p = iso.split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1]; }
+  function when() { return STAGE.weekday + ', ' + dayMonth(STAGE.date); }
   function closedRecently() {
     if (PREVIEW) return false;
     try { var t = +localStorage.getItem(KEY); return t > 0 && Date.now() - t < HIDE_MS; } catch (e) { return false; }
   }
   function markClosed() { if (PREVIEW) return; try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { /* fine */ } }
+  // Once per place (the tracker's checklist / Focus mode), per stage.
+  function isSeen(place) { if (PREVIEW) return false; try { return localStorage.getItem(SEEN + place) === '1'; } catch (e) { return false; } }
+  function markSeen(place) { if (PREVIEW) return; try { localStorage.setItem(SEEN + place, '1'); } catch (e) { /* fine */ } }
 
-  function u(n) { return 'calc(var(--ew) * ' + (n / 320) + ')'; }
+  function u(n) { return 'calc(var(--ew) * ' + (n / 340) + ')'; }
+  var EASE_OUT = 'cubic-bezier(.22,1,.36,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)';
   var CSS =
-    '.dwp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .22s ease}' +
+    '.dwp-backdrop{position:fixed;inset:0;z-index:3100;background:rgba(10,8,20,.62);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .25s ease}' +
     '.dwp-backdrop.dwp-in{opacity:1}' +
-    '@media (max-width:600px){.dwp-backdrop{background:rgba(10,8,20,.72);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
-    '.dwp-stage{position:relative;width:min(500px,100%);display:grid;place-items:center}' +
+    '@media (max-width:600px){.dwp-backdrop{background:rgba(10,8,20,.74);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}}' +
+    '.dwp-stage{position:relative;width:min(480px,100%);display:grid;place-items:center}' +
     '.dwp-stage>*{grid-area:1/1}' +
-    // The envelope
-    '.dwp-env{--ew:min(320px,78vw);position:relative;width:var(--ew);height:calc(var(--ew) * .64);cursor:pointer;perspective:900px;transform:translateY(30px) scale(.8);opacity:0;transition:transform .45s cubic-bezier(.34,1.5,.64,1),opacity .3s ease}' +
-    '.dwp-s1 .dwp-env{transform:none;opacity:1}' +
-    '.dwp-s4 .dwp-env{transform:translateY(60px) scale(.9);opacity:0;transition:transform .4s ease,opacity .3s ease;pointer-events:none}' +
-    '.dwp-env-back{position:absolute;inset:0;background:#F472B6;border:3px solid #111;box-shadow:8px 8px 0 #111}' +
-    '.dwp-env svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}' +
+    // ---- The envelope ----
+    '.dwp-env{--ew:min(340px,82vw);position:relative;width:var(--ew);height:calc(var(--ew) * .64);cursor:pointer;opacity:0}' +
+    '.dwp-play .dwp-env{animation:dwp-drop .6s ' + SPRING + ' both}' +
+    '.dwp-env-in{position:absolute;inset:0;perspective:900px;transform-origin:50% 100%}' +
+    '.dwp-play .dwp-env-in{animation:dwp-wiggle .45s ease-in-out .62s both}' +
+    '.dwp-env-back{position:absolute;inset:0;background:#EC4899;border:3px solid #111;box-shadow:9px 9px 0 #111}' +
+    '.dwp-env svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;display:block}' +
     '.dwp-env-front{z-index:4}' +
-    '.dwp-env-flap{z-index:5;height:62% !important;transform-origin:50% 0;transition:transform .5s cubic-bezier(.45,0,.2,1)}' +
-    '.dwp-s2 .dwp-env-flap{transform:rotateX(180deg);z-index:1}' +
-    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:52%;width:' + u(58) + ';height:' + u(58) + ';margin:' + u(-29) + ' 0 0 ' + u(-29) + ';border-radius:50%;background:#FDE047;border:3px solid #111;display:flex;align-items:center;justify-content:center;font:900 ' + u(18) + ' Poppins,Arial,sans-serif;color:#111;transition:opacity .2s}' +
-    '.dwp-s2 .dwp-env-seal{opacity:0}' +
-    '.dwp-env-letter{position:absolute;z-index:2;left:7%;right:7%;top:9%;height:84%;background:#FFF4D6;border:3px solid #111;padding:' + u(16) + ' ' + u(14) + ';font-family:Poppins,Arial,sans-serif;color:#111;transition:transform .6s cubic-bezier(.22,1,.36,1)}' +
-    '.dwp-s3 .dwp-env-letter{transform:translateY(-62%)}' +
-    '.dwp-env-letter small{display:block;font:500 ' + u(12) + ' "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em}' +
-    '.dwp-env-letter b{display:inline-block;margin-top:' + u(6) + ';font:900 ' + u(26) + '/1.05 Poppins,Arial,sans-serif;background:#FDE047;border:2px solid #111;padding:0 ' + u(6) + '}' +
-    '.dwp-env-hint{position:absolute;left:0;right:0;bottom:' + u(-40) + ';text-align:center;color:#fff;font:600 13px Poppins,Arial,sans-serif;opacity:.85}' +
-    '.dwp-s3 .dwp-env-hint{opacity:0}' +
-    // The card
-    '.dwp{position:relative;width:min(500px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:#FFF4D6;border:3px solid #111;box-shadow:8px 8px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:28px 28px 22px;-webkit-text-size-adjust:100%;text-size-adjust:100%;opacity:0;visibility:hidden;transform:translateY(40px) scale(.62);transition:transform .5s cubic-bezier(.34,1.35,.64,1),opacity .25s ease,visibility 0s .5s}' +
-    '.dwp-s4 .dwp{opacity:1;visibility:visible;transform:none;transition:transform .5s cubic-bezier(.34,1.35,.64,1),opacity .25s ease,visibility 0s}' +
+    '.dwp-env-flap{z-index:5;height:60% !important;transform-origin:50% 1.5px}' +
+    '.dwp-play .dwp-env-flap{animation:dwp-flap .55s cubic-bezier(.5,0,.2,1) 1.2s both}' +
+    '.dwp-env-seal{position:absolute;z-index:6;left:50%;top:53%;width:' + u(64) + ';height:' + u(64) + ';margin:' + u(-32) + ' 0 0 ' + u(-32) + ';border-radius:50%;background:radial-gradient(circle at 35% 30%,#F87171,#DC2626 55%,#991B1B);border:3px solid #111;box-shadow:0 0 0 ' + u(4) + ' #DC2626 inset,3px 3px 0 #111;display:flex;align-items:center;justify-content:center;font:900 ' + u(20) + ' Poppins,Arial,sans-serif;color:#fff;letter-spacing:-.02em}' +
+    '.dwp-play .dwp-env-seal{animation:dwp-seal .42s ' + EASE_OUT + ' .98s both}' +
+    '.dwp-env-letter{position:absolute;z-index:2;left:6%;right:6%;top:8%;height:86%;background:#FFF4D6;border:3px solid #111;padding:' + u(16) + ';font-family:Poppins,Arial,sans-serif;color:#111;text-align:center}' +
+    '.dwp-env-letter::before{content:"";position:absolute;inset:' + u(6) + ';border:1.5px dashed rgba(17,17,17,.4);pointer-events:none}' +
+    '.dwp-play .dwp-env-letter{animation:dwp-letter .7s ' + SPRING + ' 1.62s both}' +
+    '.dwp-env-letter small{display:block;font:500 ' + u(12) + ' "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;margin-top:' + u(6) + '}' +
+    '.dwp-env-letter b{display:inline-block;margin-top:' + u(8) + ';font:900 ' + u(30) + '/1.05 Poppins,Arial,sans-serif;background:#FDE047;border:2.5px solid #111;padding:0 ' + u(8) + ';box-shadow:' + u(3) + ' ' + u(3) + ' 0 #111;transform:rotate(-2deg)}' +
+    '.dwp-env-letter span{display:block;margin-top:' + u(10) + ';font:700 ' + u(13) + ' Poppins,Arial,sans-serif}' +
+    '.dwp-cf{position:absolute;z-index:1;left:50%;top:38%;width:' + u(10) + ';height:' + u(14) + ';margin-left:' + u(-5) + ';background:var(--c);border:1.5px solid #111;opacity:0}' +
+    '.dwp-play .dwp-cf{animation:dwp-cf 1.1s ' + EASE_OUT + ' calc(1.72s + var(--d)) both}' +
+    '.dwp-env-hint{position:absolute;left:0;right:0;bottom:-44px;text-align:center;color:#fff;font:600 13px Poppins,Arial,sans-serif;opacity:0}' +
+    '.dwp-play .dwp-env-hint{animation:dwp-hint 1.3s ease .5s both}' +
+    '.dwp-out .dwp-env{animation:dwp-away .4s ease-in both;pointer-events:none}' +
+    '.dwp-out .dwp-env-letter{visibility:hidden}' +
+    '@keyframes dwp-drop{0%{opacity:0;transform:translateY(-140px) rotate(-10deg) scale(.9)}55%{opacity:1;transform:translateY(10px) rotate(2deg) scale(1)}78%{transform:translateY(-5px) rotate(-1deg)}100%{opacity:1;transform:none}}' +
+    '@keyframes dwp-wiggle{0%,100%{transform:none}20%{transform:rotate(-3deg) scale(1.03)}45%{transform:rotate(3deg) scale(1.03)}70%{transform:rotate(-1.5deg)}}' +
+    '@keyframes dwp-seal{0%{transform:none}35%{transform:scale(1.3) rotate(-12deg)}100%{transform:translateY(' + u(40) + ') scale(0) rotate(50deg);opacity:0}}' +
+    '@keyframes dwp-flap{0%{transform:rotateX(0);z-index:5}49%{z-index:5}50%{z-index:1}100%{transform:rotateX(180deg);z-index:1}}' +
+    '@keyframes dwp-letter{0%{transform:none}100%{transform:translateY(-58%) rotate(-1.5deg)}}' +
+    '@keyframes dwp-cf{0%{opacity:0;transform:none}12%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r))}}' +
+    '@keyframes dwp-hint{0%,100%{opacity:0}25%,75%{opacity:.85}}' +
+    '@keyframes dwp-away{to{opacity:0;transform:translateY(90px) scale(.92) rotate(3deg)}}' +
+    // ---- The card ----
+    '.dwp{position:relative;width:100%;max-height:calc(100dvh - 32px);overflow:auto;background:#FFF4D6;border:3px solid #111;box-shadow:9px 9px 0 #111;color:#111;font-family:Poppins,Arial,sans-serif;text-align:left;box-sizing:border-box;padding:26px 26px 20px;-webkit-text-size-adjust:100%;text-size-adjust:100%;visibility:hidden;opacity:0;transform-origin:50% 50%}' +
+    '.dwp::before{content:"";position:absolute;inset:7px;border:1.5px dashed rgba(17,17,17,.35);pointer-events:none}' +
+    '.dwp-open .dwp{visibility:visible;opacity:1}' +
+    '.dwp-fade .dwp{animation:dwp-pop .45s ' + SPRING + ' both}' +
+    '@keyframes dwp-pop{from{opacity:0;transform:translateY(24px) scale(.9)}to{opacity:1;transform:none}}' +
     '.dwp *{box-sizing:border-box}.dwp:focus{outline:none}' +
-    '.dwp-label{display:inline-block;font:500 13px "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;background:#111;color:#FDE047;padding:6px 10px;margin-right:52px}' +
-    '.dwp-h{font:900 34px/1.08 Poppins,Arial,sans-serif;letter-spacing:-.02em;margin:16px 0 0;color:#111}' +
+    '.dwp-top{display:flex;align-items:center;justify-content:space-between;gap:12px}' +
+    '.dwp-label{font:500 13px "DM Mono",ui-monospace,Menlo,monospace;letter-spacing:.06em;background:#111;color:#FDE047;padding:6px 10px}' +
+    '.dwp-x{flex:none;width:40px;height:40px;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111;transition:transform .12s,box-shadow .12s,background .12s}' +
+    '.dwp-x:hover{background:#FDE047;transform:translate(1px,1px);box-shadow:1px 1px 0 #111}' +
+    '.dwp-h{font:900 33px/1.1 Poppins,Arial,sans-serif;letter-spacing:-.02em;margin:16px 0 0;color:#111}' +
     '.dwp-h .dwp-hl{background:#FDE047;border:3px solid #111;padding:0 8px;box-shadow:4px 4px 0 #111;display:inline-block;transform:rotate(-1.5deg);margin-top:4px}' +
-    '.dwp-sub{font:600 17px/1.35 Poppins,Arial,sans-serif;margin:14px 0 0;color:#111}' +
+    '.dwp-sub{font:600 16.5px/1.35 Poppins,Arial,sans-serif;margin:12px 0 0;color:#111}' +
+    '.dwp-when{display:flex;gap:14px;align-items:center;margin-top:18px;background:#FDE047;border:2.5px solid #111;box-shadow:4px 4px 0 #111;padding:12px}' +
+    '.dwp-cal{flex:none;width:72px;background:#fff;border:2.5px solid #111;text-align:center;overflow:hidden}' +
+    '.dwp-cal i{display:block;background:#E5372C;color:#fff;font:600 11px/1 "DM Mono",ui-monospace,Menlo,monospace;font-style:normal;letter-spacing:.12em;padding:5px 0;text-transform:uppercase;border-bottom:2.5px solid #111}' +
+    '.dwp-cal b{display:block;font:900 32px/1 Poppins,Arial,sans-serif;padding:6px 0 0}' +
+    '.dwp-cal span{display:block;font:700 11px/1 Poppins,Arial,sans-serif;padding:3px 0 7px;text-transform:uppercase;letter-spacing:.06em}' +
+    '.dwp-when-t b{display:block;font:900 19px/1.2 Poppins,Arial,sans-serif}' +
+    '.dwp-when-t span{display:block;margin-top:4px;font:500 13.5px/1.4 Poppins,Arial,sans-serif;color:#222}' +
     '.dwp-stats{display:flex;gap:10px;margin-top:16px}' +
     '.dwp-st{flex:1;border:2.5px solid #111;box-shadow:3px 3px 0 #111;padding:8px 10px}' +
     '.dwp-st b{display:block;font:900 26px/1 Poppins,Arial,sans-serif}' +
     '.dwp-st span{font:600 13px Poppins,Arial,sans-serif;color:#333}' +
     '.dwp-st:nth-child(1){background:#C4B5FD}.dwp-st:nth-child(2){background:#F9A8D4}.dwp-st:nth-child(3){background:#7DD3FC}' +
-    '.dwp-date{margin-top:18px;background:#FDE047;border:2.5px solid #111;box-shadow:3px 3px 0 #111;padding:10px 12px}' +
-    '.dwp-date b{display:block;font:900 21px/1.2 Poppins,Arial,sans-serif}' +
-    '.dwp-date span{display:block;margin-top:4px;font:500 13.5px/1.4 Poppins,Arial,sans-serif;color:#222}' +
-    '.dwp-small{font:600 13.5px/1.45 Poppins,Arial,sans-serif;color:#111;margin:14px 0 0;padding-left:10px;border-left:3px solid #F472B6}' +
-    '.dwp-btn{margin-top:18px;background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:8px;min-height:48px;padding:12px 18px;box-shadow:5px 5px 0 #FDE047;font:800 18px Poppins,Arial,sans-serif;transition:transform .12s,box-shadow .12s}' +
+    '.dwp-small{font:600 13.5px/1.45 Poppins,Arial,sans-serif;color:#111;margin:16px 0 0;padding:2px 0 2px 10px;border-left:3px solid #EC4899}' +
+    '.dwp-btn{position:relative;margin-top:18px;background:#111;color:#fff !important;text-decoration:none;display:flex;justify-content:center;align-items:center;gap:8px;min-height:50px;padding:12px 18px;box-shadow:5px 5px 0 #FDE047;font:800 18px Poppins,Arial,sans-serif;overflow:hidden;transition:transform .12s,box-shadow .12s}' +
+    '.dwp-btn::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:translateX(-150%)}' +
+    '.dwp-open .dwp-btn::after{animation:dwp-sheen 3.6s ease-in-out 1.2s infinite}' +
+    '@keyframes dwp-sheen{0%,70%{transform:translateX(-150%)}100%{transform:translateX(350%)}}' +
     '.dwp-btn:hover{transform:translate(2px,2px);box-shadow:3px 3px 0 #FDE047}' +
+    '.dwp-btn .dwp-arr{display:inline-block;transition:transform .15s}.dwp-btn:hover .dwp-arr{transform:translateX(4px)}' +
     '.dwp-wa{display:block;text-align:center;margin-top:12px;font:600 14px/1.4 Poppins,Arial,sans-serif;color:#111 !important;text-decoration:underline;text-underline-offset:3px;padding:6px 0}' +
     '.dwp-wa:hover{background:#FDE047}' +
-    '.dwp-x{position:absolute;top:14px;right:14px;z-index:2;width:40px;height:40px;border:2px solid #111;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;box-shadow:2px 2px 0 #111}' +
-    '.dwp-x:hover{background:#FDE047}' +
     '.dwp-btn:focus-visible,.dwp-x:focus-visible,.dwp-wa:focus-visible{outline:3px solid #FF4F9A;outline-offset:3px}' +
-    '@media (max-width:420px){.dwp{padding:22px 18px 18px}.dwp-h{font-size:28px}.dwp-sub{font-size:15px}.dwp-st b{font-size:22px}.dwp-st{padding:7px 8px}.dwp-date b{font-size:18px}}' +
-    '.dwp-s4 .dwp-h,.dwp-s4 .dwp-sub,.dwp-s4 .dwp-stats,.dwp-s4 .dwp-date,.dwp-s4 .dwp-small,.dwp-s4 .dwp-btn,.dwp-s4 .dwp-wa{animation:dwp-rise .42s cubic-bezier(.22,1,.36,1) both}' +
-    '.dwp-s4 .dwp-h{animation-delay:.12s}.dwp-s4 .dwp-sub{animation-delay:.18s}.dwp-s4 .dwp-stats{animation-delay:.24s}.dwp-s4 .dwp-date{animation-delay:.3s}.dwp-s4 .dwp-small{animation-delay:.36s}.dwp-s4 .dwp-btn{animation-delay:.42s}.dwp-s4 .dwp-wa{animation-delay:.48s}' +
-    '@keyframes dwp-rise{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}' +
-    '@media (prefers-reduced-motion:reduce){.dwp-backdrop,.dwp,.dwp-env,.dwp-env *{transition:none !important}.dwp-s4 .dwp *{animation:none !important}}';
+    '@media (max-width:420px){.dwp{padding:20px 18px 16px}.dwp-h{font-size:27px;margin-top:14px}.dwp-sub{font-size:15px}.dwp-when{gap:11px;padding:10px}.dwp-cal{width:62px}.dwp-cal b{font-size:28px}.dwp-when-t b{font-size:16.5px}.dwp-when-t span{font-size:12.5px}.dwp-st b{font-size:22px}.dwp-st{padding:7px 8px}.dwp-st span{font-size:12px}.dwp-small{font-size:12.5px}}' +
+    // Parts rise in one after another once the card is open
+    '.dwp-open .dwp-r{animation:dwp-rise .4s ' + EASE_OUT + ' .26s both}' +
+    '.dwp-open .dwp-r:nth-child(2){animation-delay:.3s}.dwp-open .dwp-r:nth-child(3){animation-delay:.34s}.dwp-open .dwp-r:nth-child(4){animation-delay:.38s}.dwp-open .dwp-r:nth-child(5){animation-delay:.42s}.dwp-open .dwp-r:nth-child(6){animation-delay:.46s}.dwp-open .dwp-r:nth-child(7){animation-delay:.5s}.dwp-open .dwp-r:nth-child(8){animation-delay:.54s}' +
+    // After a tap (no morph) the parts come in sooner
+    '.dwp-fade .dwp-r{animation-delay:.08s !important}' +
+    '.dwp-open .dwp-hl{animation:dwp-stamp .5s ' + SPRING + ' .55s both}' +
+    '.dwp-fade .dwp-hl{animation-delay:.2s}' +
+    '@keyframes dwp-rise{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}' +
+    '@keyframes dwp-stamp{from{opacity:0;scale:1.6;rotate:-10deg}to{opacity:1;scale:1;rotate:0deg}}' +
+    '@media (prefers-reduced-motion:reduce){.dwp-backdrop{transition:none}.dwp-backdrop *,.dwp-backdrop *::after{animation:none !important;transition:none !important}}';
 
-  var FRONT_SVG = '<svg class="dwp-env-front" viewBox="0 0 320 205" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L160 118 L318.5 1.5 L318.5 203.5 L1.5 203.5 Z" fill="#F9A8D4" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M1.5 203.5 L128 96 M318.5 203.5 L192 96" stroke="#111" stroke-width="3" fill="none"/></svg>';
-  var FLAP_SVG = '<svg class="dwp-env-flap" viewBox="0 0 320 127" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L318.5 1.5 L160 125.5 Z" fill="#FDE047" stroke="#111" stroke-width="3" stroke-linejoin="round"/></svg>';
+  var FRONT_SVG = '<svg class="dwp-env-front" viewBox="0 0 340 218" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L170 124 L338.5 1.5 L338.5 216.5 L1.5 216.5 Z" fill="#F9A8D4" stroke="#111" stroke-width="3" stroke-linejoin="round"/><path d="M1.5 216.5 L136 101 M338.5 216.5 L204 101" stroke="#111" stroke-width="3" fill="none"/></svg>';
+  var FLAP_SVG = '<svg class="dwp-env-flap" viewBox="0 0 340 131" preserveAspectRatio="none" aria-hidden="true"><path d="M1.5 1.5 L338.5 1.5 L170 129.5 Z" fill="#FDE047" stroke="#111" stroke-width="3" stroke-linejoin="round"/></svg>';
+  var CF_COLORS = ['#FDE047', '#C4B5FD', '#7DD3FC', '#F9A8D4', '#86EFAC', '#FDBA74'];
+  function confetti() {
+    var out = '';
+    for (var i = 0; i < 14; i++) {
+      var a = (-160 + i * (140 / 13)) * Math.PI / 180, dist = 120 + (i * 37 % 70);
+      out += '<i class="dwp-cf" style="--c:' + CF_COLORS[i % CF_COLORS.length] + ';--x:' + Math.round(Math.cos(a) * dist) + 'px;--y:' + Math.round(Math.sin(a) * dist - 20) + 'px;--r:' + (i % 2 ? '' : '-') + (180 + i * 40) + 'deg;--d:' + (i % 4) * 0.03 + 's"></i>';
+    }
+    return out;
+  }
 
   var el = null, lastFocus = null, prevOverflow = '', timers = [];
   function onKey(e) { if (e.key === 'Escape') close(); }
@@ -113,15 +169,27 @@
     document.removeEventListener('keydown', onKey);
     document.documentElement.style.overflow = prevOverflow;
     node.classList.remove('dwp-in');
-    setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 230);
+    setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 260);
     if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) { /* fine */ } }
   }
-  // Jump to the open card (end of the envelope animation).
-  function reveal() {
-    if (!el) return;
+  // Open the card. morph: grow it out of the invitation (start at the
+  // letter's box, then go to its own); else a quick pop (after a tap).
+  function reveal(morph) {
+    if (!el || el.classList.contains('dwp-open')) return;
     clearTimers();
-    el.classList.add('dwp-s1', 'dwp-s2', 'dwp-s3', 'dwp-s4');
-    var card = el.querySelector('.dwp');
+    var node = el, card = node.querySelector('.dwp'), letter = node.querySelector('.dwp-env-letter');
+    if (morph && card.animate) {
+      var lr = letter.getBoundingClientRect(), cr = card.getBoundingClientRect();
+      if (lr.width && cr.width) {
+        var dx = (lr.left + lr.width / 2) - (cr.left + cr.width / 2), dy = (lr.top + lr.height / 2) - (cr.top + cr.height / 2);
+        node.classList.add('dwp-out', 'dwp-open');
+        card.animate([
+          { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + lr.width / cr.width + ',' + lr.height / cr.height + ') rotate(-1.5deg)' },
+          { transform: 'none' }
+        ], { duration: 440, easing: 'cubic-bezier(.2,.9,.3,1.08)' });
+      } else morph = false;
+    }
+    if (!morph) node.classList.add('dwp-out', 'dwp-open', 'dwp-fade');
     try { card.focus({ preventScroll: true }); } catch (e) { /* fine */ }
   }
 
@@ -130,36 +198,36 @@
     if (!document.getElementById('dwp-css')) {
       var st = document.createElement('style'); st.id = 'dwp-css'; st.textContent = CSS; document.head.appendChild(st);
     }
-    var when = STAGE.weekday + ', ' + dayMonth(STAGE.date);
+    var p = STAGE.date.split('-'), mon = MONTHS[+p[1] - 1].slice(0, 3);
     lastFocus = document.activeElement;
     el = document.createElement('div');
     el.className = 'dwp-backdrop';
     el.innerHTML =
-      '<div class="dwp-stage">' +
-        '<div class="dwp-env" aria-hidden="true">' +
+      '<div class="dwp-stage" role="dialog" aria-modal="true" aria-labelledby="dwp-title">' +
+        '<div class="dwp-env" aria-hidden="true"><div class="dwp-env-in">' +
           '<div class="dwp-env-back"></div>' +
-          '<div class="dwp-env-letter"><small>You\u2019re invited to a</small><b>DAwat</b></div>' +
-          FRONT_SVG + FLAP_SVG +
+          '<div class="dwp-env-letter"><small>You\u2019re invited to a</small><b>DAwat</b><span>' + when() + '</span></div>' +
+          confetti() + FRONT_SVG + FLAP_SVG +
           '<div class="dwp-env-seal">DA</div>' +
-          '<div class="dwp-env-hint">Tap to open</div>' +
-        '</div>' +
-        '<div class="dwp" role="dialog" aria-modal="true" aria-labelledby="dwp-title" tabindex="-1">' +
-          '<button type="button" class="dwp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>' +
-          '<span class="dwp-label">DAwat ' + STAGE.num + ' · free</span>' +
-          '<h2 class="dwp-h" id="dwp-title">You\u2019re invited to a <span class="dwp-hl">DAwat</span></h2>' +
-          '<p class="dwp-sub">Free All India Mock Test for GATE DA 2027</p>' +
-          '<div class="dwp-stats" aria-label="65 questions, 100 marks, 3 hours"><div class="dwp-st"><b>65</b><span>questions</span></div><div class="dwp-st"><b>100</b><span>marks</span></div><div class="dwp-st"><b>3</b><span>hours</span></div></div>' +
-          '<div class="dwp-date"><b>' + (isToday() ? 'Today, ' : '') + when + '</b><span>Open 9 AM to 6 PM IST. Start by 3 PM to get the full 3 hours.</span></div>' +
-          '<p class="dwp-small">You can join now, but the test can only be taken on ' + when + ', 9 AM to 6 PM IST.</p>' +
-          '<a class="dwp-btn" href="' + STAGE.url + '" target="_blank" rel="noopener">Join the DAwat <span aria-hidden="true">→</span></a>' +
-          (COMMUNITY_URL ? '<a class="dwp-wa" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener">Join the WhatsApp community for discussion <span aria-hidden="true">→</span></a>' : '') +
+        '</div><div class="dwp-env-hint">Tap to open</div></div>' +
+        '<div class="dwp" tabindex="-1">' +
+          '<div class="dwp-top dwp-r"><span class="dwp-label">DAwat ' + STAGE.num + ' · free</span>' +
+            '<button type="button" class="dwp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button></div>' +
+          '<h2 class="dwp-h dwp-r" id="dwp-title">You\u2019re invited to a <span class="dwp-hl">DAwat</span></h2>' +
+          '<p class="dwp-sub dwp-r">Free All India Mock Test for GATE DA 2027</p>' +
+          '<div class="dwp-when dwp-r"><div class="dwp-cal" aria-hidden="true"><i>' + STAGE.weekday.slice(0, 3) + '</i><b>' + (+p[2]) + '</b><span>' + mon + '</span></div>' +
+            '<div class="dwp-when-t"><b>' + (isToday() ? 'Today, ' : '') + when() + '</b><span>Open 9 AM to 6 PM IST. Start by 3 PM to get the full 3 hours.</span></div></div>' +
+          '<div class="dwp-stats dwp-r" aria-label="65 questions, 100 marks, 3 hours"><div class="dwp-st"><b>65</b><span>questions</span></div><div class="dwp-st"><b>100</b><span>marks</span></div><div class="dwp-st"><b>3</b><span>hours</span></div></div>' +
+          '<p class="dwp-small dwp-r">You can join now, but the test can only be taken on ' + when() + ', 9 AM to 6 PM IST.</p>' +
+          '<a class="dwp-btn dwp-r" href="' + STAGE.url + '" target="_blank" rel="noopener">Join the DAwat <span class="dwp-arr" aria-hidden="true">→</span></a>' +
+          (COMMUNITY_URL ? '<a class="dwp-wa dwp-r" href="' + COMMUNITY_URL + '" target="_blank" rel="noopener">Join the WhatsApp community for discussion <span aria-hidden="true">→</span></a>' : '') +
         '</div>' +
       '</div>';
     document.body.appendChild(el);
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     el.addEventListener('mousedown', function (e) { if (e.target === el || e.target.classList.contains('dwp-stage')) close(); });
-    el.querySelector('.dwp-env').addEventListener('click', reveal);
+    el.querySelector('.dwp-env').addEventListener('click', function () { reveal(false); });
     el.querySelector('.dwp-x').addEventListener('click', close);
     el.querySelector('.dwp-btn').addEventListener('click', function () { setTimeout(close, 0); });
     document.addEventListener('keydown', onKey);
@@ -167,22 +235,22 @@
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       node.classList.add('dwp-in');
-      if (reduce) { reveal(); return; }
-      node.classList.add('dwp-s1');                                             // envelope drops in
-      timers.push(setTimeout(function () { node.classList.add('dwp-s2'); }, 650));  // flap opens
-      timers.push(setTimeout(function () { node.classList.add('dwp-s3'); }, 1150)); // invitation slides out
-      timers.push(setTimeout(reveal, 1900));                                    // the full card
+      if (reduce) { reveal(false); return; }
+      node.classList.add('dwp-play');
+      timers.push(setTimeout(function () { reveal(true); }, 2350));
     }); });
+    node.querySelector('.dwp-stage').setAttribute('tabindex', '-1');
     try { node.querySelector('.dwp-stage').focus({ preventScroll: true }); } catch (e) { /* fine */ }
     return true;
   }
 
-  // The top strip (/mini-flt-ticker.js) shows DAwat while this is true and
-  // opens this popup on a tap, so the one switch above controls both.
+  // The top strip (/mini-flt-ticker.js) shows the DAwat while this is true
+  // and opens this popup on a tap, so the one switch above controls both.
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
-  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: function () { return STAGE.weekday + ', ' + dayMonth(STAGE.date); } };
+  window.TAAIDawat = { show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen };
 
-  if ((!DAWAT_ON && !PREVIEW) || closedRecently() || !stageOpen()) return;
+  var me = document.currentScript;
+  if ((me && me.hasAttribute('data-no-auto')) || !active() || closedRecently()) return;
   var tries = 0;
   function attempt() {
     var busy = document.hidden || document.querySelector('.mobile-menu.open, [aria-modal="true"]');

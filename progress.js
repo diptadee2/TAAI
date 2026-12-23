@@ -441,7 +441,7 @@
   // Must match CLIENT_VERSION in netlify/functions/lib/supabase.js exactly
   // — bump both together whenever a client/server contract change ships
   // (see checkClientVersion below for why this exists).
-  var CLIENT_VERSION = '2026-12-16-1';
+  var CLIENT_VERSION = '2026-12-23-1';
   var VERSION_CHECK_MS = 120000;
 
   // A tab left open across a deploy that changes the request shape a
@@ -2096,7 +2096,19 @@
   // focus session is running, the tab is hidden or another popup is open.
   // "Once" is per test (TAAIMiniFlt.isSeen/markSeen, keyed by the test link),
   // so a new test set in /team shows once more (2026-11-23).
+  // DAwat (2026-12-23, /dawat-popup.js): while it is on, it takes the Mini
+  // FLT popup's place with the same rules (once on the checklist, once in
+  // Focus mode, after the 2 AM Club winners, never during a focus session).
   function maybeShowMiniFlt() {
+    var D = window.TAAIDawat;
+    if (D && D.active && D.active()) {
+      var dplace = state.focus ? 'focus' : 'list';
+      if (D.isSeen(dplace)) return;
+      if (pomo.running && pomo.mode === 'work') return;
+      if (document.hidden || document.getElementById('club-winner-modal') || document.querySelector('[aria-modal="true"]')) return;
+      if (D.show()) D.markSeen(dplace);
+      return;
+    }
     if (!window.TAAIMiniFlt || !window.TAAIMiniFlt.isSeen) return;
     var place = state.focus ? 'focus' : 'list';
     window.TAAIMiniFlt.fetchSettings().then(function (m) {
