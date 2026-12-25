@@ -34,8 +34,13 @@
   var HIDE_MS = 24 * 60 * 60 * 1000;
   // Always named with its number (DAwat-1, DAwat-2, ...) so stages never mix.
   var NAME = 'DAwat-' + STAGE.num;
-  var KEY = 'taai_dawat_closed_at:' + STAGE.num;
-  var SEEN = 'taai_dawat_seen:' + STAGE.num + ':';
+  // Refresh days (2026-12-26): on these IST dates the "seen" flags start
+  // fresh, so everyone gets the popup again that day under the usual rules.
+  var REFRESH_DAYS = ['2026-12-26', '2026-12-27'];
+  var TODAY_IST = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+  var ROUND = REFRESH_DAYS.indexOf(TODAY_IST) >= 0 ? ':' + TODAY_IST : '';
+  var KEY = 'taai_dawat_closed_at:' + STAGE.num + ROUND;
+  var SEEN = 'taai_dawat_seen:' + STAGE.num + ROUND + ':';
   var PREVIEW = /[?&]dawat-preview\b/.test(location.search);
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -57,7 +62,7 @@
   }
   // Home page (2026-12-24): opens by itself on the first 2 visits, not just
   // once a day; the other pages keep the day rule.
-  var HOME = /^\/(index\.html)?$/.test(location.pathname), HOME_KEY = 'taai_dawat_home_shows:' + STAGE.num, HOME_MAX = 2;
+  var HOME = /^\/(index\.html)?$/.test(location.pathname), HOME_KEY = 'taai_dawat_home_shows:' + STAGE.num + ROUND, HOME_MAX = 2;
   function homeShows() { if (PREVIEW) return 0; try { return +localStorage.getItem(HOME_KEY) || 0; } catch (e) { return HOME_MAX; } }
   function bumpHome() { if (PREVIEW) return; try { localStorage.setItem(HOME_KEY, String(homeShows() + 1)); } catch (e) { /* fine */ } }
   function mayAuto() { return HOME ? homeShows() < HOME_MAX : !closedRecently(); }

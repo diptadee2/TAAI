@@ -27,8 +27,14 @@ function reply(body, long) {
   };
 }
 
+// Hard off switch (2026-12-26, the user: "don't show the 2am winners
+// anymore"): the announcement never shows, whatever /team says. Set true to
+// bring it back. Also skips the database read on every tracker poll.
+const WINNERS_ON = false;
+
 export async function handler(event) {
   if (event.httpMethod !== 'GET') return { statusCode: 405, body: '' };
+  if (!WINNERS_ON) return reply({ active: false });
   try {
     const supabase = getSupabase();
     const q = event.queryStringParameters || {};
