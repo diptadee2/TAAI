@@ -10637,7 +10637,7 @@
     });
     bindPirCommon();
     if (p.sub === 'pool' || p.sub === 'drafts' || p.sub === 'cases') bindPiracyPool();
-    if (p.sub === 'stillup') bindPirStillUp();
+    if (p.sub === 'stillup') { bindPirStillUp(); bindPirUpSites(); }
     if (p.sub === 'files') bindPirFiles();
     if (p.sub === 'found') bindPirFoundExtras();
     var rqd = document.getElementById('pir-req-days');
@@ -11190,7 +11190,8 @@
   function renderPirStillUp() {
     var p = state.piracy, u = p.up || (p.up = { sel: {} });
     var today = pirToday();
-    var all = pirStillUpRows();
+    var everyUp = pirStillUpRows();
+    var all = everyUp.filter(pirIsTgRow), others = everyUp.filter(function (r) { return !pirIsTgRow(r); });
     var reused = p.rows.filter(function (r) { return r.status === 'moved'; });
     var groups = {}; PIR_UP_STEPS.forEach(function (x) { groups[x[0]] = []; });
     all.slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); })
@@ -11201,11 +11202,11 @@
     var html = pirPart(1, 'Notices with the Grievance Officer' + (nOpen ? ' <span class="nt-count">' + nOpen + '</span>' : ''),
         'They acknowledge within 24 hours and remove within 72 hours (15 days at most). Unresolved after that: escalate to the <a href="https://gac.gov.in" target="_blank" rel="noopener noreferrer">Grievance Appellate Committee</a> within 30 days.',
         renderPirGrievance()) +
-      pirPart(2, 'Check which links are still up', all.length ? all.length + ' reported link' + (all.length === 1 ? ' looks' : 's look') + ' up.' + (auto ? ' They are also re-checked by themselves every morning.' : '') + ' The check compares each channel\'s permanent Telegram ID, so a username another channel took over is not re-reported.' : 'No reported link is still up.',
-        all.length ? '<div class="rp-row">' +
-          '<button type="button" class="btn' + (auto ? '' : ' btn-primary') + '" id="pir-up-verify"' + (u.running ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check all ' + all.length + ' now') + '</button>' +
-        '</div>' + (u.result ? '<div class="msg msg-ok" style="margin-top:10px;">' + escapeHtml(u.result) + '</div>' : '') : '', !all.length) +
-      pirPart(3, 'Next step for each link still up', nAct ? nAct + ' link' + (nAct === 1 ? ' needs' : 's need') + ' action. Each moves to the next step the longer it stays up.' : all.length ? 'All are still inside Telegram\'s 72 hours.' : '',
+      pirPart(2, 'Check which links are still up', everyUp.length ? everyUp.length + ' reported link' + (everyUp.length === 1 ? ' looks' : 's look') + ' up' + (others.length ? ' (' + others.length + ' on other sites)' : '') + '.' + (auto ? ' They are also re-checked by themselves every morning.' : '') + (all.length ? ' Telegram channels are compared by their permanent Telegram ID, so a username another channel took over is not re-reported.' : '') : 'No reported link is still up.',
+        everyUp.length ? '<div class="rp-row">' +
+          '<button type="button" class="btn' + (auto ? '' : ' btn-primary') + '" id="pir-up-verify"' + (u.running ? ' disabled' : '') + '>' + (u.running ? 'Checking ' + u.done + ' of ' + u.total + '…' : 'Check all ' + everyUp.length + ' now') + '</button>' +
+        '</div>' + (u.result ? '<div class="msg msg-ok" style="margin-top:10px;">' + escapeHtml(u.result) + '</div>' : '') : '', !everyUp.length) +
+      pirPart(3, 'Next step for each Telegram link still up', nAct ? nAct + ' link' + (nAct === 1 ? ' needs' : 's need') + ' action. Each moves to the next step the longer it stays up.' : all.length ? 'All are still inside Telegram\'s 72 hours.' : '',
         all.length ? '<div class="up-steps">' + PIR_UP_STEPS.map(function (st, i) {
           var rows = groups[st[0]];
           if (!rows.length) return '';
@@ -11229,6 +11230,7 @@
                 '</div></li>';
               }).join('') + '</ul></div>' : '') + '</section>';
         }).join('') + '</div>' : '<div class="field-hint">Nothing to report again.</div>', !nAct);
+    if (others.length) html += renderPirUpSites(others, today);
     if (reused.length) html += '<details class="pir-sig" style="margin-top:6px;"><summary>' + reused.length + ' username' + (reused.length === 1 ? '' : 's') + ' now used by a different channel</summary>' +
       '<div class="field-hint" style="margin:8px 0;">The pirate left these usernames and another channel took them. Nothing to re-report.</div>' +
       '<ul class="pir-up-list">' + reused.map(function (r) {
@@ -11237,7 +11239,7 @@
       }).join('') + '</ul></details>';
     html += '<details class="pir-sig" style="margin-top:6px;"><summary>Other ways to get them removed</summary><ul class="pir-reasons">' +
       '<li>Report the channel inside the Telegram app too (the channel menu, then Report).</li>' +
-      '<li>Files on Google Drive, Mega, Dropbox and other sites: use that site\'s own copyright form (cloud links are under Review > New finds).</li>' +
+      '<li>New files on Google Drive, MEGA, YouTube and other sites: Report > Elsewhere on the web, which also asks Google to drop pirate links from its search results.</li>' +
       '<li>A pirate that keeps coming back: put it in a network under Find > Pirate groups and build a case pack for a lawyer or the police.</li></ul></details>';
     return html;
   }
@@ -11246,7 +11248,7 @@
     document.querySelectorAll('.js-up-fold').forEach(function (b) {
       b.addEventListener('click', function () { (u.open = u.open || {})[b.getAttribute('data-step')] = b.getAttribute('aria-expanded') !== 'true'; render(); });
     });
-    var stepRows = function (step) { var today = pirToday(); return pirStillUpRows().filter(function (r) { return pirUpStep(r, today) === step; }); };
+    var stepRows = function (step) { var today = pirToday(); return pirStillUpRows().filter(function (r) { return pirIsTgRow(r) && pirUpStep(r, today) === step; }); };
     var on = function (id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
     document.querySelectorAll('.js-up-step').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -11281,15 +11283,28 @@
     });
     on('pir-up-verify', function () {
       var ids = pirStillUpRows().filter(function (r) { return tgOk(r.link); }).map(function (r) { return r.id; });
-      if (!ids.length) return;
-      u.running = true; u.done = 0; u.total = ids.length; u.result = null; render();
+      // Other sites (2026-12-26): checked by the plain 'check' action (cloud
+      // hosts, YouTube). Websites and TeraBox can't be checked from outside.
+      var oids = pirStillUpRows().filter(function (r) { return !pirIsTgRow(r) && ['web', 'terabox'].indexOf(pirPlatformOf(r.link)) < 0; }).map(function (r) { return r.id; });
+      if (!ids.length && !oids.length) return;
+      u.running = true; u.done = 0; u.total = ids.length + oids.length; u.result = null; render();
       var tally = {};
+      var finish = function () {
+        u.running = false;
+        u.result = 'Checked ' + u.done + ': ' + [['same', 'same channel'], ['reused', 'username reused'], ['recorded', 'ID recorded'], ['unverified', 'not verifiable'], ['up', 'still up on other sites'], ['removed', 'removed'], ['unknown', 'could not tell'], ['error', 'no answer']].filter(function (x) { return tally[x[0]]; }).map(function (x) { return tally[x[0]] + ' ' + x[1]; }).join(', ') + '.';
+        if (oids.length) loadPiracy(); else render();
+      };
+      var nextOther = function (i) {
+        if (i >= oids.length) return finish();
+        var batch = oids.slice(i, i + 20);
+        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'check', ids: batch }) }).then(function (r) {
+          tally.up = (tally.up || 0) + (r.up || 0); tally.removed = (tally.removed || 0) + (r.removed || 0);
+          var lost = batch.length - (r.up || 0) - (r.removed || 0); if (lost > 0) tally.unknown = (tally.unknown || 0) + lost;
+          u.done += batch.length; render(); nextOther(i + 20);
+        }).catch(function (err) { u.running = false; p.error = err.message; render(); });
+      };
       var next = function (i) {
-        if (i >= ids.length) {
-          u.running = false;
-          u.result = 'Checked ' + u.done + ': ' + [['same', 'same channel'], ['reused', 'username reused'], ['recorded', 'ID recorded'], ['unverified', 'not verifiable'], ['removed', 'removed'], ['error', 'no answer']].filter(function (x) { return tally[x[0]]; }).map(function (x) { return tally[x[0]] + ' ' + x[1]; }).join(', ') + '.';
-          render(); return;
-        }
+        if (i >= ids.length) return nextOther(0);
         var batch = ids.slice(i, i + 10);
         api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'verify', ids: batch }) }).then(function (r) {
           (r.results || []).forEach(function (x) {
@@ -11389,6 +11404,8 @@
   }
   function pirFileNotice(gr) {
     var b = pirB(), r = gr.route, today = pirFmtDate(pirToday());
+    // Repeat notice (Follow up, 2026-12-26): says when they were first reported.
+    var again = gr.again ? 'This is a repeat notice: ' + (gr.items.length === 1 ? 'this link was' : 'these links were') + ' first reported to you on ' + pirFmtDate(gr.again) + ' and ' + (gr.items.length === 1 ? 'is' : 'are') + ' still up. Please remove ' + (gr.items.length === 1 ? 'it' : 'them') + ' without further delay.\n\n' : '';
     if (gr.key === 'fake') return 'Subject: Impersonation report: accounts posing as ' + b.name + '\n\n' +
       'To the trust and safety team,\n\n' +
       'I am ' + b.owner_name + ', ' + b.owner_title + ' of ' + b.full_name + (b.website ? ', ' + b.website : '') + '. The following account' + (gr.items.length === 1 ? ' is' : 's are') + ' not ours but present' + (gr.items.length === 1 ? 's itself' : ' themselves') + ' as ' + b.name + ' or its people, which misleads students' + (gr.items.some(function (x) { return x.web && x.web.kind === 'sells'; }) ? ' and takes payments in our name' : '') + '. Please remove ' + (gr.items.length === 1 ? 'it' : 'them') + ':\n' +
@@ -11401,7 +11418,7 @@
       'The following ' + r.name + ' link' + (gr.items.length === 1 ? ' shares' : 's share') + ' copies of our paid course content without our permission. Please remove ' + (gr.items.length === 1 ? 'it' : 'them') + ':\n' +
       gr.items.map(function (x, i) {
         return (i + 1) + '. ' + x.link + (x.title ? '\n   Title: ' + x.title : '') + (x.cloud && x.where ? '\n   Shared in the Telegram channel "' + x.where + '"' + (x.post ? ' (' + x.post + ')' : '') : '');
-      }).join('\n') + '\n\n' +
+      }).join('\n') + '\n\n' + again +
       'I have a good faith belief that use of the material in the manner complained of is not authorised by the copyright owner, its agent, or the law. The information in this notice is accurate, and under penalty of perjury, I am authorised to act on behalf of the owner of the copyright that is allegedly infringed.\n\n' +
       b.owner_name + '\n' + b.owner_title + ', ' + b.full_name + '\n' + b.email + (b.address ? '\n' + b.address.replace(/\n+/g, ', ') : '') + '\n' + today + '\n';
   }
@@ -11605,6 +11622,84 @@
             loadPiracy();
           });
         }).catch(function (err) { f.sending = false; f.err = err.message; render(); });
+      });
+    });
+  }
+
+  // ── Follow up for links on other sites (2026-12-26, register phase 3) ──
+  // Still-up links that aren't on Telegram get one card per site with that
+  // site's own route (PIR_ROUTES), the same ladder as Telegram (pirUpStep:
+  // wait 3 days, send again, then escalate), a repeat notice and "I sent it
+  // again", which logs them again (times_reported +1, a new notice ID).
+  // Sites with a Grievance Officer for India can be appealed at the GAC.
+  var PIR_GRIEVANCE_SITES = ['gdrive', 'youtube', 'instagram', 'facebook', 'threads', 'x', 'linkedin', 'quora', 'sharechat'];
+  function pirIsTgRow(r) { return pirPlatformOf(r.link) === 'telegram'; }
+  function pirUpSiteGroups(rows, today) {
+    var g = {};
+    rows.forEach(function (r) { var k = pirPlatformOf(r.link); if (!PIR_ROUTES[k] || k === 'telegram') k = 'web'; (g[k] = g[k] || []).push(r); });
+    return PIR_ROUTE_ORDER.filter(function (k) { return g[k]; }).map(function (k) {
+      var rows = g[k].slice().sort(function (a, b) { return String(a.first_reported_on || a.last_reported_on).localeCompare(String(b.first_reported_on || b.last_reported_on)); });
+      var due = rows.filter(function (r) { return pirUpStep(r, today) !== 'wait'; });
+      var esc = due.filter(function (r) { var st = pirUpStep(r, today); return st === 'gac' || st === 'legal'; });
+      var first = due.reduce(function (a, r) { var d = r.first_reported_on || r.last_reported_on; return d && (!a || d < a) ? d : a; }, null);
+      return { key: k, route: PIR_ROUTES[k], rows: rows, due: due, esc: esc, first: first };
+    });
+  }
+  function pirUpSiteNotice(g) {
+    return pirFileNotice({ key: g.key, route: g.route, again: g.first, items: g.due.map(function (r) { return { link: r.link, title: r.channel_name || '' }; }) });
+  }
+  function renderPirUpSites(rows, today) {
+    var p = state.piracy, u = p.up || (p.up = { sel: {} });
+    var groups = pirUpSiteGroups(rows, today);
+    var nDue = groups.reduce(function (a, g) { return a + g.due.length; }, 0);
+    var TAG = { wait: ['Waiting', '#6b7280'], again: ['Send again', '#d97706'], gac: ['Escalate', '#dc2626'], legal: ['Escalate', '#dc2626'] };
+    return pirPart(4, 'Links on other sites still up', nDue ? nDue + ' link' + (nDue === 1 ? ' needs' : 's need') + ' a repeat notice. Each site has its own way: do one site at a time.' : 'All were reported less than 3 days ago: give the sites time.',
+      '<div class="fx-groups">' + groups.map(function (g) {
+        var r = g.route, k = g.key;
+        var where = r.how === 'email' ? '<button type="button" class="btn btn-small js-up-to" data-to="' + escapeHtml(r.to) + '">Copy the address</button>' : r.url ? '<a class="btn btn-small" href="' + escapeHtml(r.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(r.go) + '</a>' : '';
+        var hint = !g.due.length ? 'Reported less than 3 days ago. Nothing to do yet.'
+          : r.steps + (g.esc.length ? ' ' + (PIR_GRIEVANCE_SITES.indexOf(k) >= 0
+            ? g.esc.length + ' of them ' + (g.esc.length === 1 ? 'has' : 'have') + ' been up for weeks: send this again and appeal at the Grievance Appellate Committee (gac.gov.in) within 30 days of their reply.'
+            : g.esc.length + ' of them ' + (g.esc.length === 1 ? 'has' : 'have') + ' been up for weeks and this site has no Grievance Officer for India: send this again, ask Google to drop ' + (g.esc.length === 1 ? 'it' : 'them') + ' from search (Report > Elsewhere on the web) and send the notice to the site\'s web host.') : '');
+        return '<section class="fx-card up-site"><div class="fx-h"><b>' + escapeHtml(r.name) + '</b><span class="nt-count">' + g.rows.length + '</span></div>' +
+          '<div class="field-hint">' + escapeHtml(hint) + '</div>' +
+          '<ul class="fx-list">' + g.rows.map(function (x) {
+            var st = TAG[pirUpStep(x, today)], days = pirDaysBetween(x.first_reported_on || x.last_reported_on, today);
+            return '<li><div class="fx-main"><a href="' + escapeHtml(x.link) + '" target="_blank" rel="noopener noreferrer nofollow">' + escapeHtml(x.channel_name || x.link.replace(/^https?:\/\//, '').slice(0, 80)) + '</a>' +
+              '<span class="field-hint">' + escapeHtml((x.ref ? x.ref + ' · ' : '') + 'reported ' + (x.times_reported > 1 ? x.times_reported + ' times' : 'once') + ' · ' + (days == null ? '?' : days) + (days === 1 ? ' day up' : ' days up')) + '</span></div>' +
+              '<span class="ev-live" style="--c:' + st[1] + '">' + st[0] + '</span></li>';
+          }).join('') + '</ul>' +
+          (g.due.length ? '<div class="rp-row fx-btns"><button type="button" class="btn btn-small js-up-copy" data-k="' + k + '">' + (u.copied === k ? 'Copied ✓' : 'Copy the notice') + '</button>' + where +
+            (PIR_GRIEVANCE_SITES.indexOf(k) < 0 || !g.esc.length ? '' : '<a class="btn btn-small" href="https://gac.gov.in" target="_blank" rel="noopener noreferrer">Appeal at gac.gov.in</a>') +
+            '<button type="button" class="btn btn-small btn-primary js-up-sent" data-k="' + k + '"' + (u.sending ? ' disabled' : '') + '>I sent it again</button></div>' : '') +
+          '</section>';
+      }).join('') + '</div>', !nDue);
+  }
+  function bindPirUpSites() {
+    var p = state.piracy, u = p.up || (p.up = { sel: {} });
+    var groupOf = function (k) { var today = pirToday(); return pirUpSiteGroups(pirStillUpRows().filter(function (r) { return !pirIsTgRow(r); }), today).filter(function (g) { return g.key === k; })[0]; };
+    var copy = function (t, ok) {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { window.prompt('Copy:', t); });
+      else window.prompt('Copy:', t);
+    };
+    document.querySelectorAll('.js-up-copy').forEach(function (b) {
+      b.addEventListener('click', function () { var g = groupOf(b.getAttribute('data-k')); if (g) copy(pirUpSiteNotice(g), function () { u.copied = g.key; render(); }); });
+    });
+    document.querySelectorAll('.js-up-to').forEach(function (b) {
+      b.addEventListener('click', function () { copy(b.getAttribute('data-to'), function () { b.textContent = 'Copied ✓'; }); });
+    });
+    document.querySelectorAll('.js-up-sent').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var g = groupOf(b.getAttribute('data-k')); if (!g || !g.due.length) return;
+        if (!window.confirm('Log these ' + g.due.length + ' ' + g.route.name + ' link' + (g.due.length === 1 ? '' : 's') + ' as reported again today?')) return;
+        u.sending = true; p.error = null; p.msg = null; render();
+        api('/team-piracy', { method: 'POST', body: JSON.stringify({ action: 'add', notice_label: g.route.name + ' repeat notice ' + pirFmtDate(pirToday()), reported_on: pirToday(),
+          items: g.due.map(function (r) { return { link: r.link, channel_name: r.channel_name || null }; }),
+          sent_to: g.route.to || g.route.name + ' copyright ' + (g.route.how === 'form' ? 'form' : 'page'), method: g.route.how === 'email' ? 'email' : 'form' }) }).then(function (r) {
+          u.sending = false; u.copied = null;
+          p.msg = g.due.length + ' ' + g.route.name + ' link' + (g.due.length === 1 ? '' : 's') + ' logged as reported again' + (r.noticeRef ? ', notice ' + r.noticeRef : '') + '. They wait 3 days before showing as due again.';
+          loadPiracy();
+        }).catch(function (err) { u.sending = false; p.error = err.message; render(); });
       });
     });
   }
