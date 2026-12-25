@@ -259,7 +259,7 @@
           '<div class="dwp-top dwp-r"><span class="dwp-label">GATE DA 2027</span>' +
             '<button type="button" class="dwp-x" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
           '<h2 class="dwp-h dwp-r" id="dwp-title"><span class="dwp-pre">You\u2019re invited to a</span><span class="dwp-hl">DAwat</span></h2>' +
-          '<p class="dwp-sub dwp-r"><b>' + NAME + '</b>: a free All India Mock Test</p>' +
+          '<p class="dwp-sub dwp-r"><b>' + NAME + '</b>: a free All India Mock Test made exclusively for GATE DA</p>' +
           '<dl class="dwp-list dwp-r">' +
             '<div class="dwp-row"><dt>When</dt><dd>' + (isToday() ? 'Today, ' : '') + '<span class="dwp-mk dwp-mk1">' + STAGE.weekday + '</span>, <span class="dwp-mk dwp-mk2">' + dayMonth(STAGE.date) + '</span></dd></div>' +
             '<div class="dwp-row"><dt>Time</dt><dd><span class="dwp-mk dwp-mk3">9 AM to 6 PM IST</span><small>Start by 3 PM to get the full 3 hours.</small></dd></div>' +
