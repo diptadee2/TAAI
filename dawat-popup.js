@@ -30,6 +30,13 @@
   // move the finished one into DONE (shown ticked and crossed off).
   var STAGE = { num: 2, date: '2027-01-03', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat---2' };
   var DONE = [{ num: 1, date: '2026-12-27', weekday: 'Sunday' }];
+  // The rest of the test calendar (from the user, 2026-12-31): shown in the
+  // checklist as still to come. Move each one up to STAGE in its turn.
+  var NEXT = [
+    { num: 3, date: '2027-01-17', weekday: 'Sunday' },
+    { num: 4, date: '2027-01-24', weekday: 'Sunday' },
+    { num: 5, date: '2027-01-31', weekday: 'Sunday' }
+  ];
   // WhatsApp community for discussion, a small link under the button.
   var COMMUNITY_URL = 'https://chat.whatsapp.com/EQi4Wpo83Xf8GpFMQYim5z';
   var CLOSE_HOUR_IST = 18; // open 9 AM to 6 PM IST
@@ -60,12 +67,14 @@
   function when() { return STAGE.weekday + ', ' + dayMonth(STAGE.date); }
   // The DAwats so far, as a checklist: finished ones ticked and crossed off.
   function shortDay(st) { var p = st.date.split('-'); return st.weekday.slice(0, 3) + ', ' + (+p[2]) + ' ' + MONTHS[+p[1] - 1].slice(0, 3); }
-  var SERIES = DONE.map(function (d) { return { name: 'DAwat-' + d.num, day: shortDay(d), done: true }; }).concat([{ name: 'DAwat-' + STAGE.num, day: shortDay(STAGE), done: false }]);
+  var SERIES = DONE.map(function (d) { return { name: 'DAwat-' + d.num, day: shortDay(d), done: true }; }).concat([{ name: 'DAwat-' + STAGE.num, day: shortDay(STAGE), done: false, now: true }])
+    .concat(NEXT.map(function (d) { return { name: 'DAwat-' + d.num, day: shortDay(d), done: false }; }));
   function checklistHtml(cls) {
     if (SERIES.length < 2) return '';
     return '<ul class="' + cls + '" aria-label="DAwats">' + SERIES.map(function (x) {
       return x.done ? '<li class="is-done"><i aria-hidden="true">\u2713</i><s>' + x.name + ' \u00b7 ' + x.day + '</s><span class="dwp-sr"> (done)</span></li>'
-        : '<li class="is-now"><i aria-hidden="true"></i><b>' + x.name + ' \u00b7 ' + x.day + '</b></li>';
+        : x.now ? '<li class="is-now"><i aria-hidden="true"></i><b>' + x.name + ' \u00b7 ' + x.day + '</b></li>'
+        : '<li class="is-next"><i aria-hidden="true"></i><span>' + x.name + ' \u00b7 ' + x.day + '</span></li>';
     }).join('') + '</ul>';
   }
   function closedRecently() {
@@ -138,11 +147,12 @@
     '.dwp-h .dwp-pre{display:block;font:500 17px/1.3 Poppins,Arial,sans-serif;color:#444}' +
     '.dwp-h .dwp-hl{display:inline-block;margin-top:2px;padding:0 6px;font:900 54px/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
     '.dwp-sub{font:500 15px/1.4 Poppins,Arial,sans-serif;margin:8px 0 0;color:#333}.dwp-sub b{font-weight:800;color:#111}' +
-    '.dwp-check{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font:600 13px/1.3 Poppins,Arial,sans-serif;color:#111}' +
+    '.dwp-check{list-style:none;margin:12px 0 0;padding:0;display:grid;justify-content:center;justify-items:start;gap:5px;font:600 13px/1.3 Poppins,Arial,sans-serif;color:#111}' +
     '.dwp-check li{display:inline-flex;align-items:center;gap:7px}' +
     '.dwp-check i{flex:none;width:17px;height:17px;border:2px solid #111;display:inline-flex;align-items:center;justify-content:center;font:800 11px/1 Poppins,Arial,sans-serif;font-style:normal;color:#fff}' +
     '.dwp-check .is-done i{background:#111}.dwp-check .is-done s{color:#888;text-decoration-thickness:2px}' +
     '.dwp-check .is-now i{background:#FDE047}.dwp-check .is-now b{font-weight:800;padding:0 4px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}' +
+    '.dwp-check .is-next i{background:#fff}.dwp-check .is-next span{color:#555;font-weight:500}' +
     '.dwp-sub b{padding:0 3px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}' +
     '.dwp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '.dwp-list{margin:20px 0 0;padding:0;border-top:2px solid #111;border-bottom:2px solid #111;text-align:left}' +
