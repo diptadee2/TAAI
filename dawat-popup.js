@@ -28,7 +28,7 @@
   var DAWAT_ON = true;
   // The current stage. Next stage: change num, date, weekday and url, and
   // move the finished one into DONE (shown ticked and crossed off).
-  var STAGE = { num: 2, date: '2027-01-03', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat-2' };
+  var STAGE = { num: 2, date: '2027-01-03', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat---2' };
   var DONE = [{ num: 1, date: '2026-12-27', weekday: 'Sunday' }];
   // WhatsApp community for discussion, a small link under the button.
   var COMMUNITY_URL = 'https://chat.whatsapp.com/EQi4Wpo83Xf8GpFMQYim5z';
