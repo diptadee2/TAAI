@@ -2468,6 +2468,16 @@ html body #root .feat-bubble:not(#_), html body #root .feat-live:not(#_) { borde
   html body #root .ts-plans-grid::after, html body #root .ts-testi-grid::after, html body #root .disc-grid::after, html body #root .features-bento::after { flex: 0 0 calc(max(14%, 100% - 360px) - 14px); }
 }
 </style>
+<style>
+/* DAwat checklist on the test series card (2026-12-30): past DAwats ticked and crossed off. */
+.dwc-check{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font:600 14px/1.3 Poppins,Arial,sans-serif;color:#111}
+.dwc-check li{display:inline-flex;align-items:center;gap:7px}
+.dwc-check i{flex:none;width:18px;height:18px;border:2px solid #111;display:inline-flex;align-items:center;justify-content:center;font:800 11px/1 Poppins,Arial,sans-serif;font-style:normal;color:#fff}
+.dwc-check .is-done i{background:#111}.dwc-check .is-done s{color:#888;text-decoration-thickness:2px}
+.dwc-check .is-now i{background:#FDE047}.dwc-check .is-now b{font-weight:800;padding:0 4px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}
+.dwc-sub b{padding:0 3px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}
+.dwc-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
 </head>
 <body data-float-stack>
 <div id="root"></div>
@@ -4070,6 +4080,9 @@ function DawatBanner() {
             <span className="dwc-label">GATE DA 2027</span>
             <h2 className="dwc-h"><span className="dwc-pre">You&rsquo;re invited to a</span><span className="dwc-hl">DAwat</span></h2>
             <p className="dwc-sub"><b>{D.name}</b>: a free All India Mock Test made exclusively for GATE DA</p>
+            {D.series && D.series.length > 1 && <ul className="dwc-check" aria-label="DAwats">{D.series.map(x => x.done
+              ? <li key={x.name} className="is-done"><i aria-hidden="true">✓</i><s>{x.name} · {x.day}</s><span className="dwc-sr"> (done)</span></li>
+              : <li key={x.name} className="is-now"><i aria-hidden="true"></i><b>{x.name} · {x.day}</b></li>)}</ul>}
             <DawatCountdown date={st.date} when={w} />
           </div>
           <div className="dwc-side">

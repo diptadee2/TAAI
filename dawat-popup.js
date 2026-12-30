@@ -26,8 +26,10 @@
 (function () {
   'use strict';
   var DAWAT_ON = true;
-  // The current stage. Next stage: change num, date, weekday and url.
-  var STAGE = { num: 1, date: '2026-12-27', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat-1' };
+  // The current stage. Next stage: change num, date, weekday and url, and
+  // move the finished one into DONE (shown ticked and crossed off).
+  var STAGE = { num: 2, date: '2027-01-03', weekday: 'Sunday', url: 'https://learn.taai.live/learn/DAwat-2' };
+  var DONE = [{ num: 1, date: '2026-12-27', weekday: 'Sunday' }];
   // WhatsApp community for discussion, a small link under the button.
   var COMMUNITY_URL = 'https://chat.whatsapp.com/EQi4Wpo83Xf8GpFMQYim5z';
   var CLOSE_HOUR_IST = 18; // open 9 AM to 6 PM IST
@@ -36,7 +38,7 @@
   var NAME = 'DAwat-' + STAGE.num;
   // Refresh days (2026-12-26): on these IST dates the "seen" flags start
   // fresh, so everyone gets the popup again that day under the usual rules.
-  var REFRESH_DAYS = ['2026-12-26', '2026-12-27'];
+  var REFRESH_DAYS = [];
   var TODAY_IST = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   var ROUND = REFRESH_DAYS.indexOf(TODAY_IST) >= 0 ? ':' + TODAY_IST : '';
   var KEY = 'taai_dawat_closed_at:' + STAGE.num + ROUND;
@@ -56,6 +58,16 @@
   function isToday() { return STAGE.date === nowIST().date; }
   function dayMonth(iso) { var p = iso.split('-'); return +p[2] + ' ' + MONTHS[+p[1] - 1]; }
   function when() { return STAGE.weekday + ', ' + dayMonth(STAGE.date); }
+  // The DAwats so far, as a checklist: finished ones ticked and crossed off.
+  function shortDay(st) { var p = st.date.split('-'); return st.weekday.slice(0, 3) + ', ' + (+p[2]) + ' ' + MONTHS[+p[1] - 1].slice(0, 3); }
+  var SERIES = DONE.map(function (d) { return { name: 'DAwat-' + d.num, day: shortDay(d), done: true }; }).concat([{ name: 'DAwat-' + STAGE.num, day: shortDay(STAGE), done: false }]);
+  function checklistHtml(cls) {
+    if (SERIES.length < 2) return '';
+    return '<ul class="' + cls + '" aria-label="DAwats">' + SERIES.map(function (x) {
+      return x.done ? '<li class="is-done"><i aria-hidden="true">\u2713</i><s>' + x.name + ' \u00b7 ' + x.day + '</s><span class="dwp-sr"> (done)</span></li>'
+        : '<li class="is-now"><i aria-hidden="true"></i><b>' + x.name + ' \u00b7 ' + x.day + '</b></li>';
+    }).join('') + '</ul>';
+  }
   function closedRecently() {
     if (PREVIEW) return false;
     try { var t = +localStorage.getItem(KEY); return t > 0 && Date.now() - t < HIDE_MS; } catch (e) { return false; }
@@ -126,6 +138,13 @@
     '.dwp-h .dwp-pre{display:block;font:500 17px/1.3 Poppins,Arial,sans-serif;color:#444}' +
     '.dwp-h .dwp-hl{display:inline-block;margin-top:2px;padding:0 6px;font:900 54px/1.08 Poppins,Arial,sans-serif;letter-spacing:-.03em;background:linear-gradient(#FDE047,#FDE047) 0 86%/100% 40% no-repeat}' +
     '.dwp-sub{font:500 15px/1.4 Poppins,Arial,sans-serif;margin:8px 0 0;color:#333}.dwp-sub b{font-weight:800;color:#111}' +
+    '.dwp-check{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font:600 13px/1.3 Poppins,Arial,sans-serif;color:#111}' +
+    '.dwp-check li{display:inline-flex;align-items:center;gap:7px}' +
+    '.dwp-check i{flex:none;width:17px;height:17px;border:2px solid #111;display:inline-flex;align-items:center;justify-content:center;font:800 11px/1 Poppins,Arial,sans-serif;font-style:normal;color:#fff}' +
+    '.dwp-check .is-done i{background:#111}.dwp-check .is-done s{color:#888;text-decoration-thickness:2px}' +
+    '.dwp-check .is-now i{background:#FDE047}.dwp-check .is-now b{font-weight:800;padding:0 4px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}' +
+    '.dwp-sub b{padding:0 3px;background:linear-gradient(#FDE047,#FDE047) 0 88%/100% 55% no-repeat}' +
+    '.dwp-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}' +
     '.dwp-list{margin:20px 0 0;padding:0;border-top:2px solid #111;border-bottom:2px solid #111;text-align:left}' +
     '.dwp-row{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:baseline;padding:11px 2px}' +
     '.dwp-row+.dwp-row{border-top:1px solid rgba(17,17,17,.14)}' +
@@ -265,6 +284,7 @@
             '<button type="button" class="dwp-x" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>' +
           '<h2 class="dwp-h dwp-r" id="dwp-title"><span class="dwp-pre">You\u2019re invited to a</span><span class="dwp-hl">DAwat</span></h2>' +
           '<p class="dwp-sub dwp-r"><b>' + NAME + '</b>: a free All India Mock Test made exclusively for GATE DA</p>' +
+          (SERIES.length > 1 ? checklistHtml('dwp-check dwp-r') : '') +
           '<dl class="dwp-list dwp-r">' +
             '<div class="dwp-row"><dt>When</dt><dd>' + (isToday() ? 'Today, ' : '') + '<span class="dwp-mk dwp-mk1">' + STAGE.weekday + '</span>, <span class="dwp-mk dwp-mk2">' + dayMonth(STAGE.date) + '</span></dd></div>' +
             '<div class="dwp-row"><dt>Time</dt><dd><span class="dwp-mk dwp-mk3">9 AM to 6 PM IST</span><small>Start by 3 PM to get the full 3 hours.</small></dd></div>' +
@@ -305,7 +325,7 @@
   // The top strip (/mini-flt-ticker.js) shows the DAwat while this is true
   // and opens this popup on a tap, so the one switch above controls both.
   function active() { return (DAWAT_ON || PREVIEW) && stageOpen(); }
-  window.TAAIDawat = { name: NAME, page: '/DAwat' + (PREVIEW ? '?dawat-preview' : ''), show: show, close: close, active: active, stage: STAGE, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
+  window.TAAIDawat = { name: NAME, page: '/DAwat' + (PREVIEW ? '?dawat-preview' : ''), show: show, close: close, active: active, stage: STAGE, series: SERIES, isToday: isToday, when: when, isSeen: isSeen, markSeen: markSeen, community: COMMUNITY_URL };
 
   if (PAGE) {
     // Switched off: the page isn't out yet, so send visitors home.
